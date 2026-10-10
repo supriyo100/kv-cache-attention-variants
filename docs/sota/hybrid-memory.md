@@ -39,7 +39,7 @@ SSDs.
 
 **Breaks when:** the cache itself is too big. Paging removes waste around the cache; it doesn't shrink it. Block size is a trade between internal fragmentation and table overhead.
 
-**Learn the base idea:** K09 · Fragmentation and paged KV (coming soon)
+**Learn the base idea:** [K09 · Fragmentation and paged KV](../study/kv/09-fragmentation-and-paging.md); sharing blocks across requests: [K10 · Reuse across requests: prefix caching](../study/kv/10-prefix-caching.md)
 
 ### InfiniGen: rehearse the next layer, prefetch what it needs {#infinigen}
 

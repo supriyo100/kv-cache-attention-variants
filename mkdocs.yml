@@ -122,6 +122,10 @@ nav:
           - "K06 · Compress: Multi-head Latent Attention": study/kv/06-mla.md
           - "K07 · Share across layers, limit the window": study/kv/07-layers-and-windows.md
           - "K08 · Replace the cache with a state": study/kv/08-state-instead-of-cache.md
+      - "Level 2 · Manage the cache in GPU memory":
+          - "K09 · Fragmentation and paged KV": study/kv/09-fragmentation-and-paging.md
+          - "K10 · Reuse across requests: prefix caching": study/kv/10-prefix-caching.md
+          - "K11 · When blocks run out: scheduling under KV pressure": study/kv/11-cache-pressure.md
       - "Deep dives and practice":
           - "RoPE by hand": study/rope_by_hand.md
           - "MLA by hand": study/mla_by_hand.md

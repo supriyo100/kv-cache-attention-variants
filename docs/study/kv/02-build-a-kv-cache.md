@@ -163,11 +163,11 @@ docs, *Cache strategies*; the latest release on PyPI was 5.19.0.)
 
 That warning is the production problem. A preallocated cache must reserve `max_len` for every
 request, but most requests stop far short of it. Engines before 2023 lost most of their KV memory
-this way. K09 (coming soon) measures the waste, and paging fixes it by allocating small blocks
-on demand. Until then, [Fragmentation](../../path/06-fragmentation.md) has the numbers.
+this way. [K09](09-fragmentation-and-paging.md) measures the waste, and paging fixes it by allocating small blocks
+on demand. [Fragmentation](../../path/06-fragmentation.md) has the full experiment.
 
 The missing-reset bug has a production cousin too. An engine that reuses cache slots across
-requests must free or reassign them exactly. Prefix caching (K10, coming soon; see
+requests must free or reassign them exactly. Prefix caching ([K10](10-prefix-caching.md); see
 [Prefix sharing](../../path/08-prefix-sharing.md)) shares slots on purpose, which is why it hashes the exact token prefix.
 
 ## Where research is going

@@ -169,7 +169,7 @@ sizes above, the write-then-overwrite example, and the two gate edge cases.
 
 **The prefix cache stops being token-granular.** A KV cache can be cut at any token: the first
 8,000 tokens of a 10,000-token cache are exactly the cache of an 8,000-token prefix. That is why
-prefix caching can share any common prefix (K10). A recurrent state can't be cut. The state after
+prefix caching can share any common prefix ([K10](10-prefix-caching.md)). A recurrent state can't be cut. The state after
 10,000 tokens already contains tokens 8,000 to 10,000, so it is useless to a request that shares
 only the first 8,000. Engines must **snapshot** states at chosen positions and reuse the nearest
 snapshot at or before the shared prefix, then recompute from there.
@@ -189,7 +189,7 @@ The trade-off is plain arithmetic. With checkpoints every C tokens and a shared 
 a new request restarts from C · ⌊P / C⌋. With C = 10,000 and P = 15,000, it restarts from 10,000
 and recomputes 5,000 shared tokens that a KV cache would have reused.
 
-**Other consequences.** Eviction (K12) has nothing to evict in a state layer, and paging (K09)
+**Other consequences.** Eviction (K12) has nothing to evict in a state layer, and paging ([K09](09-fragmentation-and-paging.md))
 has to hold fixed-size states beside growing KV blocks. vLLM's hybrid KV cache manager pads state
 pages to the attention page size for this reason; its design page (latest docs, checked
 2026-10-11) still calls prefix caching for Mamba-style layers work in progress.

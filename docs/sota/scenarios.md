@@ -66,8 +66,8 @@ removes the waste between them; offloading and low rank make each one smaller on
 Watch per-step overheads too: an extra dequantization or transfer per token is multiplied by the
 batch.
 
-**Practise it in.** K09 · Fragmentation and paged KV and K11 · When blocks run out: scheduling
-under KV pressure (coming soon).
+**Practise it in.** [K09 · Fragmentation and paged KV](../study/kv/09-fragmentation-and-paging.md) and
+[K11 · When blocks run out: scheduling under KV pressure](../study/kv/11-cache-pressure.md).
 
 ## S4 · Edge and memory-limited devices {#s4}
 
@@ -98,7 +98,7 @@ turn's question will throw away what the next turn asks about.
 relatives). Also avoid high-latency batch engines such as [FlexGen](combination.md#flexgen): a
 person is waiting for each reply.
 
-**Practise it in.** K10 · Reuse across requests: prefix caching and K16 · KV across machines
+**Practise it in.** [K10 · Reuse across requests: prefix caching](../study/kv/10-prefix-caching.md) and K16 · KV across machines
 (coming soon).
 
 ## S6 · Prefill-heavy workloads {#s6}
@@ -116,7 +116,7 @@ cheaper, or stops long prompts from queueing for memory, does.
 **Avoid.** Methods whose savings are all in decode (per-step selection such as
 [Quest](eviction.md#quest)): with few output tokens there is little to save.
 
-**Practise it in.** K11 · When blocks run out: scheduling under KV pressure and K15 · Offloading
+**Practise it in.** [K11 · When blocks run out: scheduling under KV pressure](../study/kv/11-cache-pressure.md) and K15 · Offloading
 and memory tiers (coming soon).
 
 ## S7 · Accuracy-critical reasoning {#s7}
@@ -130,7 +130,7 @@ derail every step after it. Lossless methods give you capacity without that risk
 **Avoid.** Eviction and compression, which trade accuracy for memory by design. Linear and
 log-linear attention also tend to fall behind full attention on hard reasoning.
 
-**Practise it in.** K09 · Fragmentation and paged KV, K10 · Reuse across requests: prefix caching
+**Practise it in.** [K09 · Fragmentation and paged KV](../study/kv/09-fragmentation-and-paging.md), [K10 · Reuse across requests: prefix caching](../study/kv/10-prefix-caching.md)
 and K15 · Offloading and memory tiers (coming soon).
 
 ## S8 · Hardware-specific constraints {#s8}

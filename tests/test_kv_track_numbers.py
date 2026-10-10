@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from inference_lab import disagg, fragmentation, paged, prefix, scheduler
 from inference_lab import kv_math as K
 from inference_lab.kvcache import (
     StaticCache,
@@ -290,3 +291,198 @@ def test_k08_calculate_it_hybrid():
 def test_k05_mha_70b_needs_more_than_eight_gpus():
     mha = K.kv_bytes_per_token_variant(K.LLAMA3_70B, "mha") * 262_144
     assert round(mha / 1e9) == 687 and mha > 8 * 80e9
+
+
+# K09 · Fragmentation and paged KV
+def test_k09_internal_waste_bound():
+    # a block of 16 wastes at most 15 slots per sequence, and nothing when the length is a multiple
+    assert fragmentation.internal_waste(17, 16) == 15
+    assert fragmentation.internal_waste(18, 16) == 14
+    assert fragmentation.internal_waste(32, 16) == 0
+
+
+def test_k09_paged_beats_contiguous_on_the_same_trace():
+    # Stats has no concurrency field: compare admissions and the external-fragmentation rejections
+    trace = fragmentation.make_trace(200, seed=0)
+    contig = fragmentation.simulate(trace, total_slots=200_000, mode="contiguous")
+    pag = fragmentation.simulate(trace, total_slots=200_000, mode="paged", block_size=16)
+    assert (contig.admitted, contig.rejected_external) == (191, 9)
+    assert (pag.admitted, pag.rejected_external, pag.rejected_full) == (200, 0, 0)
+
+
+def test_k09_path06_table_and_block_size_sweep():
+    # path/06's experiment: 300 requests, seed 1, a 65,536-slot pool
+    trace = fragmentation.make_trace(300, seed=1)
+    c = fragmentation.simulate(trace, 64 * 1024, "contiguous")
+    assert (c.admitted, c.rejected_external, c.rejected_full) == (127, 169, 4)
+    assert round(100 * c.mean_utilization, 1) == 65.5 and round(c.mean_reservation_waste) == 15_525
+    sweep = {}
+    for b in (8, 16, 32, 64, 128):
+        s = fragmentation.simulate(trace, 64 * 1024, "paged", block_size=b)
+        sweep[b] = (s.admitted, round(100 * s.mean_utilization, 1), round(s.mean_internal_waste))
+    assert sweep == {8: (281, 99.7, 135), 16: (274, 99.4, 268), 32: (262, 98.7, 539),
+                     64: (255, 97.3, 1121), 128: (239, 94.9, 2132)}
+
+
+def test_k09_calculate_it_llama3_8b_on_h100():
+    m = K.LLAMA3_8B
+    per_tok = K.kv_bytes_per_token(m)
+    assert 16 * per_tok == 2 * MiB                                 # one block, all layers
+    assert 7.5 * per_tok == 960 * 1024 and 15 * per_tok == 1.875 * MiB
+    tokens = K.max_concurrent_tokens(m, K.H100_SXM)
+    assert tokens == 427_246 and tokens // 16 == 26_702
+    # prompt 500, max_tokens 2048, stops after 200
+    reserve = 500 + 2048
+    assert reserve == 2548 and reserve * per_tok / MiB == 318.5
+    assert tokens // reserve == 167
+    assert round(100 * (500 + 200 / 2) / reserve, 1) == 23.5
+    blocks = -(-700 // 16)
+    assert blocks == 44 and blocks * 16 - 700 == 4 == fragmentation.internal_waste(700, 16)
+    assert (tokens // 16) // blocks == 606
+    assert round(606 / 167, 1) == 3.6
+
+
+def test_k09_now_you_try_llama3_70b_tp4():
+    m = K.LLAMA3_70B
+    assert 16 * K.kv_bytes_per_token(m) == 5 * MiB
+    tokens = K.max_concurrent_tokens(m, K.H100_SXM, n_gpus=4)
+    assert tokens == 447_998 and tokens // 16 == 27_999
+    assert tokens // (1000 + 4096) == 87
+    assert -(-1500 // 16) == 94 and 27_999 // 94 == 297
+    assert round(297 / 87, 1) == 3.4
+
+
+def test_k09_block_table_and_copy_on_write():
+    c = paged.PagedKVCache(num_blocks=8, block_size=16)
+    c.add("a", 54)                                                 # path/07 figure: 4 blocks
+    assert len(c.seqs["a"].table) == 4 and c.internal_waste_slots() == 10
+    phys, off = c.physical_slot("a", 37)
+    assert (37 // 16, off) == (2, 5) and phys == c.seqs["a"].table[2]
+    assert (32 * 1024 // 16) * 4 == 8 * 1024                      # 32K tokens: 2,048 entries, 8 KiB
+    # fork shares every block; only the first writer of the shared partial block copies it
+    c.fork("a", "b")
+    assert c.alloc.refcount[c.seqs["a"].table[-1]] == 2
+    c.append_token("b")
+    c.append_token("a")
+    assert c.alloc.copies == 1
+    c.check_invariants()
+
+
+# K10 · Reuse across requests: prefix caching
+def test_k10_hash_chain_shares_only_whole_leading_blocks():
+    a = prefix.block_hashes(list(range(40)), 16)
+    b = prefix.block_hashes(list(range(32)) + [999] * 8, 16)
+    assert a[:2] == b[:2] and len(a) == len(b) == 2          # the partial 8-token tail is not hashed
+
+
+def _shared_leading_blocks(x: list[int], y: list[int], block: int) -> int:
+    n = 0
+    for hx, hy in zip(prefix.block_hashes(x, block), prefix.block_hashes(y, block)):
+        if hx != hy:
+            break
+        n += 1
+    return n
+
+
+def test_k10_by_hand_first_token_vs_last_token():
+    base = list(range(64))                                         # 4 blocks of 16
+    first = [999] + base[1:]
+    last = base[:63] + [999]
+    assert _shared_leading_blocks(base, first, 16) == 0
+    assert _shared_leading_blocks(base, last, 16) == 3
+    # the cache never serves a prompt's last block, so even an identical prompt reuses 48 tokens
+    for other, cached in ((first, 0), (last, 48), (base, 48)):
+        c = prefix.HashBlockCache(num_blocks=16, block_size=16)
+        c.acquire(base)
+        assert c.acquire(other)[1] == cached
+
+
+def test_k10_timestamp_position_in_a_2000_token_system_prompt():
+    sys_prompt = list(range(2000))
+    early = sys_prompt[:10] + [-1] + sys_prompt[11:]               # timestamp at token 10
+    late = sys_prompt[:1990] + [-1] + sys_prompt[1991:]            # timestamp at token 1,990
+    assert _shared_leading_blocks(sys_prompt, early, 16) == 0
+    assert _shared_leading_blocks(sys_prompt, late, 16) == 124 and 2000 // 16 == 125
+
+
+def test_k10_weather_example_on_the_radix_tree():
+    # Kiely §5.3.1: "Weather in Paris?" vs "Weather in London?"; token ids stand in for words
+    weather, in_, paris, london, q = 1, 2, 3, 4, 5
+    assert prefix.block_hashes([weather, in_, paris, q], 16) == []  # no full block of 16 to share
+    r = prefix.RadixCache(100)
+    r.insert([weather, in_, paris, q])
+    assert r.match([weather, in_, london, q])[0] == 2              # the shared "?" doesn't count
+    r2 = prefix.RadixCache(100)
+    r2.insert([paris, weather, in_, q])
+    assert r2.match([london, weather, in_, q])[0] == 0
+
+
+def _users_sharing(n_users: int, shared: int, private: int, num_blocks: int) -> tuple[int, int]:
+    c = prefix.HashBlockCache(num_blocks=num_blocks, block_size=16)
+    cached = 0
+    for u in range(n_users):
+        own = [10**7 + u * 10_000 + i for i in range(private)]
+        cached += c.acquire(list(range(shared)) + own)[1]
+    return num_blocks - len(c.free), cached
+
+
+def test_k10_calculate_it_50_users_llama3_8b():
+    assert -(-2200 // 16) == 138 and 2000 // 16 == 125
+    used, cached = _users_sharing(50, 2000, 200, num_blocks=1000)
+    assert used == 775 == 125 + 50 * 13 and 50 * 138 == 6_900
+    assert cached == 98_000 and round(100 * cached / (50 * 2200), 1) == 89.1
+    block = 16 * K.kv_bytes_per_token(K.LLAMA3_8B)
+    assert 775 * block / MiB == 1_550 and 6_900 * block / MiB == 13_800
+    assert round(6_900 * block / GiB, 2) == 13.48 and (6_900 - 775) * block / MiB == 12_250
+    flops = K.linear_flops(K.LLAMA3_8B, 2000)
+    assert flops == 3.2e13 and round(flops / (K.H100_SXM.bf16_tflops * 1e12) * 1e3, 1) == 32.4
+
+
+def test_k10_now_you_try_llama3_70b():
+    assert -(-4396 // 16) == 275 and 4096 // 16 == 256
+    used, cached = _users_sharing(100, 4096, 300, num_blocks=3000)
+    assert used == 2_156 == 256 + 100 * 19 and 100 * 275 == 27_500
+    assert cached == 405_504 and round(100 * cached / (100 * 4396), 1) == 92.2
+    block = 16 * K.kv_bytes_per_token(K.LLAMA3_70B)
+    assert 27_500 * block / MiB == 137_500 and round(27_500 * block / GiB, 1) == 134.3
+    assert 2_156 * block / MiB == 10_780 and round(2_156 * block / GiB, 1) == 10.5
+
+
+# K11 · When blocks run out: scheduling under KV pressure
+def test_k11_calculate_it_admission_and_headroom():
+    need = -(-(2000 + 1) // 16)                                    # admission: prompt + 1 token
+    assert need == 126
+    assert 4096 // need == 32 and 4096 - 32 * need == 64
+    assert 64 // 32 * 16 == 32                                     # 2 rounds of 16 decode steps
+    assert 64 * 16 * K.kv_bytes_per_token(K.LLAMA3_8B) == 128 * MiB
+
+
+def test_k11_calculate_it_one_victim_at_peak():
+    t = 2200                                                       # 2,000 prompt + 200 generated
+    flops = K.linear_flops(K.LLAMA3_8B, t)
+    assert flops == 3.52e13 and round(flops / (K.H100_SXM.bf16_tflops * 1e12) * 1e3, 1) == 35.6
+    kv = K.kv_cache_bytes(K.LLAMA3_8B, t)
+    assert kv == 288_358_400 and round(kv / MiB) == 275
+    pcie = disagg.LINKS_GBS["PCIe Gen5 x16"] * 1e9
+    assert round(2 * kv / pcie * 1e3, 1) == 9.0
+    assert round((flops / (K.H100_SXM.bf16_tflops * 1e12)) / (2 * kv / pcie)) == 4
+
+
+def test_k11_chunked_prefill_iterations():
+    assert -(-4096 // (512 - 64)) == 10
+    assert -(-4096 // (2048 - 128)) == 3
+
+
+def test_k11_path09_scheduler_table():
+    def row(trace, policy):
+        r = scheduler.simulate(trace, policy)
+        return (round(r.throughput_tok_s), round(r.ttft_mean, 2), round(r.itl_p99 * 1e3, 1),
+                r.preemptions)
+
+    short = scheduler.poisson_trace(200, rate=20.0, seed=3)
+    assert row(short, "static") == (2614, 4.41, 6.9, 0)
+    assert row(short, "continuous") == (3791, 0.62, 54.2, 26)
+    assert row(short, "chunked") == (4313, 0.03, 8.7, 0)
+    long_ = scheduler.poisson_trace(200, rate=20.0, seed=3, prompt=(1024, 4096))
+    assert row(long_, "continuous") == (1981, 7.24, 81.1, 16)
+    assert row(long_, "chunked") == (2611, 4.12, 9.1, 27)
