@@ -112,6 +112,11 @@ nav:
   - Home: index.md
   - "Part 1 · KV cache":
       - study/kv/index.md
+      - "Level 0 · Why a cache exists":
+          - "K01 · Decoding without a cache": study/kv/01-decoding-without-a-cache.md
+          - "K02 · Build a KV cache": study/kv/02-build-a-kv-cache.md
+          - "K03 · How big is the cache?": study/kv/03-kv-memory-math.md
+          - "K04 · Why decode is memory-bound": study/kv/04-why-decode-is-memory-bound.md
       - "Deep dives and practice":
           - "MLA by hand": study/mla_by_hand.md
           - "Deep-dive explanation": study/explanation.md

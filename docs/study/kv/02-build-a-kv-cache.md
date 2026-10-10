@@ -1,0 +1,213 @@
+---
+title: "K02 · Build a KV cache from scratch"
+description: >-
+  Add a KV cache to a tiny GPT: prefill once, feed one token per step, preallocate with a
+  position pointer, and prove with four tests that the cache changes the cost but never the output.
+---
+
+# K02 · Build a KV cache from scratch
+
+<p class="lede">A KV cache is about thirty lines of code. Getting it subtly wrong is easy, and it rarely crashes: it just writes slightly different text. You will build one, then learn how to prove it is right.</p>
+
+<div data-widget="progress" data-module="K02"></div>
+
+## The question
+
+How do you add a cache to a decoder so that the output stays *exactly* the same, and how do you
+know you got it right? A cache bug in production does not throw. It shows up as quality drift
+nobody can explain.
+
+## Intuition first
+
+[K01](01-decoding-without-a-cache.md) showed that past keys and values never change. So keep
+them. The cache is a notebook per layer. Each forward pass writes the new tokens' keys and
+values at the end, then attention reads the whole notebook.
+
+Two things must stay in step with the notebook. First, the *position* of each new token: the
+model must know token 5 is token 5, not token 0. Second, the *mask*: a query must see all the
+keys before it, including the ones that came from the notebook. Forget either, and the model
+still runs. It just sees a different sequence from the one you meant.
+
+## Work it by hand
+
+Use the prompt `[1, 2, 3, 4]` and track three things: the pointer `cache.pos`, the positions fed
+to the position embedding, and the attention mask.
+
+**Prefill.** You feed t = 4 tokens. The cache holds s = 4 keys after the update. Positions are
+`arange(pos, pos + t)` = `arange(0, 4)` = 0, 1, 2, 3. The mask is
+`ones(t, s).tril(diagonal = s − t)` = `tril(diagonal = 0)`, the ordinary causal triangle:
+
+```text
+          key 0  1  2  3
+query 0       1  0  0  0
+query 1       1  1  0  0
+query 2       1  1  1  0
+query 3       1  1  1  1
+```
+
+Afterwards `cache.pos` = 4.
+
+**First decode step.** You feed t = 1 token. The cache now holds s = 5 keys. The position is
+`arange(4, 5)` = 4. The mask is `ones(1, 5).tril(diagonal = 4)`, which is all ones: the newest
+token may see every cached key.
+
+```text
+          key 0  1  2  3  4
+query 4       1  1  1  1  1
+```
+
+Afterwards `cache.pos` = 5. Generating 6 tokens feeds the prompt once and 5 tokens after it, so
+the pointer ends at 4 + 5 = 9.
+
+Why diagonal s − t? Query *i* of the t new tokens sits at absolute position s − t + *i*. It may
+see keys 0 to s − t + *i*. Shifting the diagonal by s − t says exactly that.
+
+## The mechanism
+
+A cached decoder makes two kinds of call.
+
+1. **Prefill**: feed the whole prompt once. Every layer writes P keys and values and attends
+   causally among them. The logits of the last position give the first new token.
+2. **Decode**: feed one token. Every layer writes one key and value at `pos`, then the single
+   query attends over all `pos + 1` keys.
+
+`generate` never feeds the final token. You stop as soon as you have it, so feeding it would
+compute one row nobody reads. That is why the count in K01 is P + N − 1, not P + N.
+
+Three bugs break caching silently. Each gives *different output*, not a crash:
+
+| Bug | What the model sees | The test that catches it |
+|---|---|---|
+| Positions restart at 0 on each call | Every new token believes it is at position 0 | `test_cached_and_uncached_outputs_are_identical` |
+| Mask not offset (`tril()` with diagonal 0) | The new token sees only key 0 | `test_one_decode_step_matches_a_full_forward` |
+| No `reset()` between requests | Request 2 attends to request 1's keys, and its positions continue | `test_reset_makes_runs_repeatable_and_forgetting_it_does_not` |
+
+A wrong mask may not even change the greedy tokens on a small model, because argmax hides small
+logit errors. That is why one test compares *logits* with a tolerance, not just tokens.
+
+For the missing reset, the tokens of the stale run may or may not differ from the clean run. The
+positions prove the bug. A 4-token prompt with 4 new tokens leaves `cache.pos` at 4 + 3 = 7.
+Run it again without `reset()` and the pointer ends at 7 + 7 = 14: the second request was
+written after the first one.
+
+## Build it
+
+The code is [`src/inference_lab/kvcache.py`](https://github.com/supriyo100/kv-cache-attention-variants/blob/main/src/inference_lab/kvcache.py).
+Two caches share one interface: `update(layer, k, v)`, `advance(n)`, `reset()` and `pos`.
+
+The simple one grows with `torch.cat`:
+
+```python
+def update(self, layer, k, v):            # ConcatCache; k, v: (batch, heads, new, d_h)
+    if self.k[layer] is None:
+        self.k[layer], self.v[layer] = k, v
+    else:
+        self.k[layer] = torch.cat([self.k[layer], k], dim=2)
+        self.v[layer] = torch.cat([self.v[layer], v], dim=2)
+    return self.k[layer], self.v[layer]
+```
+
+Every `torch.cat` allocates a new tensor and copies the old one. The static cache allocates
+`max_len` slots once and writes at the pointer:
+
+```python
+def update(self, layer, k, v):            # StaticCache
+    end = self.pos + k.shape[2]
+    if end > self.max_len:
+        raise ValueError(f"cache full: need {end} slots, max_len={self.max_len}")
+    self.k[layer, :, :, self.pos:end] = k
+    self.v[layer, :, :, self.pos:end] = v
+    return self.k[layer, :, :, :end], self.v[layer, :, :, :end]
+```
+
+The attention block calls the cache between the projections and attention, then builds the
+shifted mask:
+
+```python
+q, k, v = (z.view(b, t, self.h, self.dh).transpose(1, 2) for z in (q, k, v))
+if cache is not None:
+    k, v = cache.update(layer, k, v)
+s = k.shape[2]
+mask = torch.ones(t, s, dtype=torch.bool, device=x.device).tril(diagonal=s - t)
+a = F.scaled_dot_product_attention(q, k, v, attn_mask=mask)
+```
+
+The model advances the pointer once per forward pass, after all layers have written, and offsets
+the position embedding by it: `self.pos(torch.arange(start, start + t))` with `start = cache.pos`.
+
+**How to prove a cache is correct.** `tests/test_kvcache.py` is the proof, in four parts:
+
+1. *Identical output.* Greedy decoding with no cache, with `ConcatCache` and with `StaticCache`
+   gives the same tokens, compared with `torch.equal`. Not "close": equal. Identical output is
+   the whole point of a cache.
+2. *One step equals a full pass.* The logits of a decode step after a 4-token prefill match the
+   last-position logits of a full 5-token forward pass, within 1e-5.
+3. *Work is measured.* `kv_rows` equals the K01 formulas: 39 without a cache, 9 with one.
+4. *Failure is loud and repeatable.* A static cache too small for the run raises
+   `cache full: need 9 slots, max_len=8`. After `reset()` a rerun gives the same output and the
+   pointer is back at 7; without it, the pointer reaches 14.
+
+Run them:
+
+```text
+$ uv run pytest tests/test_kvcache.py -q
+```
+
+## In production
+
+Hugging Face transformers uses the same split. Its default `DynamicCache` grows as generation
+proceeds. `StaticCache` preallocates up to `max_cache_len` and is the one that works with
+`torch.compile`, selected with `cache_implementation="static"`. The docs warn that a large fixed
+size wastes slots on short sequences. (As read on 2026-10-11 from the transformers main-branch
+docs, *Cache strategies*; the latest release on PyPI was 5.19.0.)
+
+That warning is the production problem. A preallocated cache must reserve `max_len` for every
+request, but most requests stop far short of it. Engines before 2023 lost most of their KV memory
+this way. K09 (coming soon) measures the waste, and paging fixes it by allocating small blocks
+on demand. Until then, [Fragmentation](../../path/06-fragmentation.md) has the numbers.
+
+The missing-reset bug has a production cousin too. An engine that reuses cache slots across
+requests must free or reassign them exactly. Prefix caching (K10, coming soon; see
+[Prefix sharing](../../path/08-prefix-sharing.md)) shares slots on purpose, which is why it hashes the exact token prefix.
+
+## Where research is going
+
+The simplest way to bound a growing cache is to keep only the last *W* tokens and drop the rest,
+a sliding window. Raschka suggests it as a tip. It works only if the model was trained for it, or
+if you keep a few "sink" tokens at the start: [StreamingLLM](../../sota/eviction.md#streamingllm)
+found that dropping the very first tokens is what breaks a naive window. Windows built into the
+architecture come in K07; choosing which tokens to evict, beyond recency, comes in K12. Both are
+open questions of *which* keys you can afford to forget.
+
+## Check yourself
+
+??? question "A StaticCache has max_len = 12. Prompt length 5. How many new tokens can you generate before it raises?"
+    The cache stores the prompt (5) plus every *fed* token. Generating N tokens feeds N − 1 of
+    them, so it needs 5 + N − 1 slots. 5 + N − 1 ≤ 12 gives N ≤ 8. Eight tokens fit; the ninth
+    would need 13 slots.
+
+??? question "Your cached and uncached outputs differ from the third generated token on. Prefill logits match. Where do you look first?"
+    Prefill is correct, so the projections and the causal mask for t = s are fine. The bug lives
+    in the decode path: the position offset (`arange(pos, pos + t)`) or the shifted mask
+    (`diagonal = s − t`). Run the one-step test: a decode step must match the last row of a full
+    forward pass.
+
+??? question "Why does the model advance the pointer after all layers run, not inside each layer's update?"
+    Every layer must write the new tokens at the same slots. If layer 0 advanced the pointer,
+    layer 1 would write one slot further and attend over a gap. One advance per forward pass
+    keeps all layers aligned.
+
+??? question "Judgement: ConcatCache or StaticCache for a research notebook? For a server?"
+    In a notebook, `ConcatCache` is simpler and the reallocation cost is invisible. In a server,
+    you want a fixed memory footprint you can plan for and compile against, so preallocation
+    wins. But a fixed `max_len` per request wastes memory, which is why real servers page the
+    cache instead.
+
+## Takeaways
+
+- A correct cache needs three things in step: the stored keys and values, the position offset, and a mask shifted by s − t.
+- Prove a cache with identical greedy output and a one-step-equals-full-pass logit check. Equality, not closeness, of tokens.
+- Cache bugs change the output instead of crashing. Test the pointer as well as the tokens.
+- Preallocation removes reallocation but reserves memory a short request never uses; that waste is what paging fixes.
+
+<div data-widget="checkpoint" data-module="K02"></div>

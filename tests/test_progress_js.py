@@ -15,5 +15,5 @@ NODE = shutil.which("node")
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_progress_core_js():
     r = subprocess.run([NODE, "--test", str(ROOT / "tests/js/progress-core.test.cjs")],
-                       capture_output=True, text=True, cwd=ROOT)
+                       capture_output=True, text=True, cwd=ROOT, check=False)
     assert r.returncode == 0, r.stdout + r.stderr

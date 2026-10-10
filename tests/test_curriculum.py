@@ -80,7 +80,7 @@ def test_published_modules_follow_the_template_in_order():
 
 def test_linked_questions_exist():
     bank = (DOCS / "study/interview_questions.md").read_text(encoding="utf-8")
-    have = set(re.findall(r"^### (Q\d+[a-z]?)\. ", bank, flags=re.M))
+    have = set(re.findall(r"^### (Q\d+[a-z]?)\. ", bank, flags=re.MULTILINE))
     for m in MODULES:
         missing = set(m["questions"]) - have
         assert not missing, f"{m['id']} links unknown questions {missing}"
@@ -112,7 +112,7 @@ CARD_FIELDS = ["**Paper:**", "**Phase:**", "**Mechanism:**", "**Reported:**", "*
 def test_sota_direction_pages_use_the_paper_card_format():
     for name in SOTA_DIRECTIONS:
         text = (DOCS / f"sota/{name}.md").read_text(encoding="utf-8")
-        cards = [c for c in re.split(r"^### ", text, flags=re.M)[1:]]
+        cards = [c for c in re.split(r"^### ", text, flags=re.MULTILINE)[1:]]
         assert len(cards) >= 3, f"{name}: fewer than 3 paper cards"
         for c in cards:
             title = c.splitlines()[0]

@@ -50,6 +50,7 @@ class ModelShape:
 LLAMA3_8B = ModelShape("Llama-3-8B", 32, 4096, 32, 8, 128, 8.0e9, attention="gqa")
 LLAMA3_70B = ModelShape("Llama-3-70B", 80, 8192, 64, 8, 128, 70.6e9, attention="gqa")
 LLAMA2_7B = ModelShape("Llama-2-7B", 32, 4096, 32, 32, 128, 6.7e9, attention="mha")
+LLAMA2_13B = ModelShape("Llama-2-13B", 40, 5120, 40, 40, 128, 13.0e9, attention="mha")
 DEEPSEEK_V3 = ModelShape(
     "DeepSeek-V3", 61, 7168, 128, 128, 128, 671e9, active_params=37e9,
     attention="mla", mla_latent=512, mla_rope=64,
@@ -123,6 +124,12 @@ def max_concurrent_tokens(m: ModelShape, gpu: GPU, n_gpus: int = 1, weight_dtype
     hbm = gpu.hbm_gb * 1e9 * n_gpus
     free = hbm * (1 - reserve_frac) - weight_bytes(m, weight_dtype)
     return max(0, int(free // kv_bytes_per_token(m, kv_dtype)))
+
+
+def kv_budget_bytes(hbm_gb: float, weights_gb: float, fraction: float) -> float:
+    """Engine-style KV reservation: ``fraction`` of the HBM left after weights and buffers
+    (e.g. TensorRT-LLM's free-memory fraction; Kiely, Inference Engineering §5.3.2)."""
+    return fraction * (hbm_gb - weights_gb) * 1e9
 
 
 # --- Prefill / decode cost --------------------------------------------------------------
