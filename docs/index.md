@@ -35,7 +35,7 @@ and the [notebooks](lab/notebooks.md) run every experiment end to end.
 
 ## What the field does today
 
-[State of the art](sota/index.md) maps the 2024–2026 techniques (MLA and FlashMLA,
+[State of the art](sota/landscape.md) maps the 2024–2026 techniques (MLA and FlashMLA,
 RadixAttention, KIVI, SnapKV, EAGLE-3, chunked prefill, P/D disaggregation with Mooncake and
 Dynamo) to the layer they work on, the official repository that implements them, and a notebook
 that rebuilds the core idea from scratch.

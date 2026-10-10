@@ -17,28 +17,55 @@ description: Every paper cited on this site, with titles, authors and dates fetc
 | [Scaling Laws for Neural Language Models](https://arxiv.org/abs/2001.08361) | Jared Kaplan et al. | 2020 | 2 |
 | [Efficiently Scaling Transformer Inference](https://arxiv.org/abs/2211.05102) | Reiner Pope et al. | 2022 | 4 |
 
+## KV cache surveys
+
+| Paper | Authors | Year | Cited in step |
+|---|---|---|---|
+| [A Survey on Large Language Model Acceleration based on KV Cache Management](https://arxiv.org/abs/2412.19442) | Haoyang Li et al. | 2024 | SOTA |
+| [KV Cache Optimization Strategies for Scalable and Efficient LLM Inference](https://arxiv.org/abs/2603.20397) | Yichun Xu et al. | 2026 | SOTA |
+
 ## Architecture
 
 | Paper | Authors | Year | Cited in step |
 |---|---|---|---|
-| [Fast Transformer Decoding: One Write-Head is All You Need](https://arxiv.org/abs/1911.02150) | Noam Shazeer | 2019 | 3, 5 |
+| [Fast Transformer Decoding: One Write-Head is All You Need](https://arxiv.org/abs/1911.02150) | Noam Shazeer | 2019 | 3, 5, SOTA |
+| [Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention](https://arxiv.org/abs/2006.16236) | Angelos Katharopoulos et al. | 2020 | K08, SOTA |
 | [RoFormer: Enhanced Transformer with Rotary Position Embedding](https://arxiv.org/abs/2104.09864) | Jianlin Su et al. | 2021 | 5 |
-| [GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints](https://arxiv.org/abs/2305.13245) | Joshua Ainslie et al. | 2023 | 3, 5 |
+| [GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints](https://arxiv.org/abs/2305.13245) | Joshua Ainslie et al. | 2023 | 3, 5, SOTA |
 | [Mistral 7B](https://arxiv.org/abs/2310.06825) | Albert Q. Jiang et al. | 2023 | 11 |
-| [DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model](https://arxiv.org/abs/2405.04434) | DeepSeek-AI et al. | 2024 | 3, 5 |
+| [DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model](https://arxiv.org/abs/2405.04434) | DeepSeek-AI et al. | 2024 | 3, 5, SOTA |
 | [DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437) | DeepSeek-AI et al. | 2024 | 5, SOTA |
 | [Jamba: A Hybrid Transformer-Mamba Language Model](https://arxiv.org/abs/2403.19887) | Opher Lieber et al. | 2024 | 11 |
-| [Towards Economical Inference: Enabling DeepSeek's Multi-Head Latent Attention in Any Transformer-based LLMs](https://arxiv.org/abs/2502.14837) | Tao Ji et al. | 2025 | 5 |
-| [TransMLA: Multi-Head Latent Attention Is All You Need](https://arxiv.org/abs/2502.07864) | Fanxu Meng et al. | 2025 | 5 |
+| [Reducing Transformer Key-Value Cache Size with Cross-Layer Attention](https://arxiv.org/abs/2405.12981) | William Brandon et al. | 2024 | K07, SOTA |
+| [You Only Cache Once: Decoder-Decoder Architectures for Language Models](https://arxiv.org/abs/2405.05254) | Yutao Sun et al. | 2024 | K07, SOTA |
+| [Towards Economical Inference: Enabling DeepSeek's Multi-Head Latent Attention in Any Transformer-based LLMs](https://arxiv.org/abs/2502.14837) | Tao Ji et al. | 2025 | 5, SOTA |
+| [TransMLA: Multi-Head Latent Attention Is All You Need](https://arxiv.org/abs/2502.07864) | Fanxu Meng et al. | 2025 | 5, SOTA |
 | [Gemma 3 Technical Report](https://arxiv.org/abs/2503.19786) | Gemma Team et al. | 2025 | 11 |
+| [Log-Linear Attention](https://arxiv.org/abs/2506.04761) | Han Guo et al. | 2025 | K08, SOTA |
+| [Kimi Linear: An Expressive, Efficient Attention Architecture](https://arxiv.org/abs/2510.26692) | Kimi Team et al. | 2025 | K08, SOTA |
+| [Local Linear Attention: An Optimal Interpolation of Linear and Softmax Attention For Test-Time Regression](https://arxiv.org/abs/2510.01450) | Yifei Zuo et al. | 2025 | SOTA |
+| [Rope to Nope and Back Again: A New Hybrid Attention Strategy](https://arxiv.org/abs/2501.18795) | Bowen Yang et al. | 2025 | SOTA |
+| [Tensor Product Attention Is All You Need](https://arxiv.org/abs/2501.06425) | Yifan Zhang et al. | 2025 | SOTA |
+| [Native Sparse Attention: Hardware-Aligned and Natively Trainable Sparse Attention](https://arxiv.org/abs/2502.11089) | Jingyang Yuan et al. | 2025 | SOTA |
 
 ## Memory and sharing
 
 | Paper | Authors | Year | Cited in step |
 |---|---|---|---|
-| [Efficient Memory Management for Large Language Model Serving with PagedAttention](https://arxiv.org/abs/2309.06180) | Woosuk Kwon et al. | 2023 | 6, 7, 8, 9 |
+| [Efficient Memory Management for Large Language Model Serving with PagedAttention](https://arxiv.org/abs/2309.06180) | Woosuk Kwon et al. | 2023 | 6, 7, 8, 9, SOTA |
 | [SGLang: Efficient Execution of Structured Language Model Programs](https://arxiv.org/abs/2312.07104) | Lianmin Zheng et al. | 2023 | 8, SOTA |
+| [FlexGen: High-Throughput Generative Inference of Large Language Models with a Single GPU](https://arxiv.org/abs/2303.06865) | Ying Sheng et al. | 2023 | K15, SOTA |
 | [vAttention: Dynamic Memory Management for Serving LLMs without PagedAttention](https://arxiv.org/abs/2405.04437) | Ramya Prabhu et al. | 2024 | 7 |
+| [InfiniGen: Efficient Generative Inference of Large Language Models with Dynamic KV Cache Management](https://arxiv.org/abs/2406.19707) | Wonbeom Lee et al. | 2024 | K15, SOTA |
+| [LayerKV: Optimizing Large Language Model Serving with Layer-wise KV Cache Management](https://arxiv.org/abs/2410.00428) | Yi Xiong et al. | 2024 | K15, SOTA |
+| [KVPR: Efficient LLM Inference with I/O-Aware KV Cache Partial Recomputation](https://arxiv.org/abs/2411.17089) | Chaoyi Jiang et al. | 2024 | K15, SOTA |
+| [LiteCache: A Query Similarity-Driven, GPU-Centric KVCache Subsystem for Efficient LLM Inference](https://arxiv.org/abs/2511.14510) | Jiawei Yi et al. | 2025 | SOTA |
+| [Oneiros: KV Cache Optimization through Parameter Remapping for Multi-tenant LLM Serving](https://arxiv.org/abs/2507.11507) | Ruihao Li et al. | 2025 | SOTA |
+| [A Cost-Effective Near-Storage Processing Solution for Offline Inference of Long-Context LLMs](https://arxiv.org/abs/2502.09921) | Hongsun Jang et al. | 2025 | SOTA |
+| [LMCache: An Efficient KV Cache Layer for Enterprise-Scale LLM Inference](https://arxiv.org/abs/2510.09665) | Yuhan Liu et al. | 2025 | SOTA |
+| [KVFlow: Efficient Prefix Caching for Accelerating LLM-Based Multi-Agent Workflows](https://arxiv.org/abs/2507.07400) | Zaifeng Pan et al. | 2025 | SOTA |
+| [RetroInfer: A Vector Storage Engine for Scalable Long-Context LLM Inference](https://arxiv.org/abs/2505.02922) | Yaoqi Chen et al. | 2025 | SOTA |
+| [SpeCache: Speculative Key-Value Caching for Efficient Generation of LLMs](https://arxiv.org/abs/2503.16163) | Shibo Jie et al. | 2025 | SOTA |
 
 ## Scheduling and serving
 
@@ -64,11 +91,29 @@ description: Every paper cited on this site, with titles, authors and dates fetc
 
 | Paper | Authors | Year | Cited in step |
 |---|---|---|---|
-| [Efficient Streaming Language Models with Attention Sinks](https://arxiv.org/abs/2309.17453) | Guangxuan Xiao et al. | 2023 | 11 |
-| [H$_2$O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models](https://arxiv.org/abs/2306.14048) | Zhenyu Zhang et al. | 2023 | 11 |
-| [KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache](https://arxiv.org/abs/2402.02750) | Zirui Liu et al. | 2024 | 11 |
-| [SnapKV: LLM Knows What You are Looking for Before Generation](https://arxiv.org/abs/2404.14469) | Yuhong Li et al. | 2024 | 11 |
+| [Q-Hitter: A Better Token Oracle for Efficient LLM Inference via Sparse-Quantized KV Cache](https://proceedings.mlsys.org/paper_files/paper/2024/hash/bbb7506579431a85861a05fff048d3e1-Abstract-Conference.html) (MLSys 2024) | Zhang et al. | — | SOTA |
+| [Efficient Streaming Language Models with Attention Sinks](https://arxiv.org/abs/2309.17453) | Guangxuan Xiao et al. | 2023 | 11, SOTA |
+| [H$_2$O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models](https://arxiv.org/abs/2306.14048) | Zhenyu Zhang et al. | 2023 | 11, SOTA |
+| [KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache](https://arxiv.org/abs/2402.02750) | Zirui Liu et al. | 2024 | 11, SOTA |
+| [SnapKV: LLM Knows What You are Looking for Before Generation](https://arxiv.org/abs/2404.14469) | Yuhong Li et al. | 2024 | 11, SOTA |
+| [KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization](https://arxiv.org/abs/2401.18079) | Coleman Hooper et al. | 2024 | K13, SOTA |
+| [Ada-KV: Optimizing KV Cache Eviction by Adaptive Budget Allocation for Efficient LLM Inference](https://arxiv.org/abs/2407.11550) | Yuan Feng et al. | 2024 | K12, SOTA |
+| [PyramidKV: Dynamic KV Cache Compression based on Pyramidal Information Funneling](https://arxiv.org/abs/2406.02069) | Zefan Cai et al. | 2024 | K12, SOTA |
+| [Quest: Query-Aware Sparsity for Efficient Long-Context LLM Inference](https://arxiv.org/abs/2406.10774) | Jiaming Tang et al. | 2024 | K12, SOTA |
+| [Palu: Compressing KV-Cache with Low-Rank Projection](https://arxiv.org/abs/2407.21118) | Chi-Chih Chang et al. | 2024 | K14, SOTA |
+| [ShadowKV: KV Cache in Shadows for High-Throughput Long-Context LLM Inference](https://arxiv.org/abs/2410.21465) | Hanshi Sun et al. | 2024 | K14, SOTA |
+| [MiniCache: KV Cache Compression in Depth Dimension for Large Language Models](https://arxiv.org/abs/2405.14366) | Akide Liu et al. | 2024 | K14, SOTA |
+| [NACL: A General and Effective KV Cache Eviction Framework for LLMs at Inference Time](https://arxiv.org/abs/2408.03675) | Yilong Chen et al. | 2024 | SOTA |
 | [TurboQuant: Online Vector Quantization with Near-optimal Distortion Rate](https://arxiv.org/abs/2504.19874) | Amir Zandieh et al. | 2025 | 11, SOTA |
+| [KVzip: Query-Agnostic KV Cache Compression with Context Reconstruction](https://arxiv.org/abs/2505.23416) | Jang-Hyun Kim et al. | 2025 | SOTA |
+| [RocketKV: Accelerating Long-Context LLM Inference via Two-Stage KV Cache Compression](https://arxiv.org/abs/2502.14051) | Payman Behnam et al. | 2025 | SOTA |
+| [TailorKV: A Hybrid Framework for Long-Context Inference via Tailored KV Cache Optimization](https://arxiv.org/abs/2505.19586) | Dingyu Yao et al. | 2025 | SOTA |
+| [R-KV: Redundancy-aware KV Cache Compression for Reasoning Models](https://arxiv.org/abs/2505.24133) | Zefan Cai et al. | 2025 | SOTA |
+| [CAKE: Cascading and Adaptive KV Cache Eviction with Layer Preferences](https://arxiv.org/abs/2503.12491) | Ziran Qin et al. | 2025 | SOTA |
+| [Expected Attention: KV Cache Compression by Estimating Attention from Future Queries Distribution](https://arxiv.org/abs/2510.00636) | Alessio Devoto et al. | 2025 | SOTA |
+| [CommVQ: Commutative Vector Quantization for KV Cache Compression](https://arxiv.org/abs/2506.18879) | Junyan Li et al. | 2025 | SOTA |
+| [KVTuner: Sensitivity-Aware Layer-Wise Mixed-Precision KV Cache Quantization for Efficient and Nearly Lossless LLM Inference](https://arxiv.org/abs/2502.04420) | Xing Li et al. | 2025 | SOTA |
+| [xKV: Cross-Layer KV-Cache Compression via Aligned Singular Vector Extraction](https://arxiv.org/abs/2503.18893) | Chi-Chih Chang et al. | 2025 | SOTA |
 
 ## Quantization
 

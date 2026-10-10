@@ -118,7 +118,14 @@ nav:
           - "Interview questions": study/interview_questions.md
   - "KV research":
       - sota/index.md
+      - "1 · Eviction and selection": sota/eviction.md
+      - "2 · Compression": sota/compression.md
+      - "3 · Hybrid memory": sota/hybrid-memory.md
+      - "4 · New attention": sota/new-attention.md
+      - "5 · Combinations": sota/combination.md
+      - "Which method for which workload": sota/scenarios.md
       - "Implementations (S01–S08)": sota/techniques.md
+      - "Whole-stack landscape (Part 2)": sota/landscape.md
   - "Part 2 · Inference (preview)":
       - "The path of one request":
           - path/index.md

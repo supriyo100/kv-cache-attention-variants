@@ -103,3 +103,19 @@ def test_progress_scripts_are_registered_in_order():
     ui = NAV.index("assets/javascripts/progress.js")
     assert core < ui
     assert "assets/stylesheets/progress.css" in NAV
+
+
+SOTA_DIRECTIONS = ["eviction", "compression", "hybrid-memory", "new-attention", "combination"]
+CARD_FIELDS = ["**Paper:**", "**Phase:**", "**Mechanism:**", "**Reported:**", "**Breaks when:**", "**Learn the base idea:**"]
+
+
+def test_sota_direction_pages_use_the_paper_card_format():
+    for name in SOTA_DIRECTIONS:
+        text = (DOCS / f"sota/{name}.md").read_text(encoding="utf-8")
+        cards = [c for c in re.split(r"^### ", text, flags=re.M)[1:]]
+        assert len(cards) >= 3, f"{name}: fewer than 3 paper cards"
+        for c in cards:
+            title = c.splitlines()[0]
+            for f in CARD_FIELDS:
+                assert f in c, f"{name} / {title}: missing {f}"
+            assert re.search(r"\{#[a-z0-9-]+\}", title), f"{name} / {title}: needs an explicit anchor"

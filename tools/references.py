@@ -27,17 +27,17 @@ PAPERS: list[tuple[str, str, str, str]] = [
     ("1805.02867", "Softmax", "Kernels", "10"),
     ("2104.09864", "RoFormer", "Architecture", "5"),
     # attention variants and architecture
-    ("1911.02150", "Decoding", "Architecture", "3, 5"),
-    ("2305.13245", "GQA", "Architecture", "3, 5"),
-    ("2405.04434", "DeepSeek-V2", "Architecture", "3, 5"),
+    ("1911.02150", "Decoding", "Architecture", "3, 5, SOTA"),
+    ("2305.13245", "GQA", "Architecture", "3, 5, SOTA"),
+    ("2405.04434", "DeepSeek-V2", "Architecture", "3, 5, SOTA"),
     ("2412.19437", "DeepSeek-V3", "Architecture", "5, SOTA"),
-    ("2502.14837", "Latent Attention", "Architecture", "5"),
-    ("2502.07864", "TransMLA", "Architecture", "5"),
+    ("2502.14837", "Latent Attention", "Architecture", "5, SOTA"),
+    ("2502.07864", "TransMLA", "Architecture", "5, SOTA"),
     ("2310.06825", "Mistral", "Architecture", "11"),
     ("2503.19786", "Gemma", "Architecture", "11"),
     ("2403.19887", "Jamba", "Architecture", "11"),
     # memory management and sharing
-    ("2309.06180", "PagedAttention", "Memory and sharing", "6, 7, 8, 9"),
+    ("2309.06180", "PagedAttention", "Memory and sharing", "6, 7, 8, 9, SOTA"),
     ("2405.04437", "vAttention", "Memory and sharing", "7"),
     ("2312.07104", "SGLang", "Memory and sharing", "8, SOTA"),
     # scheduling and serving
@@ -51,10 +51,10 @@ PAPERS: list[tuple[str, str, str, str]] = [
     ("2407.08608", "FlashAttention-3", "Kernels", "10"),
     ("2501.01005", "FlashInfer", "Kernels", "7, 10"),
     # long context and KV compression
-    ("2402.02750", "KIVI", "Long context", "11"),
-    ("2309.17453", "Streaming", "Long context", "11"),
-    ("2306.14048", "H$_2$O", "Long context", "11"),
-    ("2404.14469", "SnapKV", "Long context", "11"),
+    ("2402.02750", "KIVI", "Long context", "11, SOTA"),
+    ("2309.17453", "Streaming", "Long context", "11, SOTA"),
+    ("2306.14048", "H$_2$O", "Long context", "11, SOTA"),
+    ("2404.14469", "SnapKV", "Long context", "11, SOTA"),
     ("2504.19874", "TurboQuant", "Long context", "11, SOTA"),
     ("2310.01889", "Ring Attention", "Distributed", "12"),
     # quantization
@@ -73,6 +73,48 @@ PAPERS: list[tuple[str, str, str, str]] = [
     ("2503.01840", "EAGLE-3", "Speculative decoding", "12, SOTA"),
     # distributed
     ("1909.08053", "Megatron", "Distributed", "12"),
+    # Part 1: KV cache research map (sota/*) and modules K05–K18
+    ("2603.20397", "KV Cache", "KV cache surveys", "SOTA"),
+    ("2412.19442", "KV Cache", "KV cache surveys", "SOTA"),
+    ("2401.18079", "KVQuant", "Long context", "K13, SOTA"),
+    ("2407.11550", "Ada-KV", "Long context", "K12, SOTA"),
+    ("2406.02069", "PyramidKV", "Long context", "K12, SOTA"),
+    ("2406.10774", "Quest", "Long context", "K12, SOTA"),
+    ("2407.21118", "Palu", "Long context", "K14, SOTA"),
+    ("2410.21465", "ShadowKV", "Long context", "K14, SOTA"),
+    ("2405.14366", "MiniCache", "Long context", "K14, SOTA"),
+    ("2406.19707", "InfiniGen", "Memory and sharing", "K15, SOTA"),
+    ("2410.00428", "LayerKV", "Memory and sharing", "K15, SOTA"),
+    ("2411.17089", "Recomputation", "Memory and sharing", "K15, SOTA"),
+    ("2303.06865", "FlexGen", "Memory and sharing", "K15, SOTA"),
+    ("2405.12981", "Cross-Layer", "Architecture", "K07, SOTA"),
+    ("2405.05254", "Cache Once", "Architecture", "K07, SOTA"),
+    ("2006.16236", "RNNs", "Architecture", "K08, SOTA"),
+    ("2506.04761", "Log-Linear", "Architecture", "K08, SOTA"),
+    ("2510.26692", "Kimi", "Architecture", "K08, SOTA"),
+    # further cards on the sota/* direction pages
+    ("2408.03675", "NACL", "Long context", "SOTA"),
+    ("2505.23416", "KVzip", "Long context", "SOTA"),
+    ("2502.14051", "RocketKV", "Long context", "SOTA"),
+    ("2505.19586", "TailorKV", "Long context", "SOTA"),
+    ("2511.14510", "LiteCache", "Memory and sharing", "SOTA"),  # survey cites it as CLO (v1 title)
+    ("2507.11507", "Oneiros", "Memory and sharing", "SOTA"),
+    ("2502.09921", "Near-Storage", "Memory and sharing", "SOTA"),  # survey cites it as INF2 (v1 title)
+    ("2510.09665", "LMCache", "Memory and sharing", "SOTA"),
+    ("2510.01450", "Local Linear", "Architecture", "SOTA"),
+    ("2501.18795", "Nope", "Architecture", "SOTA"),
+    # advanced papers table (sota/index.md)
+    ("2505.24133", "Redundancy", "Long context", "SOTA"),
+    ("2503.12491", "Cascading", "Long context", "SOTA"),
+    ("2510.00636", "Expected Attention", "Long context", "SOTA"),
+    ("2506.18879", "CommVQ", "Long context", "SOTA"),
+    ("2502.04420", "KVTuner", "Long context", "SOTA"),
+    ("2503.18893", "xKV", "Long context", "SOTA"),
+    ("2507.07400", "KVFlow", "Memory and sharing", "SOTA"),
+    ("2505.02922", "RetroInfer", "Memory and sharing", "SOTA"),
+    ("2503.16163", "SpeCache", "Memory and sharing", "SOTA"),
+    ("2501.06425", "Tensor Product", "Architecture", "SOTA"),
+    ("2502.11089", "Native Sparse", "Architecture", "SOTA"),
 ]
 
 # Not on arXiv: cited in prose with venue only.
@@ -83,6 +125,9 @@ NON_ARXIV = [
      "https://doi.org/10.1287/opre.9.3.383", "Foundations", "1"),
     ("Williams, Waterman, Patterson", "Roofline: An Insightful Visual Performance Model for Multicore Architectures",
      "Communications of the ACM 52(4), 2009", "https://doi.org/10.1145/1498765.1498785", "Foundations", "2"),
+    ("Zhang et al.", "Q-Hitter: A Better Token Oracle for Efficient LLM Inference via Sparse-Quantized KV Cache",
+     "MLSys 2024", "https://proceedings.mlsys.org/paper_files/paper/2024/hash/bbb7506579431a85861a05fff048d3e1-Abstract-Conference.html",
+     "Long context", "SOTA"),
 ]
 
 
@@ -141,7 +186,7 @@ def render(refs: list[dict]) -> str:
         topics.setdefault(r["topic"], []).append(r)
     for n in NON_ARXIV:
         topics.setdefault(n[4], []).append({"nonarxiv": n})
-    order = ["Foundations", "Architecture", "Memory and sharing", "Scheduling and serving", "Kernels",
+    order = ["Foundations", "KV cache surveys", "Architecture", "Memory and sharing", "Scheduling and serving", "Kernels",
              "Long context", "Quantization", "Speculative decoding", "Distributed"]
     for t in order:
         lines += [f"## {t}", "", "| Paper | Authors | Year | Cited in step |", "|---|---|---|---|"]

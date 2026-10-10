@@ -94,7 +94,7 @@
   "year": 2019,
   "url": "https://arxiv.org/abs/1911.02150",
   "topic": "Architecture",
-  "pages": "3, 5"
+  "pages": "3, 5, SOTA"
  },
  {
   "id": "2305.13245",
@@ -110,7 +110,7 @@
   "year": 2023,
   "url": "https://arxiv.org/abs/2305.13245",
   "topic": "Architecture",
-  "pages": "3, 5"
+  "pages": "3, 5, SOTA"
  },
  {
   "id": "2405.04434",
@@ -277,7 +277,7 @@
   "year": 2024,
   "url": "https://arxiv.org/abs/2405.04434",
   "topic": "Architecture",
-  "pages": "3, 5"
+  "pages": "3, 5, SOTA"
  },
  {
   "id": "2412.19437",
@@ -506,7 +506,7 @@
   "year": 2025,
   "url": "https://arxiv.org/abs/2502.14837",
   "topic": "Architecture",
-  "pages": "5"
+  "pages": "5, SOTA"
  },
  {
   "id": "2502.07864",
@@ -522,7 +522,7 @@
   "year": 2025,
   "url": "https://arxiv.org/abs/2502.07864",
   "topic": "Architecture",
-  "pages": "5"
+  "pages": "5, SOTA"
  },
  {
   "id": "2310.06825",
@@ -827,7 +827,7 @@
   "year": 2023,
   "url": "https://arxiv.org/abs/2309.06180",
   "topic": "Memory and sharing",
-  "pages": "6, 7, 8, 9"
+  "pages": "6, 7, 8, 9, SOTA"
  },
  {
   "id": "2405.04437",
@@ -1015,7 +1015,7 @@
   "year": 2024,
   "url": "https://arxiv.org/abs/2402.02750",
   "topic": "Long context",
-  "pages": "11"
+  "pages": "11, SOTA"
  },
  {
   "id": "2309.17453",
@@ -1030,7 +1030,7 @@
   "year": 2023,
   "url": "https://arxiv.org/abs/2309.17453",
   "topic": "Long context",
-  "pages": "11"
+  "pages": "11, SOTA"
  },
  {
   "id": "2306.14048",
@@ -1052,7 +1052,7 @@
   "year": 2023,
   "url": "https://arxiv.org/abs/2306.14048",
   "topic": "Long context",
-  "pages": "11"
+  "pages": "11, SOTA"
  },
  {
   "id": "2404.14469",
@@ -1071,7 +1071,7 @@
   "year": 2024,
   "url": "https://arxiv.org/abs/2404.14469",
   "topic": "Long context",
-  "pages": "11"
+  "pages": "11, SOTA"
  },
  {
   "id": "2504.19874",
@@ -1334,5 +1334,768 @@
   "url": "https://arxiv.org/abs/1909.08053",
   "topic": "Distributed",
   "pages": "12"
+ },
+ {
+  "id": "2603.20397",
+  "title": "KV Cache Optimization Strategies for Scalable and Efficient LLM Inference",
+  "authors": [
+   "Yichun Xu",
+   "Navjot K. Khaira",
+   "Tejinder Singh"
+  ],
+  "year": 2026,
+  "url": "https://arxiv.org/abs/2603.20397",
+  "topic": "KV cache surveys",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2412.19442",
+  "title": "A Survey on Large Language Model Acceleration based on KV Cache Management",
+  "authors": [
+   "Haoyang Li",
+   "Yiming Li",
+   "Anxin Tian",
+   "Tianhao Tang",
+   "Zhanchao Xu",
+   "Xuejia Chen",
+   "Nicole Hu",
+   "Wei Dong",
+   "Qing Li",
+   "Lei Chen"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2412.19442",
+  "topic": "KV cache surveys",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2401.18079",
+  "title": "KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization",
+  "authors": [
+   "Coleman Hooper",
+   "Sehoon Kim",
+   "Hiva Mohammadzadeh",
+   "Michael W. Mahoney",
+   "Yakun Sophia Shao",
+   "Kurt Keutzer",
+   "Amir Gholami"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2401.18079",
+  "topic": "Long context",
+  "pages": "K13, SOTA"
+ },
+ {
+  "id": "2407.11550",
+  "title": "Ada-KV: Optimizing KV Cache Eviction by Adaptive Budget Allocation for Efficient LLM Inference",
+  "authors": [
+   "Yuan Feng",
+   "Junlin Lv",
+   "Yukun Cao",
+   "Xike Xie",
+   "S. Kevin Zhou"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2407.11550",
+  "topic": "Long context",
+  "pages": "K12, SOTA"
+ },
+ {
+  "id": "2406.02069",
+  "title": "PyramidKV: Dynamic KV Cache Compression based on Pyramidal Information Funneling",
+  "authors": [
+   "Zefan Cai",
+   "Yichi Zhang",
+   "Bofei Gao",
+   "Yuliang Liu",
+   "Yucheng Li",
+   "Tianyu Liu",
+   "Keming Lu",
+   "Wayne Xiong",
+   "Yue Dong",
+   "Junjie Hu",
+   "Wen Xiao"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2406.02069",
+  "topic": "Long context",
+  "pages": "K12, SOTA"
+ },
+ {
+  "id": "2406.10774",
+  "title": "Quest: Query-Aware Sparsity for Efficient Long-Context LLM Inference",
+  "authors": [
+   "Jiaming Tang",
+   "Yilong Zhao",
+   "Kan Zhu",
+   "Guangxuan Xiao",
+   "Baris Kasikci",
+   "Song Han"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2406.10774",
+  "topic": "Long context",
+  "pages": "K12, SOTA"
+ },
+ {
+  "id": "2407.21118",
+  "title": "Palu: Compressing KV-Cache with Low-Rank Projection",
+  "authors": [
+   "Chi-Chih Chang",
+   "Wei-Cheng Lin",
+   "Chien-Yu Lin",
+   "Chong-Yan Chen",
+   "Yu-Fang Hu",
+   "Pei-Shuo Wang",
+   "Ning-Chi Huang",
+   "Luis Ceze",
+   "Mohamed S. Abdelfattah",
+   "Kai-Chiang Wu"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2407.21118",
+  "topic": "Long context",
+  "pages": "K14, SOTA"
+ },
+ {
+  "id": "2410.21465",
+  "title": "ShadowKV: KV Cache in Shadows for High-Throughput Long-Context LLM Inference",
+  "authors": [
+   "Hanshi Sun",
+   "Li-Wen Chang",
+   "Wenlei Bao",
+   "Size Zheng",
+   "Ningxin Zheng",
+   "Xin Liu",
+   "Harry Dong",
+   "Yuejie Chi",
+   "Beidi Chen"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2410.21465",
+  "topic": "Long context",
+  "pages": "K14, SOTA"
+ },
+ {
+  "id": "2405.14366",
+  "title": "MiniCache: KV Cache Compression in Depth Dimension for Large Language Models",
+  "authors": [
+   "Akide Liu",
+   "Jing Liu",
+   "Zizheng Pan",
+   "Yefei He",
+   "Gholamreza Haffari",
+   "Bohan Zhuang"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2405.14366",
+  "topic": "Long context",
+  "pages": "K14, SOTA"
+ },
+ {
+  "id": "2406.19707",
+  "title": "InfiniGen: Efficient Generative Inference of Large Language Models with Dynamic KV Cache Management",
+  "authors": [
+   "Wonbeom Lee",
+   "Jungi Lee",
+   "Junghwan Seo",
+   "Jaewoong Sim"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2406.19707",
+  "topic": "Memory and sharing",
+  "pages": "K15, SOTA"
+ },
+ {
+  "id": "2410.00428",
+  "title": "LayerKV: Optimizing Large Language Model Serving with Layer-wise KV Cache Management",
+  "authors": [
+   "Yi Xiong",
+   "Hao Wu",
+   "Changxu Shao",
+   "Ziqing Wang",
+   "Rui Zhang",
+   "Yuhong Guo",
+   "Junping Zhao",
+   "Ke Zhang",
+   "Zhenxuan Pan"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2410.00428",
+  "topic": "Memory and sharing",
+  "pages": "K15, SOTA"
+ },
+ {
+  "id": "2411.17089",
+  "title": "KVPR: Efficient LLM Inference with I/O-Aware KV Cache Partial Recomputation",
+  "authors": [
+   "Chaoyi Jiang",
+   "Lei Gao",
+   "Hossein Entezari Zarch",
+   "Murali Annavaram"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2411.17089",
+  "topic": "Memory and sharing",
+  "pages": "K15, SOTA"
+ },
+ {
+  "id": "2303.06865",
+  "title": "FlexGen: High-Throughput Generative Inference of Large Language Models with a Single GPU",
+  "authors": [
+   "Ying Sheng",
+   "Lianmin Zheng",
+   "Binhang Yuan",
+   "Zhuohan Li",
+   "Max Ryabinin",
+   "Daniel Y. Fu",
+   "Zhiqiang Xie",
+   "Beidi Chen",
+   "Clark Barrett",
+   "Joseph E. Gonzalez",
+   "Percy Liang",
+   "Christopher Ré",
+   "Ion Stoica",
+   "Ce Zhang"
+  ],
+  "year": 2023,
+  "url": "https://arxiv.org/abs/2303.06865",
+  "topic": "Memory and sharing",
+  "pages": "K15, SOTA"
+ },
+ {
+  "id": "2405.12981",
+  "title": "Reducing Transformer Key-Value Cache Size with Cross-Layer Attention",
+  "authors": [
+   "William Brandon",
+   "Mayank Mishra",
+   "Aniruddha Nrusimha",
+   "Rameswar Panda",
+   "Jonathan Ragan Kelly"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2405.12981",
+  "topic": "Architecture",
+  "pages": "K07, SOTA"
+ },
+ {
+  "id": "2405.05254",
+  "title": "You Only Cache Once: Decoder-Decoder Architectures for Language Models",
+  "authors": [
+   "Yutao Sun",
+   "Li Dong",
+   "Yi Zhu",
+   "Shaohan Huang",
+   "Wenhui Wang",
+   "Shuming Ma",
+   "Quanlu Zhang",
+   "Jianyong Wang",
+   "Furu Wei"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2405.05254",
+  "topic": "Architecture",
+  "pages": "K07, SOTA"
+ },
+ {
+  "id": "2006.16236",
+  "title": "Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention",
+  "authors": [
+   "Angelos Katharopoulos",
+   "Apoorv Vyas",
+   "Nikolaos Pappas",
+   "François Fleuret"
+  ],
+  "year": 2020,
+  "url": "https://arxiv.org/abs/2006.16236",
+  "topic": "Architecture",
+  "pages": "K08, SOTA"
+ },
+ {
+  "id": "2506.04761",
+  "title": "Log-Linear Attention",
+  "authors": [
+   "Han Guo",
+   "Songlin Yang",
+   "Tarushii Goel",
+   "Eric P. Xing",
+   "Tri Dao",
+   "Yoon Kim"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2506.04761",
+  "topic": "Architecture",
+  "pages": "K08, SOTA"
+ },
+ {
+  "id": "2510.26692",
+  "title": "Kimi Linear: An Expressive, Efficient Attention Architecture",
+  "authors": [
+   "Kimi Team",
+   "Yu Zhang",
+   "Zongyu Lin",
+   "Xingcheng Yao",
+   "Jiaxi Hu",
+   "Fanqing Meng",
+   "Chengyin Liu",
+   "Xin Men",
+   "Songlin Yang",
+   "Zhiyuan Li",
+   "Wentao Li",
+   "Enzhe Lu",
+   "Weizhou Liu",
+   "Yanru Chen",
+   "Weixin Xu",
+   "Longhui Yu",
+   "Yejie Wang",
+   "Yu Fan",
+   "Longguang Zhong",
+   "Enming Yuan",
+   "Dehao Zhang",
+   "Yizhi Zhang",
+   "T. Y. Liu",
+   "Haiming Wang",
+   "Shengjun Fang",
+   "Weiran He",
+   "Shaowei Liu",
+   "Yiwei Li",
+   "Jianlin Su",
+   "Jiezhong Qiu",
+   "Bo Pang",
+   "Junjie Yan",
+   "Zhejun Jiang",
+   "Weixiao Huang",
+   "Bohong Yin",
+   "Jiacheng You",
+   "Chu Wei",
+   "Zhengtao Wang",
+   "Chao Hong",
+   "Yutian Chen",
+   "Guanduo Chen",
+   "Yucheng Wang",
+   "Huabin Zheng",
+   "Feng Wang",
+   "Yibo Liu",
+   "Mengnan Dong",
+   "Zheng Zhang",
+   "Siyuan Pan",
+   "Wenhao Wu",
+   "Yuhao Wu",
+   "Longyu Guan",
+   "Jiawen Tao",
+   "Guohong Fu",
+   "Xinran Xu",
+   "Yuzhi Wang",
+   "Guokun Lai",
+   "Yuxin Wu",
+   "Xinyu Zhou",
+   "Zhilin Yang",
+   "Yulun Du"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2510.26692",
+  "topic": "Architecture",
+  "pages": "K08, SOTA"
+ },
+ {
+  "id": "2408.03675",
+  "title": "NACL: A General and Effective KV Cache Eviction Framework for LLMs at Inference Time",
+  "authors": [
+   "Yilong Chen",
+   "Guoxia Wang",
+   "Junyuan Shang",
+   "Shiyao Cui",
+   "Zhenyu Zhang",
+   "Tingwen Liu",
+   "Shuohuan Wang",
+   "Yu Sun",
+   "Dianhai Yu",
+   "Hua Wu"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2408.03675",
+  "topic": "Long context",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2505.23416",
+  "title": "KVzip: Query-Agnostic KV Cache Compression with Context Reconstruction",
+  "authors": [
+   "Jang-Hyun Kim",
+   "Jinuk Kim",
+   "Sangwoo Kwon",
+   "Jae W. Lee",
+   "Sangdoo Yun",
+   "Hyun Oh Song"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2505.23416",
+  "topic": "Long context",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2502.14051",
+  "title": "RocketKV: Accelerating Long-Context LLM Inference via Two-Stage KV Cache Compression",
+  "authors": [
+   "Payman Behnam",
+   "Yaosheng Fu",
+   "Ritchie Zhao",
+   "Po-An Tsai",
+   "Zhiding Yu",
+   "Alexey Tumanov"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2502.14051",
+  "topic": "Long context",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2505.19586",
+  "title": "TailorKV: A Hybrid Framework for Long-Context Inference via Tailored KV Cache Optimization",
+  "authors": [
+   "Dingyu Yao",
+   "Bowen Shen",
+   "Zheng Lin",
+   "Wei Liu",
+   "Jian Luan",
+   "Bin Wang",
+   "Weiping Wang"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2505.19586",
+  "topic": "Long context",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2511.14510",
+  "title": "LiteCache: A Query Similarity-Driven, GPU-Centric KVCache Subsystem for Efficient LLM Inference",
+  "authors": [
+   "Jiawei Yi",
+   "Ping Gong",
+   "Youhui Bai",
+   "Zewen Jin",
+   "Shengnan Wang",
+   "Jiaqi Ruan",
+   "Jia He",
+   "Jiaan Zhu",
+   "Pengcheng Wang",
+   "Haibo Wang",
+   "Weiguang Wang",
+   "Xia Zhu",
+   "Cheng Li"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2511.14510",
+  "topic": "Memory and sharing",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2507.11507",
+  "title": "Oneiros: KV Cache Optimization through Parameter Remapping for Multi-tenant LLM Serving",
+  "authors": [
+   "Ruihao Li",
+   "Shagnik Pal",
+   "Vineeth Narayan Pullu",
+   "Prasoon Sinha",
+   "Jeeho Ryoo",
+   "Lizy K. John",
+   "Neeraja J. Yadwadkar"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2507.11507",
+  "topic": "Memory and sharing",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2502.09921",
+  "title": "A Cost-Effective Near-Storage Processing Solution for Offline Inference of Long-Context LLMs",
+  "authors": [
+   "Hongsun Jang",
+   "Jaeyong Song",
+   "Changmin Shin",
+   "Si Ung Noh",
+   "Jaewon Jung",
+   "Jisung Park",
+   "Jinho Lee"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2502.09921",
+  "topic": "Memory and sharing",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2510.09665",
+  "title": "LMCache: An Efficient KV Cache Layer for Enterprise-Scale LLM Inference",
+  "authors": [
+   "Yuhan Liu",
+   "Yihua Cheng",
+   "Jiayi Yao",
+   "Yuwei An",
+   "Xiaokun Chen",
+   "Shaoting Feng",
+   "Yuyang Huang",
+   "Samuel Shen",
+   "Rui Zhang",
+   "Kuntai Du",
+   "Junchen Jiang"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2510.09665",
+  "topic": "Memory and sharing",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2510.01450",
+  "title": "Local Linear Attention: An Optimal Interpolation of Linear and Softmax Attention For Test-Time Regression",
+  "authors": [
+   "Yifei Zuo",
+   "Yutong Yin",
+   "Zhichen Zeng",
+   "Ang Li",
+   "Banghua Zhu",
+   "Zhaoran Wang"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2510.01450",
+  "topic": "Architecture",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2501.18795",
+  "title": "Rope to Nope and Back Again: A New Hybrid Attention Strategy",
+  "authors": [
+   "Bowen Yang",
+   "Bharat Venkitesh",
+   "Dwarak Talupuru",
+   "Hangyu Lin",
+   "David Cairuz",
+   "Phil Blunsom",
+   "Acyr Locatelli"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2501.18795",
+  "topic": "Architecture",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2505.24133",
+  "title": "R-KV: Redundancy-aware KV Cache Compression for Reasoning Models",
+  "authors": [
+   "Zefan Cai",
+   "Wen Xiao",
+   "Hanshi Sun",
+   "Cheng Luo",
+   "Yikai Zhang",
+   "Ke Wan",
+   "Yucheng Li",
+   "Yeyang Zhou",
+   "Li-Wen Chang",
+   "Jiuxiang Gu",
+   "Zhen Dong",
+   "Anima Anandkumar",
+   "Abedelkadir Asi",
+   "Junjie Hu"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2505.24133",
+  "topic": "Long context",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2503.12491",
+  "title": "CAKE: Cascading and Adaptive KV Cache Eviction with Layer Preferences",
+  "authors": [
+   "Ziran Qin",
+   "Yuchen Cao",
+   "Mingbao Lin",
+   "Wen Hu",
+   "Shixuan Fan",
+   "Ke Cheng",
+   "Weiyao Lin",
+   "Jianguo Li"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2503.12491",
+  "topic": "Long context",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2510.00636",
+  "title": "Expected Attention: KV Cache Compression by Estimating Attention from Future Queries Distribution",
+  "authors": [
+   "Alessio Devoto",
+   "Maximilian Jeblick",
+   "Simon Jégou"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2510.00636",
+  "topic": "Long context",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2506.18879",
+  "title": "CommVQ: Commutative Vector Quantization for KV Cache Compression",
+  "authors": [
+   "Junyan Li",
+   "Yang Zhang",
+   "Muhammad Yusuf Hassan",
+   "Talha Chafekar",
+   "Tianle Cai",
+   "Zhile Ren",
+   "Pengsheng Guo",
+   "Foroozan Karimzadeh",
+   "Colorado Reed",
+   "Chong Wang",
+   "Chuang Gan"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2506.18879",
+  "topic": "Long context",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2502.04420",
+  "title": "KVTuner: Sensitivity-Aware Layer-Wise Mixed-Precision KV Cache Quantization for Efficient and Nearly Lossless LLM Inference",
+  "authors": [
+   "Xing Li",
+   "Zeyu Xing",
+   "Yiming Li",
+   "Linping Qu",
+   "Hui-Ling Zhen",
+   "Wulong Liu",
+   "Yiwu Yao",
+   "Sinno Jialin Pan",
+   "Mingxuan Yuan"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2502.04420",
+  "topic": "Long context",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2503.18893",
+  "title": "xKV: Cross-Layer KV-Cache Compression via Aligned Singular Vector Extraction",
+  "authors": [
+   "Chi-Chih Chang",
+   "Wei-Cheng Lin",
+   "Chien-Yu Lin",
+   "Hung-Yueh Chiang",
+   "Yash Akhauri",
+   "Xilai Dai",
+   "Huiqiang Jiang",
+   "Yucheng Li",
+   "Luis Ceze",
+   "Kai-Chiang Wu",
+   "Mohamed S. Abdelfattah"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2503.18893",
+  "topic": "Long context",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2507.07400",
+  "title": "KVFlow: Efficient Prefix Caching for Accelerating LLM-Based Multi-Agent Workflows",
+  "authors": [
+   "Zaifeng Pan",
+   "Ajjkumar Patel",
+   "Zhengding Hu",
+   "Yipeng Shen",
+   "Yue Guan",
+   "Wan-Lu Li",
+   "Lianhui Qin",
+   "Yida Wang",
+   "Yufei Ding"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2507.07400",
+  "topic": "Memory and sharing",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2505.02922",
+  "title": "RetroInfer: A Vector Storage Engine for Scalable Long-Context LLM Inference",
+  "authors": [
+   "Yaoqi Chen",
+   "Jinkai Zhang",
+   "Baotong Lu",
+   "Qianxi Zhang",
+   "Chengruidong Zhang",
+   "Jing Liu",
+   "Jingjia Luo",
+   "Di Liu",
+   "Huiqiang Jiang",
+   "Qi Chen",
+   "Bailu Ding",
+   "Xiao Yan",
+   "Jiawei Jiang",
+   "Chen Chen",
+   "Mingxing Zhang",
+   "Cheng Li",
+   "Yuqing Yang",
+   "Fan Yang",
+   "Mao Yang"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2505.02922",
+  "topic": "Memory and sharing",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2503.16163",
+  "title": "SpeCache: Speculative Key-Value Caching for Efficient Generation of LLMs",
+  "authors": [
+   "Shibo Jie",
+   "Yehui Tang",
+   "Kai Han",
+   "Zhi-Hong Deng",
+   "Jing Han"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2503.16163",
+  "topic": "Memory and sharing",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2501.06425",
+  "title": "Tensor Product Attention Is All You Need",
+  "authors": [
+   "Yifan Zhang",
+   "Yifeng Liu",
+   "Huizhuo Yuan",
+   "Zhen Qin",
+   "Yang Yuan",
+   "Quanquan Gu",
+   "Andrew Chi-Chih Yao"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2501.06425",
+  "topic": "Architecture",
+  "pages": "SOTA"
+ },
+ {
+  "id": "2502.11089",
+  "title": "Native Sparse Attention: Hardware-Aligned and Natively Trainable Sparse Attention",
+  "authors": [
+   "Jingyang Yuan",
+   "Huazuo Gao",
+   "Damai Dai",
+   "Junyu Luo",
+   "Liang Zhao",
+   "Zhengyan Zhang",
+   "Zhenda Xie",
+   "Y. X. Wei",
+   "Lean Wang",
+   "Zhiping Xiao",
+   "Yuqing Wang",
+   "Chong Ruan",
+   "Ming Zhang",
+   "Wenfeng Liang",
+   "Wangding Zeng"
+  ],
+  "year": 2025,
+  "url": "https://arxiv.org/abs/2502.11089",
+  "topic": "Architecture",
+  "pages": "SOTA"
  }
 ]
