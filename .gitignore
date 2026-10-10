@@ -56,3 +56,6 @@ graphify-out/
 
 # Excalidraw SVG export tool
 tools/excalidraw_export/node_modules/
+
+# Copyrighted reference PDFs (kept local, never committed)
+Paper/
