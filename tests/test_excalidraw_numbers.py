@@ -171,3 +171,8 @@ def test_sota_map_gemma3_window():
     mib = K.kv_bytes_per_token(K.LLAMA3_8B) * tokens / MiB
     assert round(mib, -1) == 790
     assert "~790 MiB instead of 4 GiB" in text("kv_cache_sota_map")
+
+
+def test_evolution_timeline_mla_row():
+    m = K.DEEPSEEK_V3
+    assert f"{m.mla_latent + m.mla_rope} numbers/token/layer" in text("kv_cache_evolution")

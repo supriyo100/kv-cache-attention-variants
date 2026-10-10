@@ -19,6 +19,7 @@ The live viewer opens any drawing full screen, and the `.excalidraw` source file
 <a href="beyond/variants_compared.html"><img src="assets/excalidraw/comparison.svg" alt="MHA vs MQA vs GQA vs MLA" loading="lazy"><span>MHA vs MQA vs GQA vs MLA</span></a>
 <a href="beyond/variants_compared.html"><img src="assets/excalidraw/architecture_evolution.svg" alt="Architecture evolution" loading="lazy"><span>Architecture evolution</span></a>
 <a href="beyond/sota_map.html"><img src="assets/excalidraw/kv_cache_sota_map.svg" alt="KV cache SOTA map" loading="lazy"><span>KV cache SOTA map</span></a>
+<a href="sota/index.html#five-directions"><img src="assets/excalidraw/kv_cache_evolution.svg" alt="KV cache evolution, 2019 to 2026" loading="lazy"><span>KV cache evolution, 2019 to 2026</span></a>
 <a href="beyond/sota_map.html"><img src="assets/excalidraw/sota.svg" alt="SOTA models and engines" loading="lazy"><span>SOTA models and engines</span></a>
 <a href="beyond/inference_problems.html"><img src="assets/excalidraw/inference_problems.svg" alt="Inference problems" loading="lazy"><span>Inference problems</span></a>
 <a href="beyond/serving.html"><img src="assets/excalidraw/serving_stack.svg" alt="Serving stack" loading="lazy"><span>Serving stack</span></a>

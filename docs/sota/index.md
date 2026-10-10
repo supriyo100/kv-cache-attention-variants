@@ -35,6 +35,12 @@ The table below is our summary of their comparison.
 The survey's new-attention row lists only the linear family. We also card the softmax variants
 that shrink the cache (MQA/GQA, MLA, CLA, YOCO) on the same page, since Part 1 teaches them first.
 
+The timeline below puts the same five directions on a time axis. Each box is a paper cited on
+this site, dated by its first arXiv version, with one line on what it does to the cache. Until
+2023 the work changed the model; since 2024 all five directions move at once.
+
+![KV cache evolution, 2019 to 2026: the five directions as swim lanes](../assets/excalidraw/kv_cache_evolution.svg){ .excalidraw }
+
 ## Three levels (awesome-kv-cache-management / Li et al. survey arXiv 2412.19442) {#three-levels}
 
 Li et al., [A Survey on Large Language Model Acceleration based on KV Cache
