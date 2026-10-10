@@ -89,9 +89,9 @@ body {
    Material caps .md-grid at 61rem. Below the sidebar breakpoint (76.25em) nothing changes;
    above it the page (header, tabs, nav, content, TOC, footer) grows with the viewport.
    Running text keeps its 72ch measure (rules below); wide things use the full column. */
-:root { --ie-grid-max: 61rem; }
-@media screen and (min-width: 76.25em) { :root { --ie-grid-max: min(94vw, 90rem); } }
-@media screen and (min-width: 100em) { :root { --ie-grid-max: min(96vw, 120rem); } }
+:root { --ie-grid-max: 61rem; --ie-measure: 43rem; }
+@media screen and (min-width: 76.25em) { :root { --ie-grid-max: min(94vw, 90rem); --ie-measure: 44rem; } }
+@media screen and (min-width: 100em) { :root { --ie-grid-max: min(96vw, 120rem); --ie-measure: 64rem; } }
 .md-grid { max-width: var(--ie-grid-max); }
 
 /* ---- Type --------------------------------------------------------------------------- */
@@ -102,12 +102,12 @@ body {
 
 .md-content__inner > p,
 .md-content__inner > ul,
-.md-content__inner > ol,
+.md-content__inner > ol:not(.vs-map),
 .md-content__inner > dl,
 .md-content__inner > blockquote,
 .md-content__inner > .admonition,
 .md-content__inner > details {
-  max-width: 72ch;
+  max-width: var(--ie-measure);
 }
 
 .md-typeset h1 {
@@ -335,7 +335,7 @@ body {
 .ie-rail { margin-top: 0.4rem; }
 .ie-rail h2 { border-top: 0; margin-top: 0.6em; padding-top: 0; }
 .ie-rail__intro { max-width: 64ch; color: var(--ie-ink-2); }
-.md-typeset .ie-rail__list {
+.md-typeset ul.ie-rail__list, .md-typeset ol.ie-rail__list {
   list-style: none;
   margin: 1.2rem 0 0;
   padding: 0;

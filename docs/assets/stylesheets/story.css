@@ -95,7 +95,7 @@
 .vs-plate__canvas svg { display: block; width: 100%; min-width: 640px; height: auto; max-height: 85vh; margin: 0 auto; }
 
 /* ---- Chapter map, insight cards, sheet links ----------------------------------------- */
-.md-typeset .vs-map {
+.md-typeset ol.vs-map {
   list-style: none; margin: 1.2em 0 1.6em; padding: 0; display: grid; gap: 0.5rem;
   grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); counter-reset: ch;
 }
