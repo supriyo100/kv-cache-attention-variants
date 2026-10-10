@@ -67,8 +67,7 @@
 .md-typeset .xd-poster:is(:fullscreen, .fs-fallback) :is(.xd-live, figcaption) { display: none; }
 
 /* ---- Story plates -------------------------------------------------------------------- */
-/* pages with plates use most of the screen; prose keeps its 72ch measure */
-body:has(.vs-plate) .md-main__inner.md-grid { max-width: min(96vw, 110rem); }
+/* plate pages use the site-wide fluid grid (ie.css); prose keeps its 72ch measure */
 .md-typeset .vs-plate {
   width: 100%; /* Material sizes figures to fit-content; plates take the full column */
   margin: 1.6em 0 1.2em; border: 1px solid var(--ie-rule); border-radius: 10px; overflow: hidden;

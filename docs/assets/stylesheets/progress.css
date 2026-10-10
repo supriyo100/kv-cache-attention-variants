@@ -6,7 +6,7 @@
 .md-typeset .ie-prog__obj li { margin: .15rem 0; }
 .md-typeset .ie-pre { margin-right: .6rem; }
 .md-typeset .ie-pre.is-done::before { content: "✓ "; color: var(--ie-compute); }
-.md-typeset .ie-bar { height: .55rem; border-radius: 3px; background: var(--ie-free); overflow: hidden; }
+.md-typeset .ie-bar { height: .55rem; border-radius: 3px; background: var(--ie-rule); border: 1px solid var(--ie-ink-2); box-sizing: content-box; overflow: hidden; }
 .md-typeset .ie-bar > span { display: block; height: 100%; background: var(--ie-compute); }
 .md-typeset .ie-level h3 { margin-top: 1.2rem; }
 .md-typeset .ie-level__blurb { color: var(--ie-ink-2); margin-top: 0; }

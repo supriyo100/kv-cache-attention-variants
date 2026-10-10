@@ -85,6 +85,15 @@ body {
   font-stretch: 87.5%;
 }
 
+/* ---- Fluid grid -----------------------------------------------------------------------
+   Material caps .md-grid at 61rem. Below the sidebar breakpoint (76.25em) nothing changes;
+   above it the page (header, tabs, nav, content, TOC, footer) grows with the viewport.
+   Running text keeps its 72ch measure (rules below); wide things use the full column. */
+:root { --ie-grid-max: 61rem; }
+@media screen and (min-width: 76.25em) { :root { --ie-grid-max: min(94vw, 90rem); } }
+@media screen and (min-width: 100em) { :root { --ie-grid-max: min(96vw, 120rem); } }
+.md-grid { max-width: var(--ie-grid-max); }
+
 /* ---- Type --------------------------------------------------------------------------- */
 .md-typeset {
   font-size: 0.86rem;
@@ -93,7 +102,11 @@ body {
 
 .md-content__inner > p,
 .md-content__inner > ul,
-.md-content__inner > ol {
+.md-content__inner > ol,
+.md-content__inner > dl,
+.md-content__inner > blockquote,
+.md-content__inner > .admonition,
+.md-content__inner > details {
   max-width: 72ch;
 }
 
@@ -266,7 +279,7 @@ body {
   border-bottom: 1px solid var(--ie-rule);
 }
 .ie-hero__inner {
-  max-width: 61rem;
+  max-width: var(--ie-grid-max);
   margin: 0 auto;
   padding: 2.6rem 1.2rem 2.2rem;
   display: grid;
@@ -363,7 +376,7 @@ body {
 .ie-rail__q { grid-area: q; font-size: 0.76rem; line-height: 1.5; color: var(--ie-ink-2); }
 
 .ie-footer-note {
-  max-width: 61rem;
+  max-width: var(--ie-grid-max);
   margin: 0 auto;
   padding: 1rem 1.2rem;
   font-size: 0.7rem;
