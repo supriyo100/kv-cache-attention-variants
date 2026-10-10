@@ -66,6 +66,36 @@
 .md-typeset .xd-poster:is(:fullscreen, .fs-fallback) .xd-stage { flex: 1 1 auto; height: auto; min-height: 0; overflow: auto; }
 .md-typeset .xd-poster:is(:fullscreen, .fs-fallback) :is(.xd-live, figcaption) { display: none; }
 
+/* "Live" (full screen only): swap the image stage for the live Excalidraw viewer and back */
+.xd-tools [data-act="live"] { display: none; }
+.md-typeset .xd-poster:is(:fullscreen, .fs-fallback) .xd-tools [data-act="live"] { display: inline-flex; }
+.xd-tools [data-act="live"][aria-pressed="true"] { color: var(--ie-ink); background: var(--ie-memory-bg); }
+.md-typeset .xd-poster.live :is(.xd-stage, .xd-sections, .xd-tools > output,
+  .xd-tools [data-act="in"], .xd-tools [data-act="out"], .xd-tools [data-act="fit"]) { display: none; }
+.md-typeset .xd-poster.live:is(:fullscreen, .fs-fallback) .xd-live {
+  display: block; position: relative; flex: 1 1 auto; min-height: 0; border: 0;
+}
+.md-typeset .xd-poster.live .xd-live > summary,
+.md-typeset .xd-poster.live .xd-live__bar { display: none; }
+.md-typeset .xd-poster.live .xd-live__panel { position: absolute; inset: 0; }
+.md-typeset .xd-poster.live .xd-live iframe { height: 100%; }
+
+/* live viewer panel: its own Full screen button; the iframe fills the screen there */
+.xd-live__bar { display: flex; justify-content: flex-end; padding: 0 0.9rem 0.4rem; }
+.xd-live__bar button {
+  cursor: pointer; padding: 0.35rem 0.7rem; font: 600 0.64rem/1 var(--ie-font-ui); color: var(--ie-ink-2);
+  background: var(--ie-free); border: 1px solid var(--ie-rule); border-radius: 5px;
+}
+.xd-live__bar button:hover { color: var(--ie-ink); background: var(--ie-paper-2); }
+.xd-live__bar button:focus-visible { outline: 2px solid var(--ie-link); outline-offset: 1px; }
+.xd-live__panel:is(:fullscreen, .fs-fallback) {
+  display: flex; flex-direction: column; width: 100vw; height: 100vh; background: var(--ie-paper);
+}
+.xd-live__panel:is(:fullscreen, .fs-fallback) .xd-live__bar {
+  flex: none; padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--ie-rule);
+}
+.md-typeset .xd-live .xd-live__panel:is(:fullscreen, .fs-fallback) iframe { flex: 1 1 auto; height: auto; min-height: 0; }
+
 /* ---- Story plates -------------------------------------------------------------------- */
 /* plate pages use the site-wide fluid grid (ie.css); prose keeps its 72ch measure */
 .md-typeset .vs-plate {

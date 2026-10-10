@@ -88,6 +88,8 @@ def _excalidraw(m: re.Match[str], src_dir: Path) -> str:
         '<output class="xd-level" aria-live="polite">Fit</output>'
         '<button type="button" data-act="in" aria-label="Zoom in" title="Zoom in (+)">+</button>'
         '<button type="button" data-act="fit" title="Fit the whole drawing (0)">Fit</button>'
+        '<button type="button" data-act="live" aria-pressed="false"'
+        ' title="Swap the image for the live Excalidraw canvas (L)">Live</button>'
         '<button type="button" data-act="full" title="Full screen (F)">Full screen</button></span></div>\n'
         f"{nav}"
         f'<div class="xd-stage" tabindex="0" aria-label="{caption}. Click to zoom in; drag or scroll to pan.">'
@@ -97,7 +99,10 @@ def _excalidraw(m: re.Match[str], src_dir: Path) -> str:
         f' · <a href="{viewer}" target="_blank" rel="noopener">Excalidraw viewer ↗</a>'
         f' · <a href="{source}" download>Download .excalidraw</a></span></figcaption>\n'
         '<details class="xd-live"><summary>Explore here: live Excalidraw pan &amp; zoom</summary>'
-        f'<iframe data-src="{viewer}" title="{caption} (interactive)"></iframe></details>\n'
+        '<div class="xd-live__panel"><div class="xd-live__bar">'
+        '<button type="button" data-act="live-full" title="Full screen">Full screen</button></div>'
+        f'<iframe data-src="{viewer}" title="{caption} (interactive)" allowfullscreen></iframe>'
+        "</div></details>\n"
         "</figure>\n"
     )
 

@@ -42,6 +42,14 @@
     return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
 
+  // Framed by the docs site: pass Esc up, so the page's full-screen overlay closes from in here too.
+  if (window.parent !== window) {
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      try { parent.document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); } catch (err) { /* cross-origin */ }
+    });
+  }
+
   if (!name) { fail("No drawing given. Use ?file=<name>."); return; }
   if (!window.ExcalidrawLib) { fail("Could not load the Excalidraw library (offline?)."); return; }
   document.title = name + " · Excalidraw viewer";

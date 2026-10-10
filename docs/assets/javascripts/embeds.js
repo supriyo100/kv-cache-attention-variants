@@ -60,6 +60,31 @@ window.IEFull = (function () {
     var fullBtn = fig.querySelector('[data-act="full"]');
     var zoom = "fit";
 
+    // The live viewer: its own Full screen button, and the poster's "Live" toggle (full screen only)
+    // that swaps the image stage for it. Opening the <details> is what lazy-loads the iframe.
+    var live = fig.querySelector(".xd-live");
+    var panel = live && live.querySelector(".xd-live__panel");
+    var liveBtn = fig.querySelector('[data-act="live"]');
+    var liveFull = panel && panel.querySelector('[data-act="live-full"]');
+    var wasOpen = false;
+    function setLive(on) {
+      if (!live || !liveBtn || on === fig.classList.contains("live")) return;
+      if (on) { wasOpen = live.open; live.open = true; } else live.open = wasOpen;
+      fig.classList.toggle("live", on);
+      liveBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      liveBtn.textContent = on ? "Image" : "Live";
+      if (!on) stage.focus({ preventScroll: true });
+    }
+    if (liveFull) {
+      liveFull.addEventListener("click", function () { IEFull.toggle(panel); });
+      panel.addEventListener("ie-fullscreen", function () {
+        var on = IEFull.is(panel);
+        liveFull.textContent = on ? "Exit full screen" : "Full screen";
+        var frame = panel.querySelector("iframe");
+        if (on && frame) frame.focus();
+      });
+    }
+
     function natural() { return +img.getAttribute("width") || img.naturalWidth || 1; }
     function fitScale() { return stage.clientWidth / natural(); }
     function label() {
@@ -100,10 +125,12 @@ window.IEFull = (function () {
       else if (act === "out") step(-1);
       else if (act === "fit") setZoom("fit");
       else if (act === "full") IEFull.toggle(fig);
+      else if (act === "live") setLive(!fig.classList.contains("live"));
     });
     fig.addEventListener("ie-fullscreen", function () {
       var on = IEFull.is(fig);
       fullBtn.textContent = on ? "Exit full screen" : "Full screen";
+      if (!on) setLive(false);
       if (!on && zoom !== "fit" && zoom <= fitScale()) setZoom("fit");
       label();
     });
@@ -174,6 +201,7 @@ window.IEFull = (function () {
       else if (e.key === "-" || e.key === "_") step(-1);
       else if (e.key === "0") setZoom("fit");
       else if (e.key === "f" || e.key === "F") IEFull.toggle(fig);
+      else if ((e.key === "l" || e.key === "L") && IEFull.is(fig)) setLive(true);
       else if (e.key === "Escape" && zoom !== "fit" && !IEFull.is(fig)) setZoom("fit");
       else return;
       e.preventDefault();
