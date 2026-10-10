@@ -70,7 +70,7 @@ turns away **169** while enough total memory is free: external fragmentation, co
 utilization is **65.5%**. The paged allocator at *B* = 16 admits **274** at **99.4%**. Change only
 the block size and the same trace gives:
 
-| Block size *B* | Admitted (of 300) | Mean utilization | Mean internal waste (slots) |
+| Block size *B* | Admitted (of 300) | Mean utilization | Internal waste, whole pool (slots, mean over time) |
 |---|---|---|---|
 | 8 | 281 | 99.7% | 135 |
 | 16 | 274 | 99.4% | 268 |
@@ -78,7 +78,9 @@ the block size and the same trace gives:
 | 64 | 255 | 97.3% | 1,121 |
 | 128 | 239 | 94.9% | 2,132 |
 
-Waste roughly doubles with each doubling of *B*, as (*B* − 1)/2 per sequence predicts. Even at
+The waste column is the whole pool's, averaged over time, not one sequence's. It roughly doubles
+with each doubling of *B*, because each running sequence wastes about (*B* − 1)/2 slots: 7.5 at
+*B* = 16, 63.5 at *B* = 128, times however many sequences are running. Even at
 *B* = 128 the paged pool beats the contiguous one by a wide margin.
 
 ### Calculate it: Llama-3-8B on one H100
@@ -94,7 +96,8 @@ Llama-3-8B shape (from `kv_math.MODELS`), BF16, *B* = 16. One request has a 500-
    so 56 × 10<sup>9</sup> / 131,072 = **427,246** token slots, or ⌊427,246 / 16⌋ = **26,702**
    blocks.
 4. **Contiguous.** Each request reserves 500 + 2,048 = **2,548** slots = 2,548 × 128 KiB =
-   **318.5 MiB**. ⌊427,246 / 2,548⌋ = **167** requests fit. Over its life the request uses on
+   **318.5 MiB**. ⌊427,246 / 2,548⌋ = **167** requests fit, and only in the best case, with no
+   external fragmentation; the experiment above shows how far real arrivals fall short. Over its life the request uses on
    average (500 + 200/2) / 2,548 = **23.5%** of its slab.
 5. **Paged.** At its largest the request holds 700 tokens: ⌈700 / 16⌉ = **44** blocks, with
    44 × 16 − 700 = **4** empty slots. ⌊26,702 / 44⌋ = **606** requests fit even if every one is

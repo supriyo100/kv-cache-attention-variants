@@ -357,7 +357,7 @@ def test_k09_block_table_and_copy_on_write():
     c.add("a", 54)                                                 # path/07 figure: 4 blocks
     assert len(c.seqs["a"].table) == 4 and c.internal_waste_slots() == 10
     phys, off = c.physical_slot("a", 37)
-    assert (37 // 16, off) == (2, 5) and phys == c.seqs["a"].table[2]
+    assert off == 5 and phys == c.seqs["a"].table[2]               # logical block 2, offset 5
     assert (32 * 1024 // 16) * 4 == 8 * 1024                      # 32K tokens: 2,048 entries, 8 KiB
     # fork shares every block; only the first writer of the shared partial block copies it
     c.fork("a", "b")
@@ -453,8 +453,27 @@ def test_k11_calculate_it_admission_and_headroom():
     need = -(-(2000 + 1) // 16)                                    # admission: prompt + 1 token
     assert need == 126
     assert 4096 // need == 32 and 4096 - 32 * need == 64
-    assert 64 // 32 * 16 == 32                                     # 2 rounds of 16 decode steps
     assert 64 * 16 * K.kv_bytes_per_token(K.LLAMA3_8B) == 128 * MiB
+    assert need * 16 - 2001 == 15                                  # slack in each last block
+
+
+def test_k11_first_preemption_comes_at_decode_step_48():
+    # step the real allocator: 32 sequences of 2,001 tokens in 4,096 blocks of 16
+    c = paged.PagedKVCache(num_blocks=4096, block_size=16)
+    for i in range(32):
+        c.add(str(i), 2001)
+    assert c.alloc.num_free == 64
+    step = 0
+    with pytest.raises(paged.OutOfBlocks):
+        while True:
+            step += 1
+            for i in range(32):
+                c.append_token(str(i))
+    assert step == 48                                              # 47 steps run without preemption
+    # the scheduler agrees: 48 tokens each (47 decode steps) finish clean, a 49th forces a preemption
+    for output, preempted in ((48, 0), (49, 1)):
+        trace = [scheduler.Req(i, 0.0, 2000, output) for i in range(32)]
+        assert scheduler.simulate(trace, "continuous", num_blocks=4096).preemptions == preempted
 
 
 def test_k11_calculate_it_one_victim_at_peak():
@@ -470,7 +489,8 @@ def test_k11_calculate_it_one_victim_at_peak():
 
 def test_k11_chunked_prefill_iterations():
     assert -(-4096 // (512 - 64)) == 10
-    assert -(-4096 // (2048 - 128)) == 3
+    assert -(-4096 // (8192 - 128)) == 1                           # vllm serve on H100: 8,192 tokens
+    assert -(-4096 // (2048 - 128)) == 3                           # vllm serve on < 70 GiB GPUs: 2,048
 
 
 def test_k11_path09_scheduler_table():

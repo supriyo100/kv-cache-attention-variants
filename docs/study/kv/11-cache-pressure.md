@@ -47,9 +47,11 @@ our simulator). Every request has a 2,000-token prompt.
 - **Admission.** The prompt plus the first generated token need ⌈2,001 / 16⌉ = **126** blocks.
   ⌊4,096 / 126⌋ = **32** requests can be admitted, leaving 4,096 − 32 × 126 = **64** free blocks.
   That headroom is 64 × 2 MiB = **128 MiB**.
-- **Growth.** Each running request needs a new block every 16 decode tokens, so 32 requests take
-  32 blocks per round of 16 steps. 64 free blocks last 64 / 32 = 2 rounds, about **32** decode
-  steps. After that, a request that needs a block finds none, and the scheduler must preempt.
+- **Growth.** 126 blocks hold 2,016 slots, so each request starts with 2,016 − 2,001 = **15**
+  free slots in its last block. Every request takes a new block at decode step 16 and another at
+  step 32: 32 blocks per round, so the 64 free blocks are gone after two rounds. At step **48**
+  a request needs a block, finds none, and the scheduler must preempt: about **47** decode steps
+  of headroom. Stepping the real allocator (and the scheduler) gives the same step 48.
 - **Chunked prefill.** With a token budget of τ = 512 and 64 running decodes, each iteration has
   512 − 64 = 448 tokens left for prompts. A 4,096-token prompt needs ⌈4,096 / 448⌉ = **10**
   iterations, and no iteration ever processes more than 512 tokens.
@@ -78,13 +80,15 @@ so *T* = 2,200 tokens of context.
    each transfer has a fixed setup cost. So recompute wins for short contexts or slow links, and
    swap for long ones. K15 computes the crossover properly.
 
-**Now you try.** vLLM's `SchedulerConfig` defaults are a budget of 2,048 tokens per iteration and
-128 sequences. With 128 requests decoding, how many iterations does a 4,096-token prompt take to
-prefill?
+**Now you try.** vLLM's token budget depends on the GPU and the entry point. `vllm serve` on an
+H100 defaults to 8,192 tokens per iteration; on an A100 or a GPU under 70 GiB it defaults to 2,048.
+With 128 requests decoding, how many iterations does a 4,096-token prompt take in each case?
 
 ??? success "Answer"
-    The decodes take 128 tokens, leaving 2,048 − 128 = 1,920 for prompts:
-    ⌈4,096 / 1,920⌉ = **3** iterations. With τ = 512 and 64 decodes it took 10.
+    The decodes take 128 tokens of the budget. On the H100, 8,192 − 128 = 8,064 tokens are left,
+    so ⌈4,096 / 8,064⌉ = **1** iteration: the whole prompt fits beside the decodes. On the A100,
+    2,048 − 128 = 1,920, so ⌈4,096 / 1,920⌉ = **3** iterations. With τ = 512 and 64 decodes
+    it took 10.
 
 ## The mechanism
 
@@ -179,8 +183,8 @@ they react to pressure.
 
 | Engine | Knob | Default | What it changes in the KV cache |
 |---|---|---|---|
-| vLLM | [`--max-num-seqs`](https://docs.vllm.ai/en/latest/configuration/engine_args.html) | set at startup (`SchedulerConfig` default 128) | most sequences per iteration: caps how many caches grow at once |
-| vLLM | `--max-num-batched-tokens` | set at startup (`SchedulerConfig` default 2048) | the token budget τ per iteration |
+| vLLM | [`--max-num-seqs`](https://docs.vllm.ai/en/latest/configuration/engine_args.html) | depends on GPU and entry point: `vllm serve` 1024 on H100/H200 (≥ 70 GiB, not A100), 256 on A100 and GPUs under 70 GiB | most sequences per iteration: caps how many caches grow at once |
+| vLLM | `--max-num-batched-tokens` | depends on GPU and entry point: `vllm serve` 8192 on H100/H200, 2048 on A100 and GPUs under 70 GiB; 16384 on ≥ 160 GiB GPUs and for the offline `LLM` class on H100 | the token budget τ per iteration |
 | vLLM | `--enable-chunked-prefill` | `True` | split prompts to fit the remaining token budget |
 | vLLM | `--long-prefill-token-threshold` | 0 (no cap) | prompts longer than this count as long for chunked prefill |
 | vLLM | `--scheduling-policy` | `fcfs` | admission order |
@@ -189,7 +193,7 @@ they react to pressure.
 | SGLang | `--chunked-prefill-size` | `None` (set at startup; −1 disables) | largest prompt chunk |
 | SGLang | `--max-prefill-tokens` | 16384 | most tokens in one prefill batch |
 | SGLang | `--schedule-conservativeness` | 1.0 | higher admits less eagerly; the docs advise raising it when requests are retracted often |
-| TensorRT-LLM | [`SchedulerConfig.capacity_scheduler_policy`](https://nvidia.github.io/TensorRT-LLM/llm-api/reference.html) | `GUARANTEED_NO_EVICT` | admit only what can finish without eviction; `MAX_UTILIZATION` packs more and may pause requests |
+| TensorRT-LLM | [`SchedulerConfig.capacity_scheduler_policy`](https://nvidia.github.io/TensorRT-LLM/latest/legacy/performance/performance-tuning-guide/useful-runtime-flags.html) | `GUARANTEED_NO_EVICT` | a started request is never paused; `MAX_UTILIZATION` packs more requests and may pause some when the KV cache fills |
 | TensorRT-LLM | `max_batch_size` · `max_num_tokens` | 2048 · 8192 | most requests and most tokens per iteration |
 | TensorRT-LLM | `enable_chunked_prefill` | `False` | split long prompts |
 | HF transformers | [`ContinuousBatchingConfig.max_batch_tokens`](https://huggingface.co/docs/transformers/main/en/continuous_batching) | 8192 (lowered if memory is short) | the token budget per forward pass |
@@ -197,7 +201,9 @@ they react to pressure.
 | HF transformers | `ContinuousBatchingConfig.cpu_offload_space` | 0.0 (off) | GiB of pinned CPU memory to swap evicted blocks to, instead of recomputing |
 
 Versions: the vLLM and SGLang pages print none (latest PyPI that day: vllm 0.31.0, sglang 0.5.21);
-vLLM defaults read from its `SchedulerConfig` API page. TensorRT-LLM defaults are read from
+vLLM's batch defaults read from `EngineArgs.get_batch_defaults` in `vllm/engine/arg_utils.py` on
+`main` (`SchedulerConfig`'s 128 / 2048 are only the fallback for an unknown entry point).
+TensorRT-LLM policy semantics from its *Useful Runtime Options* guide; defaults read from
 `tensorrt_llm/llmapi/llm_args.py` on `main` (latest PyPI: tensorrt-llm 1.2.1).
 
 **What to watch.** The preemption counter is the first warning sign: requests are being admitted
@@ -248,8 +254,10 @@ output length well enough to admit without preempting, and when moving KV beats 
 ## Check yourself
 
 ??? question "A pool of 4,096 blocks of 16, every request has a 2,000-token prompt. How many requests are admitted, and about how many decode steps until the first preemption?"
-    Each needs ⌈2,001 / 16⌉ = 126 blocks, so **32** are admitted with **64** blocks left. 32
-    requests take 32 blocks every 16 steps, so the headroom lasts **about 32** decode steps.
+    Each needs ⌈2,001 / 16⌉ = 126 blocks (2,016 slots), so **32** are admitted with **64** blocks
+    left, and each has 15 spare slots. New blocks are taken at steps 16 and 32, 32 at a time, so
+    the pool is empty after step 32 and the first preemption comes at step **48**: about 47
+    decode steps of headroom.
     Practice: [Q58](../interview_questions.md#q58), [Q60](../interview_questions.md#q60).
 
 ??? question "Token budget 512, 64 decodes running. How many iterations does a 4,096-token prompt take, and why does that protect ITL?"
