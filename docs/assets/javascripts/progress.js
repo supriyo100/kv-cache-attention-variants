@@ -1,0 +1,142 @@
+/* Progress widgets for Part 1 (the KV cache track). No dependencies.
+     <div data-widget="curriculum"></div>                   map of every module (study/kv/index.md)
+     <div data-widget="progress" data-module="K05"></div>    objectives and prerequisites, top of a module
+     <div data-widget="checkpoint" data-module="K05"></div>  mark complete and go on, end of a module
+   State lives in this browser only (localStorage, key IEProgress.KEY). Export/import moves it. */
+(function () {
+  "use strict";
+  const P = window.IEProgress;
+  if (!P) return;
+  const SRC = document.currentScript ? document.currentScript.src : location.href;
+  const DATA = new URL("../data/curriculum.json", SRC).href;
+  const ROOT = new URL("../../", SRC).href;
+  let curP = null;
+  const curriculum = () => curP || (curP = fetch(DATA).then((r) => {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }));
+
+  function load() { try { return P.parse(localStorage.getItem(P.KEY)); } catch (e) { return P.empty(); } }
+  function save(p) {
+    try { localStorage.setItem(P.KEY, JSON.stringify(p)); } catch (e) { /* no storage: lasts this page view */ }
+    document.dispatchEvent(new CustomEvent("ie-progress"));
+  }
+  const today = () => new Date().toISOString().slice(0, 10);
+  const href = (page) => ROOT + page.replace(/\.md$/, ".html");
+  const byId = (c, id) => c.modules.find((m) => m.id === id);
+  function el(tag, attrs, kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) n.setAttribute(k, v === true ? "" : v);
+    }
+    (kids || []).forEach((c) => n.appendChild(typeof c === "string" ? document.createTextNode(c) : c));
+    return n;
+  }
+  // Re-render on every progress change while mounted; drop the listener once the page is left.
+  function live(root, render) {
+    const f = () => { if (!root.isConnected) { document.removeEventListener("ie-progress", f); return; } render(); };
+    document.addEventListener("ie-progress", f);
+    render();
+  }
+  const STATE_LABEL = { done: "done", ready: "ready", early: "prerequisites open", planned: "coming soon" };
+  function tile(c, p, m) {
+    const s = P.moduleState(c, p, m.id);
+    const kids = [el("span", { class: "ie-tile__id", text: m.id }), el("span", { class: "ie-tile__t", text: m.title }),
+      el("span", { class: "ie-tile__s", text: STATE_LABEL[s] })];
+    return s === "planned"
+      ? el("span", { class: "ie-tile is-planned", "aria-disabled": "true" }, kids)
+      : el("a", { class: "ie-tile is-" + s, href: href(m.page) }, kids);
+  }
+
+  function curriculumMap(root, c) {
+    let armed = false;
+    live(root, () => {
+      const p = load();
+      const pct = P.percent(c, p);
+      const next = P.nextModule(c, p);
+      const file = el("input", { type: "file", accept: "application/json", hidden: true, onchange: async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        save(P.merge(load(), P.parse(await f.text())));
+      } });
+      root.replaceChildren(el("div", { class: "ie-prog ie-ui" }, [
+        el("div", { class: "ie-bar", role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100,
+          "aria-label": "Part 1 progress" }, [el("span", { style: `width:${pct}%` })]),
+        el("p", { class: "ie-prog__pct", text: `${pct}% of published modules complete` }),
+        next ? el("a", { class: "md-button md-button--primary", href: href(next.page), text: `Continue: ${next.id} · ${next.title}` }) : el("span"),
+        ...c.levels.map((lv) => el("section", { class: "ie-level" }, [
+          el("h3", { text: `${lv.id.replace("L", "Level ")} · ${lv.title}` }),
+          el("p", { class: "ie-level__blurb", text: lv.blurb }),
+          el("div", { class: "ie-tiles" }, c.modules.filter((m) => m.level === lv.id).map((m) => tile(c, p, m))),
+        ])),
+        el("div", { class: "ie-prog__io" }, [
+          el("button", { class: "md-button", type: "button", text: "Export progress", onclick: () => {
+            const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(load(), null, 2)], { type: "application/json" })),
+              download: `kv-progress-${today()}.json` });
+            a.click(); URL.revokeObjectURL(a.href);
+          } }),
+          el("button", { class: "md-button", type: "button", text: "Import progress", onclick: () => file.click() }), file,
+          el("button", { class: "md-button", type: "button", text: armed ? "Click again to erase" : "Reset", onclick: () => {
+            if (armed) { armed = false; save(P.empty()); } else { armed = true; document.dispatchEvent(new CustomEvent("ie-progress")); }
+          } }),
+        ]),
+      ]));
+    });
+  }
+
+  function progressBox(root, c, id) {
+    const m = byId(c, id);
+    if (!m) throw new Error("unknown module " + id);
+    live(root, () => {
+      const p = load();
+      const ticks = p.objectives[id] || [];
+      const pre = m.prereqs.map((q) => {
+        const pm = byId(c, q);
+        return el("a", { class: "ie-pre" + (p.done[q] ? " is-done" : ""), href: href(pm.page), text: `${q} ${pm.title}` });
+      });
+      root.replaceChildren(el("aside", { class: "ie-prog ie-ui", "aria-label": "Module progress" }, [
+        el("p", { class: "ie-prog__meta", text: `${m.id} · ${m.level.replace("L", "Level ")} · about ${m.minutes} min` + (p.done[id] ? ` · completed ${p.done[id]}` : "") }),
+        pre.length ? el("p", { class: "ie-prog__pre" }, ["Builds on: ", ...pre]) : el("span"),
+        el("p", { class: "ie-prog__h", text: "By the end you can:" }),
+        el("ul", { class: "ie-prog__obj" }, m.objectives.map((o, i) => el("li", {}, [el("label", {}, [
+          el("input", { type: "checkbox", checked: Boolean(ticks[i]), onchange: () => save(P.toggleObjective(load(), id, i, m.objectives.length)) }),
+          " " + o])]))),
+      ]));
+    });
+  }
+
+  function checkpoint(root, c, id) {
+    const m = byId(c, id);
+    if (!m) throw new Error("unknown module " + id);
+    live(root, () => {
+      const p = load();
+      const n = (p.objectives[id] || []).filter(Boolean).length;
+      const done = Boolean(p.done[id]);
+      const next = P.nextModule(c, p);
+      root.replaceChildren(el("div", { class: "ie-prog ie-ui ie-check" }, [
+        el("p", { text: `${n} of ${m.objectives.length} objectives ticked.` }),
+        el("button", { type: "button", class: "md-button" + (done ? "" : " md-button--primary"),
+          text: done ? `Completed ${p.done[id]} · undo` : `Mark ${m.id} complete`,
+          onclick: () => save(P.setDone(load(), id, !done, today())) }),
+        done && next ? el("a", { class: "md-button", href: href(next.page), text: `Next: ${next.id} · ${next.title}` }) : el("span"),
+        el("a", { class: "ie-check__map", href: href("study/kv/index.md"), text: "See the whole map" }),
+      ]));
+    });
+  }
+
+  const KINDS = { curriculum: curriculumMap, progress: progressBox, checkpoint };
+  function mount() {
+    const nodes = [...document.querySelectorAll("[data-widget]")].filter((n) => KINDS[n.dataset.widget] && !n.dataset.mounted);
+    if (!nodes.length) return;
+    nodes.forEach((n) => { n.dataset.mounted = "1"; });
+    curriculum().then((c) => nodes.forEach((n) => {
+      try { KINDS[n.dataset.widget](n, c, n.dataset.module); } catch (e) { n.textContent = "Progress tracker failed to load: " + e.message; }
+    })).catch(() => nodes.forEach((n) => {
+      n.textContent = "Progress tracking needs the site to be served over http (mkdocs serve), not opened as a file.";
+    }));
+  }
+  if (typeof document$ !== "undefined") document$.subscribe(mount);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
+  else mount();
+})();

@@ -1,0 +1,22 @@
+/* Part 1 progress widgets. Colours come from ie.css tokens. */
+.md-typeset .ie-prog { border: 1px solid var(--ie-rule); border-radius: 6px; padding: .8rem 1rem; margin: 1rem 0; background: var(--ie-paper-2); }
+.md-typeset .ie-prog__meta { color: var(--ie-ink-2); font-size: .78rem; margin: 0 0 .4rem; }
+.md-typeset .ie-prog__h { font-weight: 600; margin: .4rem 0 .2rem; }
+.md-typeset .ie-prog__obj { list-style: none; margin: 0; padding: 0; }
+.md-typeset .ie-prog__obj li { margin: .15rem 0; }
+.md-typeset .ie-pre { margin-right: .6rem; }
+.md-typeset .ie-pre.is-done::before { content: "✓ "; color: var(--ie-compute); }
+.md-typeset .ie-bar { height: .55rem; border-radius: 3px; background: var(--ie-free); overflow: hidden; }
+.md-typeset .ie-bar > span { display: block; height: 100%; background: var(--ie-compute); }
+.md-typeset .ie-level h3 { margin-top: 1.2rem; }
+.md-typeset .ie-level__blurb { color: var(--ie-ink-2); margin-top: 0; }
+.md-typeset .ie-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem; }
+.md-typeset .ie-tile { display: flex; flex-direction: column; gap: .1rem; padding: .5rem .6rem; border-radius: 5px;
+  border: 1px solid var(--ie-rule); color: var(--ie-ink); text-decoration: none; }
+.md-typeset .ie-tile__id { font-family: var(--ie-font-mono); font-size: .72rem; color: var(--ie-ink-2); }
+.md-typeset .ie-tile__s { font-size: .7rem; color: var(--ie-ink-2); }
+.md-typeset .ie-tile.is-done { border-color: var(--ie-compute); background: var(--ie-compute-bg); }
+.md-typeset .ie-tile.is-ready { border-color: var(--ie-shared); box-shadow: inset 3px 0 0 var(--ie-shared); }
+.md-typeset .ie-tile.is-planned { border-style: dashed; opacity: .6; }
+.md-typeset .ie-prog__io, .md-typeset .ie-check { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .8rem; }
+.md-typeset .ie-check p { margin: 0; flex-basis: 100%; }

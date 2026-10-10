@@ -7,6 +7,9 @@ description: >-
 
 # The path of one request
 
+!!! info "Part 2 preview"
+    This track is being rebuilt as Part 2 · Inference. To learn the KV cache properly first, start [Part 1](../study/kv/index.md).
+
 <p class="lede">Twelve steps, one request. We follow a chat request from the moment it reaches the
 server to the moment its memory is returned, and stop at each place where something becomes the
 bottleneck. Each stop explains why the obvious fix fails, what the field does instead, and what

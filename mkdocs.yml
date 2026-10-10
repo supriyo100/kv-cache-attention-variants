@@ -98,39 +98,49 @@ extra_css:
   - assets/stylesheets/extra.css
   - assets/stylesheets/ie.css
   - assets/stylesheets/story.css
+  - assets/stylesheets/progress.css
 
 extra_javascript:
   - assets/javascripts/mathjax.js
   - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
   - assets/javascripts/embeds.js
   - assets/javascripts/widgets.js
+  - assets/javascripts/progress-core.js
+  - assets/javascripts/progress.js
 
 nav:
   - Home: index.md
-  - The path:
-      - path/index.md
-      - "1. The request": path/01-the-request.md
-      - "2. Prefill and decode": path/02-prefill-and-decode.md
-      - "3. What attention costs": path/03-attention-cost.md
-      - "4. The KV cache": path/04-kv-cache.md
-      - "5. MHA, MQA, GQA, MLA": path/05-attention-variants.md
-      - "6. Fragmentation": path/06-fragmentation.md
-      - "7. Paged KV": path/07-paged-kv.md
-      - "8. Prefix sharing": path/08-prefix-sharing.md
-      - "9. Scheduling": path/09-scheduling.md
-      - "10. FlashAttention": path/10-flashattention.md
-      - "11. Long context": path/11-long-context.md
-      - "12. Scaling out": path/12-scaling-out.md
-  - Visual story: story.md
-  - State of the art:
+  - "Part 1 · KV cache":
+      - study/kv/index.md
+      - "Deep dives and practice":
+          - "MLA by hand": study/mla_by_hand.md
+          - "Deep-dive explanation": study/explanation.md
+          - "Interview questions": study/interview_questions.md
+  - "KV research":
       - sota/index.md
-      - "Techniques and implementations": sota/techniques.md
-  - Compare: compare/index.md
-  - Lab:
-      - lab/index.md
-      - "Interactive tools": lab/tools.md
-      - "Notebooks": lab/notebooks.md
-      - "Explanation → implementation": implementation.md
+      - "Implementations (S01–S08)": sota/techniques.md
+  - "Part 2 · Inference (preview)":
+      - "The path of one request":
+          - path/index.md
+          - "1. The request": path/01-the-request.md
+          - "2. Prefill and decode": path/02-prefill-and-decode.md
+          - "3. What attention costs": path/03-attention-cost.md
+          - "4. The KV cache": path/04-kv-cache.md
+          - "5. MHA, MQA, GQA, MLA": path/05-attention-variants.md
+          - "6. Fragmentation": path/06-fragmentation.md
+          - "7. Paged KV": path/07-paged-kv.md
+          - "8. Prefix sharing": path/08-prefix-sharing.md
+          - "9. Scheduling": path/09-scheduling.md
+          - "10. FlashAttention": path/10-flashattention.md
+          - "11. Long context": path/11-long-context.md
+          - "12. Scaling out": path/12-scaling-out.md
+      - "Visual story": story.md
+      - Compare: compare/index.md
+      - Lab:
+          - lab/index.md
+          - "Interactive tools": lab/tools.md
+          - "Notebooks": lab/notebooks.md
+          - "Explanation → implementation": implementation.md
   - Course (upstream):
       - "About the course": sessions/index.md
       - "00 Foundations": sessions/00_foundations.md
@@ -149,9 +159,6 @@ nav:
       - "KV cache SOTA map": beyond/sota_map.md
       - "Inference problems": beyond/inference_problems.md
       - "Serving stack and scheduler": beyond/serving.md
-      - "MLA by hand": study/mla_by_hand.md
-      - "Deep-dive explanation": study/explanation.md
-      - "Interview questions": study/interview_questions.md
       - "Diagram gallery": gallery.md
   - About:
       - about.md

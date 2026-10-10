@@ -90,3 +90,16 @@ def test_sota_links_resolve_for_published_modules():
     for m in PUBLISHED:
         for link in m["sota"]:
             assert (DOCS / link.split("#")[0]).exists(), f"{m['id']} → {link}"
+
+
+def test_hub_is_published_and_mounts_the_map():
+    hub = next(m for m in MODULES if m["kind"] == "hub")
+    assert hub["status"] == "published"
+    assert 'data-widget="curriculum"' in (DOCS / hub["page"]).read_text(encoding="utf-8")
+
+
+def test_progress_scripts_are_registered_in_order():
+    core = NAV.index("assets/javascripts/progress-core.js")
+    ui = NAV.index("assets/javascripts/progress.js")
+    assert core < ui
+    assert "assets/stylesheets/progress.css" in NAV

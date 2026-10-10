@@ -10,7 +10,7 @@
     {"id": "L5", "title": "Run it in production", "blurb": "Choose a strategy for a workload, operate it, debug it."}
   ],
   "modules": [
-    {"id": "K00", "level": "L0", "kind": "hub", "status": "planned", "title": "Start here", "page": "study/kv/index.md", "minutes": 10, "prereqs": [],
+    {"id": "K00", "level": "L0", "kind": "hub", "status": "published", "title": "Start here", "page": "study/kv/index.md", "minutes": 10, "prereqs": [],
      "objectives": ["Say what Part 1 covers and what Part 2 will cover", "Use the map to pick your next module", "Export your progress to move it to another browser"],
      "questions": [], "sota": []},
     {"id": "K01", "level": "L0", "kind": "module", "status": "planned", "title": "Decoding without a cache", "page": "study/kv/01-decoding-without-a-cache.md", "minutes": 25, "prereqs": ["K00"],
