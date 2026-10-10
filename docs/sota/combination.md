@@ -51,7 +51,7 @@ one consumer GPU, a 128K context on that same GPU, or a batch size far beyond wh
 
 **Breaks when:** the evicted tokens are needed later: it inherits H2O's permanent eviction.
 
-**Learn the base idea:** K12 · Evict and select tokens (coming soon); K13 · Quantize the cache (coming soon)
+**Learn the base idea:** [K12 · Evict and select tokens](../study/kv/12-eviction.md); [K13 · Quantize the cache](../study/kv/13-quantization.md)
 
 ### ShadowKV: low-rank keys on GPU, values on CPU {#shadowkv}
 
@@ -65,7 +65,7 @@ one consumer GPU, a 128K context on that same GPU, or a batch size far beyond wh
 
 **Breaks when:** attention is spread evenly over many chunks, so sparse fetching has to fetch nearly everything and the link becomes the bottleneck.
 
-**Learn the base idea:** K14 · Low rank and merging (coming soon); K15 · Offloading and memory tiers (coming soon)
+**Learn the base idea:** [K14 · Low rank and merging](../study/kv/14-low-rank-and-merging.md); K15 · Offloading and memory tiers (coming soon)
 
 ### TailorKV: quantize some layers, offload and select in others {#tailorkv}
 
@@ -79,4 +79,4 @@ one consumer GPU, a 128K context on that same GPU, or a batch size far beyond wh
 
 **Breaks when:** a layer's behaviour changes with the input, so the offline split puts it in the wrong regime.
 
-**Learn the base idea:** K13 · Quantize the cache (coming soon); K15 · Offloading and memory tiers (coming soon)
+**Learn the base idea:** [K13 · Quantize the cache](../study/kv/13-quantization.md); K15 · Offloading and memory tiers (coming soon)

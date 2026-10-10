@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import random
 
 import pytest
@@ -362,3 +363,41 @@ def test_confidence_schedule_beats_fixed_length_under_budget():
 def test_kv_transfer_small_vs_prefill_on_nvlink():
     r = disagg.transfer_ratio(kv_math.LLAMA3_70B, kv_math.H100_SXM, 8192, 450.0)
     assert r < 0.1
+
+
+# ---------------------------------------------------------------- eviction: budgets (K12)
+
+
+def test_adakv_moves_budget_from_concentrated_to_dispersed_heads():
+    concentrated = torch.tensor([0.86] + [0.02] * 7)
+    dispersed = torch.full((8,), 0.125)
+    assert eviction.adakv_budgets(torch.stack([concentrated, dispersed]), 4) == [1, 3]
+
+
+def test_adakv_rejects_impossible_budgets():
+    with pytest.raises(ValueError):
+        eviction.adakv_budgets(torch.ones(2, 4) / 4, 9)
+
+
+def test_pyramid_budgets_sum_and_shape():
+    b = eviction.pyramid_budgets(layers=32, mean=128, ratio=4.0)
+    assert sum(b) == 32 * 128
+    assert all(x >= y for x, y in itertools.pairwise(b))
+    assert 3.5 <= b[0] / b[-1] <= 4.5
+
+
+# ---------------------------------------------------------------- quant: dense-and-sparse (K13)
+
+
+def test_dense_sparse_beats_plain_quantization_with_outlier_channels():
+    k, _ = quant.synthetic_kv()
+    plain = quant.rel_error(quant.quantize(k, 3, dim=1), k)
+    ds = quant.rel_error(quant.dense_sparse(k, 3, dim=1, outlier_frac=0.04), k)
+    assert ds < 0.5 * plain
+
+
+def test_dense_sparse_keeps_outliers_exact():
+    k, _ = quant.synthetic_kv()
+    out = quant.dense_sparse(k, 2, dim=1, outlier_frac=0.04)
+    top = k.abs() >= k.abs().flatten().kthvalue(k.numel() - round(0.04 * k.numel()) + 1).values
+    assert torch.equal(out[top], k[top])

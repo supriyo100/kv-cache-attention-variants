@@ -60,6 +60,15 @@ def kivi(k: Tensor, v: Tensor, bits: int = 2, group: int = 32, residual: int = 3
     return k_hat, v_hat
 
 
+def dense_sparse(x: Tensor, bits: int, dim: int, outlier_frac: float = 0.01) -> Tensor:
+    """KVQuant-style dense-and-sparse (arXiv 2401.18079): the largest-|x| ``outlier_frac`` of
+    entries stay exact (stored sparsely in FP16), and the rest is quantized along ``dim``."""
+    n = max(1, round(outlier_frac * x.numel()))
+    thresh = x.abs().flatten().kthvalue(x.numel() - n + 1).values
+    mask = x.abs() >= thresh
+    return torch.where(mask, x, quantize(x.masked_fill(mask, 0.0), bits, dim))
+
+
 # --- TurboQuant (MSE stage) ----------------------------------------------------------------
 
 

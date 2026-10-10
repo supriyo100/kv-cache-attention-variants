@@ -82,3 +82,28 @@ def output_error(q: Tensor, k: Tensor, v: Tensor, keep: Tensor) -> float:
     full = attention_probs(q, k) @ v
     part = attention_probs(q, k[keep]) @ v[keep]
     return float((part - full).norm() / full.norm())
+
+
+# --- budget allocation (K12) ---------------------------------------------------------------
+
+
+def adakv_budgets(scores: Tensor, total: int) -> list[int]:
+    """Ada-KV (arXiv 2407.11550): take the ``total`` highest attention scores across all heads at
+    once, then count how many each head received. Heads that spread their attention get more
+    slots than heads that concentrate it. scores: (heads, t), one attention distribution per row."""
+    h, t = scores.shape
+    if not 0 < total <= h * t:
+        raise ValueError(f"budget {total} outside 1..{h * t}")
+    top = scores.flatten().topk(total).indices
+    return torch.bincount(top // t, minlength=h).tolist()
+
+
+def pyramid_budgets(layers: int, mean: int, ratio: float) -> list[int]:
+    """PyramidKV-style (arXiv 2406.02069): budgets fall linearly from the first layer to the
+    last, first/last = ``ratio``, total = layers * mean (remainder goes to the earliest layers)."""
+    w = [ratio + (1 - ratio) * i / (layers - 1) for i in range(layers)]
+    total = layers * mean
+    b = [int(total * x / sum(w)) for x in w]
+    for i in range(total - sum(b)):
+        b[i] += 1
+    return b

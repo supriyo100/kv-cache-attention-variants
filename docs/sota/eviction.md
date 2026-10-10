@@ -39,7 +39,7 @@ sits in memory.
 
 **Breaks when:** the answer lives in the dropped middle. It keeps the model fluent on endless input; it does not make it remember that input.
 
-**Learn the base idea:** K12 · Evict and select tokens (coming soon)
+**Learn the base idea:** [K12 · Evict and select tokens](../study/kv/12-eviction.md)
 
 ### H2O: heavy-hitter oracle {#h2o}
 
@@ -53,7 +53,7 @@ sits in memory.
 
 **Breaks when:** a token that mattered little so far becomes the answer later (needle questions); accumulated scores favour early tokens, which have simply been around longer.
 
-**Learn the base idea:** K12 · Evict and select tokens (coming soon)
+**Learn the base idea:** [K12 · Evict and select tokens](../study/kv/12-eviction.md)
 
 ### SnapKV: let the prompt's tail vote {#snapkv}
 
@@ -67,7 +67,7 @@ sits in memory.
 
 **Breaks when:** the question is not at the end of the prompt. The vote is taken by the prompt's tail, so a follow-up turn that asks about something else finds it already dropped.
 
-**Learn the base idea:** K12 · Evict and select tokens (coming soon)
+**Learn the base idea:** [K12 · Evict and select tokens](../study/kv/12-eviction.md)
 
 ### Ada-KV: give each head its own budget {#ada-kv}
 
@@ -81,7 +81,7 @@ sits in memory.
 
 **Breaks when:** your kernel or paged layout assumes every head has the same sequence length. Ragged per-head caches need kernel support, and the allocation is only as good as the window it was measured on.
 
-**Learn the base idea:** K12 · Evict and select tokens (coming soon)
+**Learn the base idea:** [K12 · Evict and select tokens](../study/kv/12-eviction.md)
 
 ### PyramidKV: bigger budgets in lower layers {#pyramidkv}
 
@@ -95,7 +95,7 @@ sits in memory.
 
 **Breaks when:** a model's attention does not funnel that way. The schedule is a prior about the model, not a measurement of your request.
 
-**Learn the base idea:** K12 · Evict and select tokens (coming soon)
+**Learn the base idea:** [K12 · Evict and select tokens](../study/kv/12-eviction.md)
 
 ### Quest: select pages per query, evict nothing {#quest}
 
@@ -109,7 +109,7 @@ sits in memory.
 
 **Breaks when:** memory capacity is your problem. Quest saves bandwidth, not bytes. The bound is also loose when a page mixes very different keys, so a small K can miss diffuse attention.
 
-**Learn the base idea:** K12 · Evict and select tokens (coming soon)
+**Learn the base idea:** [K12 · Evict and select tokens](../study/kv/12-eviction.md)
 
 ### NACL: one eviction, proxy tokens plus randomness {#nacl}
 
@@ -123,7 +123,7 @@ sits in memory.
 
 **Breaks when:** the proxy tokens are not the real question (a generic instruction, or a question that comes in a later turn). Random eviction can also drop a needle by chance.
 
-**Learn the base idea:** K12 · Evict and select tokens (coming soon)
+**Learn the base idea:** [K12 · Evict and select tokens](../study/kv/12-eviction.md)
 
 ### KVzip: score tokens by how well the cache rebuilds the context {#kvzip}
 
@@ -137,7 +137,7 @@ sits in memory.
 
 **Breaks when:** the context is used once. Scoring costs an extra pass over the whole context, which only pays back across several queries.
 
-**Learn the base idea:** K12 · Evict and select tokens (coming soon)
+**Learn the base idea:** [K12 · Evict and select tokens](../study/kv/12-eviction.md)
 
 ### RocketKV: coarse eviction, then fine selection {#rocketkv}
 
@@ -151,4 +151,4 @@ sits in memory.
 
 **Breaks when:** stage 1 drops something a later turn needs. For multi-turn use the paper proposes a variant that keeps all tokens and only constrains selection.
 
-**Learn the base idea:** K12 · Evict and select tokens (coming soon)
+**Learn the base idea:** [K12 · Evict and select tokens](../study/kv/12-eviction.md)

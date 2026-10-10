@@ -39,7 +39,7 @@ attention. A method that halves bytes but runs an unfused reconstruction can end
 
 **Breaks when:** your kernels don't fuse dequantization into attention, so the savings in bytes turn into extra passes. Two bits also leave little margin for long reasoning chains.
 
-**Learn the base idea:** K13 · Quantize the cache (coming soon)
+**Learn the base idea:** [K13 · Quantize the cache](../study/kv/13-quantization.md)
 
 ### KVQuant: quantize keys before RoPE, protect the outliers {#kvquant}
 
@@ -53,7 +53,7 @@ attention. A method that halves bytes but runs an unfused reconstruction can end
 
 **Breaks when:** you can't run calibration or custom kernels. Pre-RoPE storage also means RoPE is reapplied to dequantized keys at every step.
 
-**Learn the base idea:** K13 · Quantize the cache (coming soon)
+**Learn the base idea:** [K13 · Quantize the cache](../study/kv/13-quantization.md)
 
 ### Palu: cache a low-rank latent {#palu}
 
@@ -67,7 +67,7 @@ attention. A method that halves bytes but runs an unfused reconstruction can end
 
 **Breaks when:** the rank is too low for a sensitive layer, or the key reconstruction kernel isn't available. RoPE blocks the "free" absorption that MLA gets.
 
-**Learn the base idea:** K14 · Low rank and merging (coming soon)
+**Learn the base idea:** [K14 · Low rank and merging](../study/kv/14-low-rank-and-merging.md)
 
 ### MiniCache: merge adjacent layers {#minicache}
 
@@ -81,7 +81,7 @@ attention. A method that halves bytes but runs an unfused reconstruction can end
 
 **Breaks when:** applied to shallow layers, which don't agree, or with a loose similarity threshold. The merge is stacked on quantization in the headline numbers, so the merge alone gives less.
 
-**Learn the base idea:** K14 · Low rank and merging (coming soon)
+**Learn the base idea:** [K14 · Low rank and merging](../study/kv/14-low-rank-and-merging.md)
 
 ### TurboQuant: rotate, then quantize each coordinate {#turboquant}
 
@@ -95,4 +95,4 @@ attention. A method that halves bytes but runs an unfused reconstruction can end
 
 **Breaks when:** the rotation and residual stage aren't fused into the attention kernel, so you pay extra matrix work per token. Drop the residual stage and the scores become biased.
 
-**Learn the base idea:** K13 · Quantize the cache (coming soon)
+**Learn the base idea:** [K13 · Quantize the cache](../study/kv/13-quantization.md)

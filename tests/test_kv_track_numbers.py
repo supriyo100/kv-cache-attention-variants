@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from inference_lab import disagg, fragmentation, paged, prefix, scheduler
+from inference_lab import disagg, eviction, fragmentation, paged, prefix, quant, scheduler
 from inference_lab import kv_math as K
+from inference_lab import lowrank as LR
 from inference_lab.kvcache import (
     StaticCache,
     TinyGPT,
@@ -506,3 +507,174 @@ def test_k11_path09_scheduler_table():
     long_ = scheduler.poisson_trace(200, rate=20.0, seed=3, prompt=(1024, 4096))
     assert row(long_, "continuous") == (1981, 7.24, 81.1, 16)
     assert row(long_, "chunked") == (2611, 4.12, 9.1, 27)
+
+
+# K12 · Evict and select tokens
+def test_k12_adakv_by_hand():
+    import torch
+
+    concentrated = torch.tensor([0.86] + [0.02] * 7)
+    dispersed = torch.full((8,), 0.125)
+    scores = torch.stack([concentrated, dispersed])
+    assert eviction.adakv_budgets(scores, 4) == [1, 3]
+
+    def kept(budgets):                                             # attention mass the kept tokens hold
+        return round(sum(float(r.topk(b).values.sum()) for r, b in zip(scores, budgets)), 3)
+
+    assert kept([2, 2]) == 1.13                                    # uniform: 0.88 + 0.25
+    assert kept([1, 3]) == 1.235                                   # Ada-KV: 0.86 + 0.375
+
+
+def test_k12_pyramid_by_hand():
+    b = eviction.pyramid_budgets(layers=32, mean=128, ratio=4.0)
+    assert sum(b) == 4096 and (b[0], b[15], b[16], b[-1]) == (205, 131, 125, 51)
+    assert 4096 * 4 / 80 == 204.8 and 4096 * 1 / 80 == 51.2       # weights 4 ... 1 sum to 32 x 2.5 = 80
+    assert round(b[0] / b[-1], 2) == 4.02
+
+
+def test_k12_needle_experiment():
+    k, v, d, pos = eviction.needle_context()
+    q_obs = eviction.queries_toward(d, 32, seed=5)
+    q_future = eviction.queries_toward(d, 16, seed=6)
+    assert pos.tolist()[0] == 168 and pos.tolist()[-1] == 869       # all between the sinks and the window
+    assert 1024 - (128 - 4) == 900
+    mass = eviction.attention_probs(q_future, k)[:, pos].sum(dim=1).mean()
+    assert round(float(mass), 3) == 0.958
+    err = {
+        "streaming": eviction.output_error(q_future, k, v, eviction.streaming(1024, 128)),
+        "h2o": eviction.output_error(q_future, k, v, eviction.h2o(eviction.attention_probs(q_obs, k), 128, 64)),
+        "snapkv": eviction.output_error(q_future, k, v, eviction.snapkv(q_obs, k, 128)),
+    }
+    assert {n: round(e, 3) for n, e in err.items()} == {"streaming": 1.028, "h2o": 0.048, "snapkv": 0.051}
+
+
+def test_k12_calculate_it_llama3_8b_32k():
+    per_tok = K.kv_bytes_per_token(K.LLAMA3_8B)
+    full, kept = 32_768 + 1_024, 1_024 + 1_024
+    assert full * per_tok == 4_429_185_024 and full * per_tok / GiB == 4.125
+    assert kept * per_tok == 256 * MiB and round(full / kept, 1) == 16.5
+    assert 32_768 - 1_024 == 31_744                                  # prompt tokens evicted
+    tokens = K.max_concurrent_tokens(K.LLAMA3_8B, K.H100_SXM)
+    assert tokens // full == 12 and tokens // kept == 208
+    bw = K.H100_SXM.bandwidth_tbs * 1e12
+    assert round(32_768 * per_tok / bw * 1e3, 2) == 1.28 and round(1_024 * per_tok / bw * 1e3, 2) == 0.04
+
+
+def test_k12_now_you_try_llama3_70b_tp4():
+    per_tok = K.kv_bytes_per_token(K.LLAMA3_70B)
+    full, kept = 131_072 + 2_048, 2_048 + 2_048
+    assert full * per_tok / GiB == 40.625 and kept * per_tok / GiB == 1.25
+    tokens = K.max_concurrent_tokens(K.LLAMA3_70B, K.H100_SXM, n_gpus=4)
+    assert tokens // full == 3 and tokens // kept == 109
+
+
+# K13 · Quantize the cache
+def test_k13_keys_per_channel_values_either_way():
+    k, v = quant.synthetic_kv()
+    e = {(name, mode, bits): round(quant.rel_error(quant.quantize_grouped(x, bits, mode), x), 3)
+         for name, x in (("k", k), ("v", v)) for mode in ("per_token", "per_channel") for bits in (2, 3)}
+    assert (e["k", "per_token", 2], e["k", "per_channel", 2]) == (0.756, 0.145)
+    assert (e["k", "per_token", 3], e["k", "per_channel", 3]) == (0.262, 0.062)
+    assert round(e["k", "per_token", 2] / e["k", "per_channel", 2]) == 5
+    assert (e["v", "per_token", 2], e["v", "per_channel", 2]) == (0.395, 0.393)
+
+
+def test_k13_step_size_per_token_vs_per_channel():
+    import torch
+
+    k, _ = quant.synthetic_kv()
+    tok = torch.cat([(g.amax(1) - g.amin(1)) / 3 for g in k.split(32, dim=1)])
+    ch = torch.cat([(g.amax(0) - g.amin(0)) / 3 for g in k.split(32, dim=0)])
+    assert (round(float(tok.mean()), 2), round(float(ch.mean()), 2)) == (4.71, 1.42)
+    assert float((tok > 3).float().mean()) == 0.5                  # outlier channels stretch half the token groups
+
+
+def test_k13_dense_and_sparse():
+    k, _ = quant.synthetic_kv()
+    assert k.numel() == 65_536 and round(0.04 * k.numel()) == 2_621 and 4 * 512 == 2_048
+    plain = quant.rel_error(quant.quantize(k, 3, dim=1), k)
+    ds4 = quant.rel_error(quant.dense_sparse(k, 3, dim=1, outlier_frac=0.04), k)
+    ds1 = quant.rel_error(quant.dense_sparse(k, 3, dim=1, outlier_frac=0.01), k)
+    assert (round(plain, 3), round(ds4, 3), round(ds1, 3)) == (0.474, 0.065, 0.391)
+    assert round(plain / ds4, 1) == 7.3
+    assert round(0.04 * (16 + 32), 2) == 1.92 and round(0.01 * (16 + 32), 2) == 0.48
+
+
+def test_k13_effective_bits():
+    assert quant.bytes_per_elem(2, 32) == 0.375 and quant.bytes_per_elem(2, 32) * 8 == 3.0
+    assert quant.bytes_per_elem(4, 128) * 8 == 4.25
+    assert 32 * K.kv_bytes_per_token(K.LLAMA3_8B) == 4 * MiB          # KIVI's 32-token BF16 window
+
+
+def test_k13_calculate_it_llama3_8b_on_h100():
+    m = K.LLAMA3_8B
+    assert K.kv_bytes_per_token(m) == 131_072 and K.kv_bytes_per_token(m, "fp8") == 65_536
+    kivi = K.kv_bytes_per_token(m) * 3 / 16
+    assert kivi == 24_576
+    free = K.H100_SXM.hbm_gb * 1e9 * 0.9 - K.weight_bytes(m)
+    assert free == 56e9
+    caps = (K.max_concurrent_tokens(m, K.H100_SXM), K.max_concurrent_tokens(m, K.H100_SXM, kv_dtype="fp8"),
+            int(free // kivi))
+    assert caps == (427_246, 854_492, 2_278_645)
+    assert tuple(c // 32_768 for c in caps) == (13, 26, 69)
+    assert 32_768 * kivi / GiB == 0.75
+    assert 32_768 * K.kv_bytes_per_token(m, "fp8") == 2 * GiB and 32_768 * K.kv_bytes_per_token(m) == 4 * GiB
+    assert round(131_072 / kivi, 1) == round(69 / 13, 1) == 5.3
+    assert round((10.0 - 0.02) / 7, 3) == 1.426                    # survey's KVQuant example, uniform 3-bit step
+
+
+def test_k13_now_you_try_llama3_70b_fp8():
+    m = K.LLAMA3_70B
+    assert K.kv_bytes_per_token(m, "fp8") == 163_840
+    assert K.kv_bytes_per_token(m) * 4.25 / 16 == 87_040
+    bf16 = K.max_concurrent_tokens(m, K.H100_SXM, n_gpus=4)
+    fp8 = K.max_concurrent_tokens(m, K.H100_SXM, n_gpus=4, kv_dtype="fp8")
+    assert (bf16, fp8) == (447_998, 895_996) and (bf16 // 131_072, fp8 // 131_072) == (3, 6)
+
+
+# K14 · Low rank and merging
+def test_k14_storage_ratio_by_hand():
+    r = LR.lowrank_bytes_ratio(4096, 128, 32)
+    assert 4096 * 32 + 32 * 128 == 135_168 and r == 0.2578125 and round(1 / r, 2) == 3.88
+    assert round(100 * r, 1) == 25.8 and 32 / 128 == 0.25
+    assert round(100 * (128 + 2) / (2 * 128), 1) == 50.8                # a merged pair: one direction, two norms
+
+
+def test_k14_planted_rank_energy():
+    x = LR.synthetic_lowrank(t=256, d=64, rank=8, noise=0.01, seed=0)
+    assert LR.rank_for_energy(x, 0.99) == 8
+    assert [round(LR.energy_kept(x, r), 3) for r in (1, 2, 4, 8, 16)] == [0.225, 0.405, 0.669, 1.0, 1.0]
+
+
+def test_k14_slerp_by_hand():
+    import math
+
+    import torch
+
+    a = torch.tensor([3.0, 4.0], dtype=torch.float64)
+    b = torch.tensor([0.0, 2.0], dtype=torch.float64)
+    d, na, nb = LR.slerp_merge(a, b)
+    assert [round(x, 4) for x in d.tolist()] == [0.3162, 0.9487] and (float(na), float(nb)) == (5.0, 2.0)
+    assert round(math.degrees(math.acos(0.8)), 2) == 36.87
+    assert round(math.sqrt(0.6**2 + 1.8**2), 3) == 1.897
+    ra, rb = d * na, d * nb
+    assert [round(x, 2) for x in ra.tolist()] == [1.58, 4.74] and [round(x, 2) for x in rb.tolist()] == [0.63, 1.90]
+    err_a, err_b = float((ra - a).norm() / na), float((rb - b).norm() / nb)
+    assert round(err_a, 3) == round(err_b, 3) == round(2 * math.sin(math.acos(0.8) / 4), 3) == 0.320
+
+
+def test_k14_calculate_it_shadowkv_llama3_8b():
+    r = LR.lowrank_bytes_ratio(32_768, 1_024, 160)                # one layer's keys: T x (8 heads x 128)
+    assert r == 0.1611328125
+    assert round(160 / 32_768, 5) == 0.00488 and round(100 * r) == 16
+    keys = 32 * 32_768 * 1_024 * 2
+    assert keys == 2 * GiB and keys == K.kv_cache_bytes(K.LLAMA3_8B, 32_768) / 2
+    assert keys * r / MiB == 330 and round(4 * 1024 / 330, 1) == 12.4
+
+
+def test_k14_now_you_try_llama3_70b_128k():
+    r = LR.lowrank_bytes_ratio(131_072, 1_024, 160)
+    assert r == 0.157470703125
+    assert round(160 / 131_072, 5) == 0.00122 and round(r, 5) == 0.15747
+    keys = 80 * 131_072 * 1_024 * 2
+    assert keys == 20 * GiB and keys * r / MiB == 3_225 and round(3_225 / 1024, 2) == 3.15

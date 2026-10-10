@@ -126,6 +126,10 @@ nav:
           - "K09 · Fragmentation and paged KV": study/kv/09-fragmentation-and-paging.md
           - "K10 · Reuse across requests: prefix caching": study/kv/10-prefix-caching.md
           - "K11 · When blocks run out: scheduling under KV pressure": study/kv/11-cache-pressure.md
+      - "Level 3 · Make the cache smaller, at a price":
+          - "K12 · Evict and select tokens": study/kv/12-eviction.md
+          - "K13 · Quantize the cache": study/kv/13-quantization.md
+          - "K14 · Low rank and merging": study/kv/14-low-rank-and-merging.md
       - "Deep dives and practice":
           - "RoPE by hand": study/rope_by_hand.md
           - "MLA by hand": study/mla_by_hand.md

@@ -33,7 +33,7 @@ hybrid model like Kimi Linear never builds most of that cache in the first place
 single request's cache. Pure offloading also struggles, because every decode step must read the
 whole context back over the link.
 
-**Practise it in.** K12 · Evict and select tokens and K13 · Quantize the cache (coming soon).
+**Practise it in.** [K12 · Evict and select tokens](../study/kv/12-eviction.md) and [K13 · Quantize the cache](../study/kv/13-quantization.md).
 
 ## S2 · You can't change the model {#s2}
 
@@ -49,7 +49,7 @@ have and act on them; the weights stay as they are.
 [Kimi Linear](new-attention.md#kimi-linear)). Each is a different architecture and needs
 training, which is exactly what you can't do.
 
-**Practise it in.** K12 · Evict and select tokens and K13 · Quantize the cache (coming soon).
+**Practise it in.** [K12 · Evict and select tokens](../study/kv/12-eviction.md) and [K13 · Quantize the cache](../study/kv/13-quantization.md).
 
 ## S3 · High-throughput serving {#s3}
 
@@ -82,7 +82,7 @@ fast second tier to spill into. The only lever left is storing less.
 fast CPU–GPU links ([Oneiros](hybrid-memory.md#oneiros) needs a coherent superchip link), or
 computational SSDs ([INF2](hybrid-memory.md#inf2)).
 
-**Practise it in.** K13 · Quantize the cache and K14 · Low rank and merging (coming soon).
+**Practise it in.** [K13 · Quantize the cache](../study/kv/13-quantization.md) and [K14 · Low rank and merging](../study/kv/14-low-rank-and-merging.md).
 
 ## S5 · Multi-turn conversations {#s5}
 
