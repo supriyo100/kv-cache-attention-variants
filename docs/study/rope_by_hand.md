@@ -138,9 +138,11 @@ to the score. With φ = 0, the factor $\cos(\text{gap} \times \text{rate})$ is:
 
 Read it by rows.
 
-- **The fast pair (120°)** changes sharply from gap to gap at first: it is the pair that can tell
-  "next word" from "two words back". But it wraps after 3 tokens, so gap 3, 6 and 12 all read 1.00,
-  the same as gap 0. On its own it can't tell 3 tokens from 300.
+- **The fast pair (120°)** changes the most per token: one step already takes it from 1.00 to
+  −0.50. But with φ = 0 it folds gap 2 onto gap 1 (240° looks like −120° to cosine, so both read
+  −0.50), and it wraps after 3 tokens, so gaps 3, 6 and 12 all read 1.00, the same as gap 0. Only
+  the sine part, which matters when φ ≠ 0, tells gap 1 from gap 2 (sin 120° ≠ sin 240°). On its own
+  it can't tell 3 tokens from 300.
 - **The slow pair (30°)** changes gently between neighbours (0.87 → 0.50) but takes 12 tokens to
   come back around. It gives a coarse, unambiguous sense of "how far" over a longer range.
 - **Together** they behave like the hands of a clock: the hour hand alone is vague, the minute hand
@@ -219,7 +221,10 @@ A NoPE layer uses no position encoding: $R = I$ at every position. Its score is 
 - RoPE, by contrast, gives the same score for the same gap, (2, 5) and (9, 12), and a different
   score for a different gap, (2, 40).
 
-`test_nope_score_has_no_position_signal` checks all four statements.
+`test_nope_score_has_no_position_signal` checks the score statements, running NoPE (identity) and
+RoPE through the same scoring function. `test_nope_attention_weights_ignore_where_identical_keys_sit`
+checks them at the softmax level: one query over 41 keys where the keys at positions 5 and 40 are
+identical gets equal weights for the two under NoPE and different weights under RoPE.
 
 Hybrids interleave the two kinds: RoPE layers, often with a local window, and NoPE layers with
 global attention. Yang et al., "Rope to Nope and Back Again" ([arXiv 2501.18795](https://arxiv.org/abs/2501.18795)),

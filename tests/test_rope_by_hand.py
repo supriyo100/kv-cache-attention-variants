@@ -97,6 +97,10 @@ def test_pair_score_is_norms_times_cos_of_phase_plus_gap():
     s_plus = float(q @ R(30) @ k)
     s_minus = float(q @ R(-30) @ k)
     assert not math.isclose(s_plus, s_minus)
+    # the 120-degree pair: cosine folds gap 2 onto gap 1, the sine part tells them apart
+    assert math.isclose(math.cos(math.radians(120)), math.cos(math.radians(240)))
+    assert round(math.sin(math.radians(120)), 2) == 0.87 and round(math.sin(math.radians(240)), 2) == -0.87
+    assert not math.isclose(float(q @ R(120) @ k), float(q @ R(240) @ k))
     # ...but the pattern repeats exactly after one wavelength (12 tokens at 30 deg/token)
     assert math.isclose(float(q @ R(30 * 1) @ k), float(q @ R(30 * 13) @ k), abs_tol=1e-12)
 
@@ -111,22 +115,44 @@ def test_real_schedule_fastest_and_slowest_pair():
 
 
 # Addendum B · NoPE + RoPE
+def _identity(m: int, d: int = 8) -> torch.Tensor:
+    """A NoPE layer: no rotation at any position (the position argument is accepted and unused)."""
+    return torch.eye(d, dtype=torch.float64)
+
+
+def _score(rot, q: torch.Tensor, k: torch.Tensor, m: int, n: int) -> float:
+    """Query at position m, key at position n, each rotated by its layer's position encoding."""
+    return float((rot(m) @ q) @ (rot(n) @ k))
+
+
 def test_nope_score_has_no_position_signal():
     g = torch.Generator().manual_seed(2)
     q, k = torch.randn(8, generator=g, dtype=torch.float64), torch.randn(8, generator=g, dtype=torch.float64)
-    I8 = torch.eye(8, dtype=torch.float64)
-
-    def nope(m, n):                       # a NoPE layer rotates nothing: R = I at every position
-        return float((I8 @ q) @ (I8 @ k))
-
-    def rope(m, n):
-        return float((block(m) @ q) @ (block(n) @ k))
-
+    # NoPE: shifting both positions changes nothing, and neither does changing the gap
     for s in (1, 7, 1000):
-        assert nope(2 + s, 5 + s) == nope(2, 5)               # shift-invariant
-    assert nope(2, 5) == nope(2, 40)                          # and blind to distance
-    assert math.isclose(rope(2, 5), rope(9, 12), rel_tol=1e-12)    # RoPE: same gap, same score
-    assert not math.isclose(rope(2, 5), rope(2, 40))                # RoPE: other gap, other score
+        assert math.isclose(_score(_identity, q, k, 2 + s, 5 + s), _score(_identity, q, k, 2, 5), rel_tol=1e-12)
+    assert math.isclose(_score(_identity, q, k, 2, 5), _score(_identity, q, k, 2, 40), rel_tol=1e-12)
+    # RoPE through the same harness: same gap, same score; different gap, different score
+    for s in (1, 7, 1000):
+        assert math.isclose(_score(block, q, k, 2 + s, 5 + s), _score(block, q, k, 2, 5), rel_tol=1e-9)
+    assert not math.isclose(_score(block, q, k, 2, 5), _score(block, q, k, 2, 40), rel_tol=1e-6)
+
+
+def test_nope_attention_weights_ignore_where_identical_keys_sit():
+    """One query at position 41 over keys at 0..40; the keys at positions 5 and 40 are identical.
+    NoPE gives them equal softmax weight; RoPE gives them different weights."""
+    g = torch.Generator().manual_seed(3)
+    keys = torch.randn(41, 8, generator=g, dtype=torch.float64)
+    keys[40] = keys[5]
+    q = torch.randn(8, generator=g, dtype=torch.float64)
+
+    def weights(rot):
+        logits = torch.stack([torch.tensor(_score(rot, q, keys[n], 41, n)) for n in range(41)])
+        return torch.softmax(logits / math.sqrt(8), dim=0)
+
+    w_nope, w_rope = weights(_identity), weights(block)
+    assert torch.isclose(w_nope[5], w_nope[40], rtol=1e-12)
+    assert not torch.isclose(w_rope[5], w_rope[40], rtol=1e-3)
 
 
 # Addendum C · MLA + RoPE: decoupled key cached beside the latent
