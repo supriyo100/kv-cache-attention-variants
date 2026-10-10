@@ -1,0 +1,255 @@
+---
+title: "K05 · Share heads: MQA and GQA"
+description: >-
+  Let several query heads read one key/value head. Compute the saving for Llama-3-8B (512 KiB to
+  128 KiB to 16 KiB per token), see why decode stays memory-bound, and why tensor parallelism
+  can quietly undo the saving.
+---
+
+# K05 · Share heads: MQA and GQA
+
+<p class="lede">K03 left you with a puzzle: a 70B model with a smaller cache per token than a 7B one. The answer is one design choice. The 70B lets eight query heads share each key and value head, so it caches 8 KV heads where it computes 64 query heads. This module is that choice: what it saves, what it costs, and where it stops saving.</p>
+
+<div data-widget="progress" data-module="K05"></div>
+
+## The question
+
+How much cache do you save when query heads share key/value heads, and what do you give up? You
+meet this when you pick a model for long context (the KV heads decide how many users fit), and
+when you shard a model across GPUs and the KV pool grows less than you expected.
+
+## Intuition first
+
+In multi-head attention (MHA) every query head has its own key head and value head. Each head
+asks a different question (its query), and each gets its own private index to search (its keys)
+and its own answers (its values). The cache stores every index and every answer.
+
+Multi-query attention (MQA) keeps all the questions but gives every head the *same* index and
+answers. Grouped-query attention (GQA) sits in between: heads come in groups, and each group shares
+one key head and one value head. The questions stay diverse; only what is stored is shared.
+
+![MQA: every query head reads one shared K/V head](../../assets/excalidraw/mqa.svg){ .excalidraw }
+
+![GQA: g query heads share each K/V head (H_kv = H_Q / g)](../../assets/excalidraw/gqa.svg){ .excalidraw }
+
+Drag the group count from MHA to MQA in the spectrum diagram and watch the cache shrink:
+[D06 · GQA group-sharing spectrum, MHA → MQA](../../assets/diagrams/D06_gqa_spectrum.html){ .diagram }
+
+The derivation, with shapes, is in [Session 4 · MQA](../../sessions/04_mqa.md) and
+[Session 5 · GQA](../../sessions/05_gqa.md). The comparison table across all four variants is in
+[Step 5 · MHA, MQA, GQA, MLA](../../path/05-attention-variants.md). This page does the numbers and
+the production consequences.
+
+## Work it by hand
+
+Take the Llama-3-8B shape: L = 32 layers, H<sub>q</sub> = 32 query heads, d<sub>h</sub> = 128,
+BF16 (s = 2 bytes). Only H<sub>kv</sub> changes between the three variants.
+
+| Variant | H<sub>kv</sub> | Bytes per token = 2 · L · H<sub>kv</sub> · d<sub>h</sub> · s | Size | Saving vs MHA |
+|---|---|---|---|---|
+| MHA | 32 | 2 × 32 × 32 × 128 × 2 = 524,288 | 512 KiB | 1× |
+| GQA-8 (what Llama-3-8B ships) | 8 | 2 × 32 × 8 × 128 × 2 = 131,072 | 128 KiB | 4× |
+| MQA | 1 | 2 × 32 × 1 × 128 × 2 = 16,384 | 16 KiB | 32× |
+
+The saving is exactly H<sub>q</sub> / H<sub>kv</sub>: 32 / 8 = 4 and 32 / 1 = 32. Each GQA group
+has g = H<sub>q</sub> / H<sub>kv</sub> = 4 query heads.
+
+**Does sharing make decode compute-bound?** For one decode step of one sequence, attention does
+about 4 · H<sub>q</sub> · d<sub>h</sub> · T FLOPs per layer and reads 2 · H<sub>kv</sub> ·
+d<sub>h</sub> · T · s bytes of cache. With s = 2 the ratio is H<sub>q</sub> / H<sub>kv</sub>:
+1 FLOP/byte for MHA, 4 for GQA-8, 32 for MQA. The H100's ridge is 295 (K04). All three stay far
+on the memory-bound side. GQA makes each step read fewer bytes; it does not change what the step is
+limited by.
+
+### Calculate it: Llama-3-70B, 32 chats of 8K tokens
+
+Llama-3-70B (from `kv_math.MODELS`): L = 80, H<sub>q</sub> = 64, H<sub>kv</sub> = 8,
+d<sub>h</sub> = 128, BF16 KV (s = 2). How much KV do 32 concurrent 8K-token chats hold, and what
+would MHA have cost?
+
+1. **Formula.** Bytes per token = 2 · L · H<sub>kv</sub> · d<sub>h</sub> · s.
+2. **Substitute (GQA-8).** 2 × 80 × 8 × 128 × 2 = **327,680 bytes per token** (320 KiB).
+3. **Same shape as MHA** (H<sub>kv</sub> = H<sub>q</sub> = 64): 2 × 80 × 64 × 128 × 2 =
+   **2,621,440 bytes per token** (2.5 MiB). The ratio is 64 / 8 = **8×**.
+4. **Tokens in flight.** 32 chats × 8,192 tokens = 262,144 tokens.
+5. **Total (GQA-8).** 327,680 B × 262,144 = 85,899,345,920 bytes = **80 GiB**. With MHA it would be
+   8 × 80 = **640 GiB** (687 GB), more than eight 80 GB GPUs hold in total, for cache alone.
+
+**Now you try.** Same model, same 32 chats of 8K, but as MQA (H<sub>kv</sub> = 1). Bytes per
+token, and the total?
+
+??? success "Answer"
+    2 × 80 × 1 × 128 × 2 = **40,960 bytes** (40 KiB) per token. Times 262,144 tokens:
+    10,737,418,240 bytes = **10 GiB**, a 64× saving over MHA and 8× over GQA-8.
+
+## The mechanism
+
+Query head *i* reads key/value head ⌊*i* / g⌋:
+
+$$
+o_i = \mathrm{softmax}\!\left(\frac{q_i K_{\lfloor i/g \rfloor}^\top}{\sqrt{d_h}}\right) V_{\lfloor i/g \rfloor},
+\qquad g = \frac{H_q}{H_{kv}},
+\qquad \text{KV bytes per token} = 2 \cdot L \cdot H_{kv} \cdot d_h \cdot s.
+$$
+
+Shapes for Llama-3-8B: W<sub>q</sub> is 4096 × 4096, so q is (B, T, 32, 128). W<sub>k</sub> and
+W<sub>v</sub> are 4096 × 1024, so k and v are (B, T, 8, 128). That (B, T, 8, 128) tensor is what
+you cache. To run a plain attention kernel you expand it to 32 heads per step ("repeat_kv"):
+(B, T, 8, 128) → (B, T, 8, 4, 128) → (B, T, 32, 128). A fused kernel skips the copy and indexes
+`kv_head = q_head // g`.
+
+Two facts follow. The cache is set by H<sub>kv</sub> alone, so MHA → GQA-8 → MQA is a straight
+line on the K03 formula. And the projection weights for K and V shrink by the same factor, so the
+model gets slightly smaller too.
+
+**Quality.** The GQA paper (Ainslie et al., [arXiv 2305.13245](https://arxiv.org/abs/2305.13245))
+reports that an MHA checkpoint can be uptrained into GQA with about 5% of the original
+pre-training compute, and that GQA then gets close to MHA quality at a speed close to MQA. MQA
+saves the most and loses the most; most open models since Llama 2 70B use GQA with 8 KV heads.
+
+## Build it
+
+[`kv_math.kv_bytes_per_token_variant`](https://github.com/supriyo100/kv-cache-attention-variants/blob/main/src/inference_lab/kv_math.py)
+keeps L, H<sub>q</sub> and d<sub>h</sub> and swaps the variant:
+
+```python
+def kv_bytes_per_token_variant(m, variant, dtype="bf16", groups=None):
+    s = DTYPE_BYTES[dtype]
+    if variant == "mha":
+        h = m.q_heads
+    elif variant == "mqa":
+        h = 1
+    elif variant == "gqa":
+        h = groups if groups is not None else m.kv_heads
+    ...
+    return m.layers * 2 * h * m.head_dim * s
+```
+
+```text
+$ uv run python -c "from inference_lab import kv_math as K; print([int(K.kv_bytes_per_token_variant(K.LLAMA3_8B, v)) for v in ('mha', 'gqa', 'mqa')])"
+[524288, 131072, 16384]
+```
+
+The three numbers are pinned in `tests/test_kv_track_numbers.py::test_k05_gqa_saving`. In
+PyTorch you don't need to write repeat_kv yourself: `F.scaled_dot_product_attention(q, k, v,
+enable_gqa=True)` accepts k and v with fewer heads (the `enable_gqa` argument is in the PyTorch 2.13 installed here, checked 2026-10-11).
+[Session 5](../../sessions/05_gqa.md#numeric-equivalence-check) checks the two boundary cases:
+GQA with one group caches one head, like MQA, and GQA with H<sub>q</sub> groups caches every
+head, like MHA.
+
+## In production
+
+**Tensor parallelism and KV heads.** Engines split attention heads across the GPUs of a
+tensor-parallel group. Each GPU holds the KV heads for its query heads. That works cleanly while
+the TP degree is at most H<sub>kv</sub>. A KV head can't be split, so beyond that point each KV
+head is *replicated*.
+
+Llama-3-70B has 8 KV heads (L = 80, d<sub>h</sub> = 128):
+
+- TP = 8: one KV head per GPU, 2 × 80 × 1 × 128 × 2 = **40,960 bytes (40 KiB) per token per GPU**,
+  and 8 × 40 = 320 KiB across the group, which is the whole 327,680-byte cache from K03.
+- TP = 16: still one KV head per GPU, still **40 KiB per token per GPU**, but now 16 × 40 =
+  **640 KiB** per token across the group. Every KV head lives on two GPUs.
+
+So going from TP = 8 to TP = 16 halves the weights per GPU but leaves the KV per token per GPU
+where it was. The usual fix is TP = 8 per replica plus more replicas (data parallel). This is
+interview [Q12](../interview_questions.md#q12).
+
+**Caching after expansion.** The most common porting bug is to cache K and V *after* repeat_kv.
+The model runs, the outputs are right, and the cache is g times bigger than it should be (4× for
+Llama-3-8B). Check the cache tensor's head dimension against `num_key_value_heads` in the
+model's `config.json`.
+
+**Use it.** The number of KV heads is fixed by the checkpoint; no engine flag changes it. What
+you control is how heads are split across GPUs. As of 2026-10 (checked 2026-10-11 against each
+project's latest docs):
+
+| Engine | Knob | Default | What it changes in the KV cache |
+|---|---|---|---|
+| HF transformers | `num_key_value_heads` in the model config ([LlamaConfig](https://huggingface.co/docs/transformers/main/en/model_doc/llama)) | `num_attention_heads` (MHA) | H<sub>kv</sub> itself: 1 is MQA, H<sub>q</sub> is MHA, anything between is GQA. Set at training time; read from `config.json` when serving |
+| PyTorch | `F.scaled_dot_product_attention(..., enable_gqa=…)` | `False` | lets K and V keep H<sub>kv</sub> heads, so you cache the unexpanded tensors |
+| vLLM | [`--tensor-parallel-size`](https://docs.vllm.ai/en/latest/configuration/engine_args.html) | 1 | KV heads per GPU = H<sub>kv</sub> / TP; above H<sub>kv</sub> heads are replicated |
+| vLLM | `--data-parallel-size` | 1 | more replicas instead of wider TP; each holds its own KV pool |
+| SGLang | [`--tp-size`](https://docs.sglang.io/advanced_features/server_arguments.html) | 1 | as vLLM's TP size |
+| SGLang | `--attn-dp-size` | 1 | data-parallel attention groups inside the TP group, so attention (and its KV) is not split by TP |
+| TensorRT-LLM | [`tensor_parallel_size`](https://nvidia.github.io/TensorRT-LLM/llm-api/reference.html) (LLM API) | 1 | as above |
+| TensorRT-LLM | `enable_attention_dp` | `False` | attention data parallel, as SGLang's `--attn-dp-size` |
+| any engine | number of KV heads | not exposed | comes from the checkpoint |
+
+The vLLM and SGLang pages print no version; the latest PyPI releases that day were vllm 0.31.0 and
+sglang 0.5.21. The TensorRT-LLM reference was built from commit c76f4a8; defaults for
+`tensor_parallel_size` and `enable_attention_dp` are from `tensorrt_llm/llmapi/llm_args.py` on
+`main`.
+
+**What to watch.** The engine's startup log of KV capacity (blocks or tokens) should match
+2 · L · H<sub>kv</sub> · d<sub>h</sub> · s per token for the KV heads *on that GPU*. If it is
+lower by your TP / H<sub>kv</sub> factor, heads are replicated.
+
+## Where research is going
+
+- **Smarter groups.** Standard GQA groups adjacent heads and mean-pools them. QCQA searches for
+  which query heads to group (Joshi et al., [arXiv 2406.10247](https://arxiv.org/abs/2406.10247));
+  reported by the authors on Llama-2-7B: about 20% higher accuracy than GQA at a similar cache size
+  without fine-tuning. Weighted GQA learns per-head weights instead of a plain mean
+  (Chinnakonduru and Mohapatra, [arXiv 2407.10855](https://arxiv.org/abs/2407.10855)); reported by
+  the authors on T5: an average 0.53% improvement over GQA. Both sit in the "intra-layer grouping"
+  branch of the awesome-kv-cache-management taxonomy. See the [GQA card](../../sota/new-attention.md#gqa).
+- **Compress instead of share.** MLA stores one latent that every head can read in its own way
+  ([MLA card](../../sota/new-attention.md#mla), K06).
+- **Share across layers, not just heads.** CLA lets adjacent layers use one cache, and stacks with
+  GQA ([CLA card](../../sota/new-attention.md#cla), K07).
+- **Retrofit.** Converting a trained model to fewer KV heads (GQA uptraining) or to a latent
+  ([partial RoPE and MHA2MLA](../../sota/new-attention.md#partial-rope)) is the practical path when
+  you can't pretrain.
+
+**How it evolved.**
+
+| Year | Paper or system | What changed for the KV cache |
+|---|---|---|
+| 2017 | Transformer (Vaswani et al., [arXiv 1706.03762](https://arxiv.org/abs/1706.03762)) | MHA: every head caches its own K and V |
+| 2019 | MQA (Shazeer, [arXiv 1911.02150](https://arxiv.org/abs/1911.02150)) | one K/V head for all query heads; the cache shrinks by H<sub>q</sub> ([GQA card](../../sota/new-attention.md#gqa)) |
+| 2023 | GQA (Ainslie et al., [arXiv 2305.13245](https://arxiv.org/abs/2305.13245)) | groups in between; reported by the authors: uptraining from MHA with about 5% of pre-training compute |
+| 2023 | Mistral 7B ([arXiv 2310.06825](https://arxiv.org/abs/2310.06825)), Llama 2 70B | GQA with 8 KV heads in shipped open models, the default since |
+| 2024 | MLA (DeepSeek-V2), CLA | compress instead of share ([MLA card](../../sota/new-attention.md#mla)); share across layers too ([CLA card](../../sota/new-attention.md#cla)) |
+| 2024 | QCQA, Weighted GQA | learn *which* heads to group and how to merge them |
+
+Settled: GQA with about 8 KV heads is the default for dense models. Open: how to choose groups
+from the data, and how far below 8 heads you can go before quality pays.
+
+## Check yourself
+
+??? question "Llama-3-8B with 4 KV heads instead of 8. Bytes per token, and the cache for one 32K conversation?"
+    2 × 32 × 4 × 128 × 2 = **65,536 bytes** (64 KiB) per token. Times 32 × 1,024 tokens:
+    2,147,483,648 bytes = **2 GiB**, half of the 4 GiB the real GQA-8 model needs (K03).
+
+??? question "A 128K-token request on the Llama-3-8B shape: how much KV with MHA, GQA-8 and MQA?"
+    Multiply each per-token size by 131,072 tokens: MHA 512 KiB → **64 GiB**; GQA-8 128 KiB →
+    **16 GiB**; MQA 16 KiB → **2 GiB**. Only the last two fit beside 16 GB of weights on an 80 GB
+    card.
+
+??? question "Your port of a GQA model uses 4× the memory you expected, and outputs are correct. Where do you look first?"
+    At what you cache. If K and V are stored after repeat_kv, the cache holds H<sub>q</sub> heads
+    instead of H<sub>kv</sub>, which is g = 4 times too many for Llama-3-8B. Cache the unexpanded
+    (B, T, 8, 128) tensors and expand per step, or index the shared head inside the kernel.
+    Practice: [Q11](../interview_questions.md#q11).
+
+??? question "Judgement: you serve Llama-3-70B on 16 GPUs. TP = 16, or two replicas of TP = 8?"
+    Usually two replicas of TP = 8. With 8 KV heads, TP = 16 replicates every KV head, so the KV
+    per token per GPU stays at 40 KiB and the group stores 640 KiB per token instead of 320 KiB.
+    TP = 8 also keeps the all-reduce inside one node. Choose TP = 16 only if a single replica's
+    latency target needs it. Practice: [Q12](../interview_questions.md#q12), and
+    [Q8](../interview_questions.md#q8) for choosing H<sub>kv</sub> in the first place.
+
+More practice: [Q7 · MQA and quality](../interview_questions.md#q7),
+[Q9 · Is GQA attention compute-bound?](../interview_questions.md#q9),
+[Q10 · Convert MHA to GQA](../interview_questions.md#q10).
+
+## Takeaways
+
+- The cache scales with KV heads, not query heads: GQA-8 cuts Llama-3-8B's cache 4× (512 → 128 KiB per token), MQA 32×.
+- Sharing keys and values keeps query diversity; that is why GQA keeps quality close to MHA.
+- GQA raises decode attention intensity only to H<sub>q</sub> / H<sub>kv</sub>, far below the ridge, so decode stays memory-bound.
+- Tensor parallelism beyond H<sub>kv</sub> replicates KV heads; prefer TP ≤ H<sub>kv</sub> plus replicas.
+- Cache K and V before expanding them, never after.
+
+<div data-widget="checkpoint" data-module="K05"></div>

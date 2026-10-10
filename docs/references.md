@@ -38,6 +38,8 @@ description: Every paper cited on this site, with titles, authors and dates fetc
 | [Jamba: A Hybrid Transformer-Mamba Language Model](https://arxiv.org/abs/2403.19887) | Opher Lieber et al. | 2024 | 11 |
 | [Reducing Transformer Key-Value Cache Size with Cross-Layer Attention](https://arxiv.org/abs/2405.12981) | William Brandon et al. | 2024 | K07, SOTA |
 | [You Only Cache Once: Decoder-Decoder Architectures for Language Models](https://arxiv.org/abs/2405.05254) | Yutao Sun et al. | 2024 | K07, SOTA |
+| [QCQA: Quality and Capacity-aware grouped Query Attention](https://arxiv.org/abs/2406.10247) | Vinay Joshi et al. | 2024 | K05 |
+| [Weighted Grouped Query Attention in Transformers](https://arxiv.org/abs/2407.10855) | Sai Sena Chinnakonduru and Astarag Mohapatra | 2024 | K05 |
 | [Towards Economical Inference: Enabling DeepSeek's Multi-Head Latent Attention in Any Transformer-based LLMs](https://arxiv.org/abs/2502.14837) | Tao Ji et al. | 2025 | 5, SOTA |
 | [TransMLA: Multi-Head Latent Attention Is All You Need](https://arxiv.org/abs/2502.07864) | Fanxu Meng et al. | 2025 | 5, SOTA |
 | [Gemma 3 Technical Report](https://arxiv.org/abs/2503.19786) | Gemma Team et al. | 2025 | 11 |

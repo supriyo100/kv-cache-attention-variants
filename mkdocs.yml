@@ -117,7 +117,13 @@ nav:
           - "K02 · Build a KV cache": study/kv/02-build-a-kv-cache.md
           - "K03 · How big is the cache?": study/kv/03-kv-memory-math.md
           - "K04 · Why decode is memory-bound": study/kv/04-why-decode-is-memory-bound.md
+      - "Level 1 · Shrink what each token leaves behind":
+          - "K05 · Share heads: MQA and GQA": study/kv/05-mqa-gqa.md
+          - "K06 · Compress: Multi-head Latent Attention": study/kv/06-mla.md
+          - "K07 · Share across layers, limit the window": study/kv/07-layers-and-windows.md
+          - "K08 · Replace the cache with a state": study/kv/08-state-instead-of-cache.md
       - "Deep dives and practice":
+          - "RoPE by hand": study/rope_by_hand.md
           - "MLA by hand": study/mla_by_hand.md
           - "Deep-dive explanation": study/explanation.md
           - "Interview questions": study/interview_questions.md

@@ -120,7 +120,7 @@ limits decode speed ([K04](04-why-decode-is-memory-bound.md)).
 
 Nothing to file yet: the cache itself is settled practice. What is open is whether you need a
 *growing* cache at all. Linear attention and state-space layers replace it with a fixed-size
-state, at a price in recall. K08 (coming soon) is where that thread picks up. Until then, the research cards start at
+state, at a price in recall. [K08 · Replace the cache with a state](08-state-instead-of-cache.md) is where that thread picks up, and the research cards start at
 [linear attention](../../sota/new-attention.md#linear-attention).
 
 ## Check yourself

@@ -1698,6 +1698,33 @@
   "pages": "K08, SOTA"
  },
  {
+  "id": "2406.10247",
+  "title": "QCQA: Quality and Capacity-aware grouped Query Attention",
+  "authors": [
+   "Vinay Joshi",
+   "Prashant Laddha",
+   "Shambhavi Sinha",
+   "Om Ji Omer",
+   "Sreenivas Subramoney"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2406.10247",
+  "topic": "Architecture",
+  "pages": "K05"
+ },
+ {
+  "id": "2407.10855",
+  "title": "Weighted Grouped Query Attention in Transformers",
+  "authors": [
+   "Sai Sena Chinnakonduru",
+   "Astarag Mohapatra"
+  ],
+  "year": 2024,
+  "url": "https://arxiv.org/abs/2407.10855",
+  "topic": "Architecture",
+  "pages": "K05"
+ },
+ {
   "id": "2408.03675",
   "title": "NACL: A General and Effective KV Cache Eviction Framework for LLMs at Inference Time",
   "authors": [

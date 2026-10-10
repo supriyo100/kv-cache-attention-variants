@@ -92,6 +92,8 @@ PAPERS: list[tuple[str, str, str, str]] = [
     ("2006.16236", "RNNs", "Architecture", "K08, SOTA"),
     ("2506.04761", "Log-Linear", "Architecture", "K08, SOTA"),
     ("2510.26692", "Kimi", "Architecture", "K08, SOTA"),
+    ("2406.10247", "QCQA", "Architecture", "K05"),
+    ("2407.10855", "Weighted Grouped", "Architecture", "K05"),
     # further cards on the sota/* direction pages
     ("2408.03675", "NACL", "Long context", "SOTA"),
     ("2505.23416", "KVzip", "Long context", "SOTA"),

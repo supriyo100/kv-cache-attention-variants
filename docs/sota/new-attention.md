@@ -39,7 +39,7 @@ position encoding interacts with all of it, which is why this page ends with thr
 
 **Breaks when:** you push to one KV head on a large model and lose quality, or use tensor parallelism with more GPUs than KV heads, so heads get replicated and the saving shrinks per GPU.
 
-**Learn the base idea:** K05 · Share heads: MQA and GQA (coming soon)
+**Learn the base idea:** [K05 · Share heads: MQA and GQA](../study/kv/05-mqa-gqa.md)
 
 ### MLA: cache one latent per token {#mla}
 
@@ -53,7 +53,7 @@ position encoding interacts with all of it, which is why this page ends with thr
 
 **Breaks when:** you don't absorb, and rebuild full K and V every step instead. Absorbed attention also becomes compute-heavy per byte, so it needs kernels built for it (FlashMLA and similar).
 
-**Learn the base idea:** K06 · Compress: Multi-head Latent Attention (coming soon)
+**Learn the base idea:** [K06 · Compress: Multi-head Latent Attention](../study/kv/06-mla.md)
 
 ### CLA: share KV across adjacent layers {#cla}
 
@@ -67,7 +67,7 @@ position encoding interacts with all of it, which is why this page ends with thr
 
 **Breaks when:** you want it on a model that was not trained that way; MiniCache is the training-free cousin.
 
-**Learn the base idea:** K07 · Share across layers, limit the window (coming soon)
+**Learn the base idea:** [K07 · Share across layers, limit the window](../study/kv/07-layers-and-windows.md)
 
 ### YOCO: you only cache once {#yoco}
 
@@ -81,7 +81,7 @@ position encoding interacts with all of it, which is why this page ends with thr
 
 **Breaks when:** you need the upper layers to build their own view of the context; every upper layer reads the same cache.
 
-**Learn the base idea:** K07 · Share across layers, limit the window (coming soon)
+**Learn the base idea:** [K07 · Share across layers, limit the window](../study/kv/07-layers-and-windows.md)
 
 ### Linear attention: the past as one matrix {#linear-attention}
 
@@ -95,7 +95,7 @@ position encoding interacts with all of it, which is why this page ends with thr
 
 **Breaks when:** the task needs exact recall of one token among many (copying, needle lookup). A fixed-size state must overwrite, and plain linear attention has no way to choose what.
 
-**Learn the base idea:** K08 · Replace the cache with a state (coming soon)
+**Learn the base idea:** [K08 · Replace the cache with a state](../study/kv/08-state-instead-of-cache.md)
 
 ### Log-linear attention: a logarithmic number of states {#log-linear}
 
@@ -109,7 +109,7 @@ position encoding interacts with all of it, which is why this page ends with thr
 
 **Breaks when:** you need constant memory exactly, or a kernel stack that only knows fixed-size states.
 
-**Learn the base idea:** K08 · Replace the cache with a state (coming soon)
+**Learn the base idea:** [K08 · Replace the cache with a state](../study/kv/08-state-instead-of-cache.md)
 
 ### Local linear attention: regression around each query {#local-linear}
 
@@ -123,7 +123,7 @@ position encoding interacts with all of it, which is why this page ends with thr
 
 **Breaks when:** your goal is a smaller cache. LLA still keeps the past around; it is on this page because it redraws the attention family, not because it saves memory.
 
-**Learn the base idea:** K08 · Replace the cache with a state (coming soon)
+**Learn the base idea:** [K08 · Replace the cache with a state](../study/kv/08-state-instead-of-cache.md)
 
 ### Kimi Linear: gated delta rule in a 3:1 hybrid {#kimi-linear}
 
@@ -137,7 +137,7 @@ position encoding interacts with all of it, which is why this page ends with thr
 
 **Breaks when:** your serving stack assumes every layer has per-token KV: prefix matching, paging and eviction all need a state-aware path.
 
-**Learn the base idea:** K08 · Replace the cache with a state (coming soon)
+**Learn the base idea:** [K08 · Replace the cache with a state](../study/kv/08-state-instead-of-cache.md)
 
 ## Position encoding and the cache
 
@@ -159,7 +159,7 @@ small key, or keep it on only some dimensions.
 
 **Breaks when:** you treat the NoPE layers' keys as fully position-free. Causal masking still leaks order into the hidden states, so reuse at a new offset is only approximate.
 
-**Learn the base idea:** K07 · Share across layers, limit the window (coming soon); RoPE by hand (coming soon)
+**Learn the base idea:** [K07 · Share across layers, limit the window](../study/kv/07-layers-and-windows.md); [RoPE by hand](../study/rope_by_hand.md#nope-rope)
 
 ### Decoupled RoPE in MLA {#decoupled-rope}
 
@@ -173,7 +173,7 @@ small key, or keep it on only some dimensions.
 
 **Breaks when:** you try to quantize or compress the RoPE part as aggressively as the latent; it carries all the position information.
 
-**Learn the base idea:** K06 · Compress: Multi-head Latent Attention (coming soon)
+**Learn the base idea:** [K06 · Compress: Multi-head Latent Attention](../study/kv/06-mla.md)
 
 ### Partial RoPE and conversion to MLA {#partial-rope}
 
@@ -187,4 +187,4 @@ small key, or keep it on only some dimensions.
 
 **Breaks when:** the dimensions you strip of RoPE were carrying position the task needs; quality then depends on how much fine-tuning you can afford.
 
-**Learn the base idea:** K06 · Compress: Multi-head Latent Attention (coming soon)
+**Learn the base idea:** [K06 · Compress: Multi-head Latent Attention](../study/kv/06-mla.md)

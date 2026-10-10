@@ -110,6 +110,25 @@ def kv_bytes_per_token_variant(m: ModelShape, variant: str, dtype: str = "bf16",
     return m.layers * 2 * h * m.head_dim * s
 
 
+def kv_bytes_shared_layers(m: ModelShape, share: int, dtype: str = "bf16") -> float:
+    """Cross-layer attention (CLA): each group of ``share`` adjacent layers stores one K/V."""
+    if share < 1 or m.layers % share:
+        raise ValueError(f"{m.layers} layers can't be split into groups of {share}")
+    return kv_bytes_per_token(m, dtype) / share
+
+
+def kv_bytes_windowed(m: ModelShape, context: int, window: int, global_every: int = 0,
+                      dtype: str = "bf16") -> float:
+    """KV bytes for one sequence when layers keep only the last ``window`` tokens.
+
+    ``global_every=k`` keeps every k-th layer at full length (hybrid local/global attention);
+    0 means every layer is windowed.
+    """
+    per_layer = kv_bytes_per_token(m, dtype) / m.layers
+    n_global = m.layers // global_every if global_every else 0
+    return per_layer * (n_global * context + (m.layers - n_global) * min(context, window))
+
+
 def kv_cache_bytes(m: ModelShape, total_tokens: int, dtype: str = "bf16") -> float:
     return kv_bytes_per_token(m, dtype) * total_tokens
 
