@@ -210,6 +210,28 @@ sequence length, and `B` is batch.
 concurrency, the KV cache, not the weights, decides how many users fit on a GPU.** GPU memory ≈
 weights + KV cache + activations/workspace + runtime overhead.
 
+### A10. KV memory as an operating-system problem
+
+Sizing the cache (A9) is half the problem. The other half is that requests arrive with **unknown
+final lengths**, grow one token at a time, and finish at arbitrary moments, while the GPU should
+stay packed. That is the problem an operating system solves for RAM, and serving engines borrow
+its answers. In order:
+
+| Stage | What goes wrong | The OS-style answer | Where it is explained |
+|---|---|---|---|
+| Reserve `max_len` per request | a 32K reservation for a 1.2K reply: most of it idle | allocate on demand | [path 6](../path/06-fragmentation.md), [story 11](../story.md#11-fragmentation) |
+| Free space between requests | 5 GB free in total, no 4 GB hole: **external** fragmentation | fixed-size blocks, any free block works | [path 7](../path/07-paged-kv.md), [plate](../story.md#11-fragmentation) |
+| Last partial block | 33 tokens in 3 × 16 slots: 15 wasted, **internal** fragmentation, bounded below the block size | small blocks (16) | [kv-memory sheet § 2](../sessions/10_pagedattention_vllm.md#sheet-kv_memory_management@1) |
+| A sequence grows | contiguous growth means copying the whole cache | append a block-table entry, copy nothing | [story 12](../story.md#12-the-block-table) |
+| A request finishes | its memory must be reusable immediately | blocks return to the free pool | [kv-memory sheet § 5](../sessions/10_pagedattention_vllm.md#sheet-kv_memory_management@4) |
+| Many requests share a prompt | the same prefix stored and prefilled N times | shared blocks with reference counts, copy-on-write | [path 8](../path/08-prefix-sharing.md), [story 13](../story.md#13-sharing) |
+| Future demand is unknown | admitted requests grow until the pool runs dry | admission budget with a watermark; preempt (swap or recompute) | [path 9](../path/09-scheduling.md), [scheduler sheet § 5](../beyond/serving.md#sheet-serving_scheduler@4) |
+| Slots free at different times | static batches wait for the longest request | continuous batching refills every iteration | [story 14](../story.md#14-the-scheduler) |
+
+Two things stay separate from this table. **What** is cached is the model's choice (GQA, MLA, KV
+quantization; see [MLA by hand](mla_by_hand.md)), and **how fast** it is read is the kernel's
+(FlashAttention). Paging changes neither: a 10 GB cache is still 10 GB, only no longer wasted.
+
 ---
 
 ## Part B — The repository, in depth

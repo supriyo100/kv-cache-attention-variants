@@ -56,7 +56,7 @@
 }
 
 .xd-live iframe { height: 75vh; }
-.dg-embed iframe { height: 640px; }
+.dg-embed iframe { height: min(80vh, 760px); }
 
 /* Gallery page */
 .gallery {

@@ -9,6 +9,39 @@ document.addEventListener("toggle", function (event) {
   }
 }, true);
 
+// Full screen for any figure. Uses the Fullscreen API, or a fixed overlay where the API is missing
+// or refused (iPhone Safari). Fires "ie-fullscreen" on the figure whenever its state changes.
+window.IEFull = (function () {
+  var current = null;
+  function is(fig) { return document.fullscreenElement === fig || fig.classList.contains("fs-fallback"); }
+  function notify(fig) { fig.dispatchEvent(new CustomEvent("ie-fullscreen", { detail: is(fig) })); }
+  function overlay(fig, on) {
+    fig.classList.toggle("fs-fallback", on);
+    document.documentElement.classList.toggle("fs-lock", on);
+    current = on ? fig : null;
+    notify(fig);
+  }
+  function enter(fig) {
+    current = fig;
+    if (fig.requestFullscreen) fig.requestFullscreen().catch(function () { overlay(fig, true); });
+    else overlay(fig, true);
+  }
+  function exit(fig) {
+    if (document.fullscreenElement === fig) document.exitFullscreen();
+    else if (fig.classList.contains("fs-fallback")) overlay(fig, false);
+  }
+  function toggle(fig) { if (is(fig)) exit(fig); else enter(fig); }
+  document.addEventListener("fullscreenchange", function () {
+    var fig = current;
+    if (fig) notify(fig);
+    if (!document.fullscreenElement && fig && !fig.classList.contains("fs-fallback")) current = null;
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && current && current.classList.contains("fs-fallback")) overlay(current, false);
+  });
+  return { is: is, enter: enter, exit: exit, toggle: toggle };
+})();
+
 // Excalidraw posters (hooks/embeds.py). Two states:
 //   fit    - the whole drawing at column width, no inner scrolling; a click zooms in there.
 //   zoomed - the drawing at a fixed scale inside a pannable stage (drag, scroll, arrow keys).
@@ -36,7 +69,7 @@ document.addEventListener("toggle", function (event) {
 
     // Set the zoom, keeping image point (fx, fy) (fractions) at stage point (sx, sy) (pixels).
     function setZoom(z, fx, fy, sx, sy) {
-      if (z !== "fit" && z <= fitScale() * 1.02 && !document.fullscreenElement) z = "fit";
+      if (z !== "fit" && z <= fitScale() * 1.02 && !IEFull.is(fig)) z = "fit";
       zoom = z;
       fig.classList.toggle("zoomed", z !== "fit");
       img.style.width = z === "fit" ? "" : Math.round(natural() * z) + "px";
@@ -66,14 +99,10 @@ document.addEventListener("toggle", function (event) {
       if (act === "in") step(1);
       else if (act === "out") step(-1);
       else if (act === "fit") setZoom("fit");
-      else if (act === "full") {
-        if (document.fullscreenElement) document.exitFullscreen();
-        else fig.requestFullscreen().catch(function () {});
-      }
+      else if (act === "full") IEFull.toggle(fig);
     });
-    if (!fig.requestFullscreen) fullBtn.hidden = true;
-    fig.addEventListener("fullscreenchange", function () {
-      var on = document.fullscreenElement === fig;
+    fig.addEventListener("ie-fullscreen", function () {
+      var on = IEFull.is(fig);
       fullBtn.textContent = on ? "Exit full screen" : "Full screen";
       if (!on && zoom !== "fit" && zoom <= fitScale()) setZoom("fit");
       label();
@@ -82,7 +111,7 @@ document.addEventListener("toggle", function (event) {
     function jump(b) {
       var go = function () {
         setZoom(Math.max(readZoom, zoom === "fit" ? 0 : zoom), +b.dataset.x, +b.dataset.y, 24, 16);
-        if (!document.fullscreenElement) {
+        if (!IEFull.is(fig)) {
           var top = fig.getBoundingClientRect().top;
           if (top < 0 || top > window.innerHeight * 0.4) fig.scrollIntoView({ block: "start", behavior: "smooth" });
         }
@@ -144,8 +173,8 @@ document.addEventListener("toggle", function (event) {
       if (e.key === "+" || e.key === "=") step(1);
       else if (e.key === "-" || e.key === "_") step(-1);
       else if (e.key === "0") setZoom("fit");
-      else if (e.key === "f" || e.key === "F") fullBtn.click();
-      else if (e.key === "Escape" && zoom !== "fit" && !document.fullscreenElement) setZoom("fit");
+      else if (e.key === "f" || e.key === "F") IEFull.toggle(fig);
+      else if (e.key === "Escape" && zoom !== "fit" && !IEFull.is(fig)) setZoom("fit");
       else return;
       e.preventDefault();
     });
@@ -178,6 +207,160 @@ document.addEventListener("toggle", function (event) {
   }
   // document$ (Material instant navigation) re-runs init after page swaps; it does not emit when the
   // site is opened from file://, so also run on first load. init() is idempotent.
+  if (window.document$) window.document$.subscribe(init);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+
+// Plates, path figures and HTML diagrams: a Full screen button, and in full screen a fit-to-screen
+// view with zoom (+ / -, Ctrl + wheel), drag to pan, 0 to fit. On touch screens a tap on a plate
+// or figure opens it full screen.
+(function () {
+  var STEP = 1.25, MAX = 4;
+
+  function button(label, act, title) {
+    var b = document.createElement("button");
+    b.type = "button"; b.dataset.act = act; b.textContent = label; if (title) b.title = title;
+    return b;
+  }
+
+  function setup(fig) {
+    if (fig.dataset.fsReady) return;
+    fig.dataset.fsReady = "1";
+    var isPlate = fig.classList.contains("vs-plate");
+    var svg = isPlate ? fig.querySelector(".vs-plate__canvas > svg") : fig.querySelector(":scope > svg");
+    var stage = null;
+    if (isPlate) stage = fig.querySelector(".vs-plate__canvas");
+    else if (svg) {
+      stage = document.createElement("div");
+      stage.className = "fs-stage";
+      svg.parentNode.insertBefore(stage, svg);
+      stage.appendChild(svg);
+    }
+    var tools = document.createElement("span");
+    tools.className = "fs-tools";
+    var level = null;
+    if (svg) {
+      tools.appendChild(button("−", "out", "Zoom out (−)"));
+      level = document.createElement("output"); level.className = "fs-level"; level.textContent = "Fit";
+      tools.appendChild(level);
+      tools.appendChild(button("+", "in", "Zoom in (+)"));
+      tools.appendChild(button("Fit", "fit", "Fit to screen (0)"));
+    }
+    var full = button("⛶ Full screen", "full", "Full screen (F)");
+    full.className = "fs-btn";
+    if (isPlate) {
+      var bar = fig.querySelector(".vs-plate__bar");
+      var open = bar.querySelector(".vs-plate__open");
+      bar.insertBefore(tools, open); bar.insertBefore(full, open);
+    } else {
+      var holder = document.createElement("div");
+      holder.className = "fs-bar";
+      holder.appendChild(tools); holder.appendChild(full);
+      fig.insertBefore(holder, fig.firstChild);
+    }
+
+    var natural = 1000, aspect = 1.6, zoom = "fit";
+    if (svg) {
+      var vb = (svg.getAttribute("viewBox") || "").split(/[\s,]+/).map(Number);
+      if (vb[2] && vb[3]) { natural = vb[2]; aspect = vb[2] / vb[3]; }
+    }
+    function fitWidth() {
+      var w = stage.clientWidth - 24, h = stage.clientHeight - 24;
+      return Math.max(200, Math.min(w, h * aspect));
+    }
+    function label() {
+      if (!level) return;
+      var s = (zoom === "fit" ? fitWidth() : zoom * natural) / natural;
+      level.textContent = (zoom === "fit" ? "Fit · " : "") + Math.round(s * 100) + "%";
+    }
+    function apply(z, fx, fy, sx, sy) {
+      if (!svg) return;
+      if (!IEFull.is(fig)) {
+        zoom = "fit"; svg.style.width = ""; svg.style.maxHeight = ""; fig.classList.remove("fs-zoomed");
+        return;
+      }
+      zoom = z;
+      svg.style.maxHeight = "none";
+      svg.style.width = Math.round(z === "fit" ? fitWidth() : z * natural) + "px";
+      fig.classList.toggle("fs-zoomed", z !== "fit");
+      if (fx !== undefined) {
+        stage.scrollLeft = fx * svg.clientWidth - sx;
+        stage.scrollTop = fy * svg.clientHeight - sy;
+      }
+      label();
+    }
+    function step(dir, fx, fy, sx, sy) {
+      var cur = (zoom === "fit" ? fitWidth() : zoom * natural) / natural;
+      var next = dir > 0 ? Math.min(MAX, cur * STEP) : cur / STEP;
+      if (fx === undefined) {
+        sx = stage.clientWidth / 2; sy = stage.clientHeight / 2;
+        fx = (stage.scrollLeft + sx) / svg.clientWidth; fy = (stage.scrollTop + sy) / svg.clientHeight;
+      }
+      apply(next * natural <= fitWidth() ? "fit" : next, fx, fy, sx, sy);
+    }
+
+    fig.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-act]");
+      if (!b || !fig.contains(b) || b.closest(".xd-bar")) return;
+      var act = b.dataset.act;
+      if (act === "full") IEFull.toggle(fig);
+      else if (act === "in") step(1);
+      else if (act === "out") step(-1);
+      else if (act === "fit") apply("fit");
+    });
+    fig.addEventListener("ie-fullscreen", function () {
+      var on = IEFull.is(fig);
+      full.textContent = on ? "Exit" : "⛶ Full screen";
+      // wait one frame so the stage has its full-screen size; on narrow screens open at a readable 75 %
+      requestAnimationFrame(function () {
+        var small = on && svg && fitWidth() / natural < 0.6;
+        apply(small ? 0.75 : "fit", small ? 0 : undefined, small ? 0.5 : undefined, small ? 0 : undefined, small ? stage.clientHeight / 2 : undefined);
+        if (on && stage) stage.focus({ preventScroll: true });
+      });
+    });
+    if (!stage || !svg) return;
+    stage.tabIndex = 0;
+    window.addEventListener("resize", function () { if (IEFull.is(fig) && zoom === "fit") apply("fit"); });
+    stage.addEventListener("click", function (e) {
+      if (IEFull.is(fig) || !window.matchMedia("(hover: none)").matches) return;
+      if (e.target.closest("a, button")) return;
+      IEFull.enter(fig);
+    });
+    stage.addEventListener("wheel", function (e) {
+      if (!e.ctrlKey || !IEFull.is(fig)) return;
+      e.preventDefault();
+      var r = svg.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+      step(e.deltaY < 0 ? 1 : -1, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height,
+           e.clientX - sr.left, e.clientY - sr.top);
+    }, { passive: false });
+    stage.addEventListener("keydown", function (e) {
+      if (!IEFull.is(fig)) {
+        if (e.key === "f" || e.key === "F") { IEFull.enter(fig); e.preventDefault(); }
+        return;
+      }
+      if (e.key === "+" || e.key === "=") step(1);
+      else if (e.key === "-" || e.key === "_") step(-1);
+      else if (e.key === "0") apply("fit");
+      else return;
+      e.preventDefault();
+    });
+    var drag = null;
+    stage.addEventListener("pointerdown", function (e) {
+      if (!IEFull.is(fig) || zoom === "fit" || e.pointerType !== "mouse" || e.button !== 0) return;
+      drag = { x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop };
+      stage.classList.add("dragging"); stage.setPointerCapture(e.pointerId);
+    });
+    stage.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      stage.scrollLeft = drag.l - (e.clientX - drag.x); stage.scrollTop = drag.t - (e.clientY - drag.y);
+    });
+    function end() { drag = null; stage.classList.remove("dragging"); }
+    stage.addEventListener("pointerup", end);
+    stage.addEventListener("pointercancel", end);
+  }
+
+  function init() { document.querySelectorAll(".vs-plate, .md-typeset figure.ie-fig, .dg-embed").forEach(setup); }
   if (window.document$) window.document$.subscribe(init);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

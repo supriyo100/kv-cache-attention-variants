@@ -149,6 +149,7 @@ nav:
       - "KV cache SOTA map": beyond/sota_map.md
       - "Inference problems": beyond/inference_problems.md
       - "Serving stack and scheduler": beyond/serving.md
+      - "MLA by hand": study/mla_by_hand.md
       - "Deep-dive explanation": study/explanation.md
       - "Interview questions": study/interview_questions.md
       - "Diagram gallery": gallery.md

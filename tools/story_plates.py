@@ -1074,8 +1074,115 @@ def plate_frontier() -> Plate:
     return p
 
 
+def plate_mla_cached() -> Plate:
+    p = Plate("mla_cached", 360, "What each attention variant caches per token per layer, drawn for 8 query heads")
+    panels = [("MHA", 8, "every head keeps its own K, V"), ("GQA", 4, "2 query heads share a K, V"),
+              ("MQA", 1, "one K, V for all heads"), ("MLA", 0, "one latent, K and V rebuilt")]
+    sizes = {"MHA": 2 * 128 * 128, "GQA": 2 * 8 * 128, "MQA": 2 * 128, "MLA": D_C + D_R}
+    for c, (name, kv, sub) in enumerate(panels):
+        x0 = 20 + c * 245
+        p.text(x0, 20, name, "hd")
+        p.text(x0, 36, sub, "xs")
+        if c:
+            p.add(f'<path d="M{x0 - 12},10 L{x0 - 12},300" class="rule" stroke-dasharray="4 4"/>')
+        qx = [x0 + 6 + i * 26 for i in range(8)]
+        for x in qx:
+            p.rect(x, 232, 18, 40, "n-c", rx=3)
+        p.text(x0, 290, "queries", "xs")
+        if name != "MLA":
+            group = 8 // kv
+            for j in range(kv):
+                xs = qx[j * group: (j + 1) * group]
+                kx = (xs[0] + xs[-1]) / 2
+                p.rect(kx, 148, 18, 40, "n-m", rx=3)
+                p.rect(kx, 64, 18, 40, "n-m", rx=3)
+                p.wire([(kx + 9, 188), (kx + 9, 192)], "i", arrow=False)
+                for x in xs:
+                    p.wire([(x + 9, 230), (kx + 9, 190)], "i", arrow=False)
+                p.wire([(kx + 9, 146), (kx + 9, 106)], "i", arrow=False, dash=True)
+            p.text(x0, 56, "values", "xs")
+            p.text(x0, 140, "keys", "xs")
+        else:
+            for x in qx:
+                p.rect(x, 148, 18, 40, "n", rx=3, extra=' stroke-dasharray="3 3"')
+                p.rect(x, 64, 18, 40, "n", rx=3, extra=' stroke-dasharray="3 3"')
+                p.wire([(x + 9, 230), (x + 9, 190)], "i", arrow=False)
+            p.text(x0, 56, "values (not cached)", "xs")
+            p.text(x0, 140, "keys (not cached)", "xs")
+            p.rect(x0 + 214, 100, 18, 68, "n-s", rx=3)
+            p.rect(x0 + 214, 172, 18, 14, "n-m", rx=2)
+            p.wire([(x0 + 212, 134), (x0 + 196, 134)], "s")
+            p.text(x0 + 205, 94, "c^KV", "xs b f-s", "middle")
+            p.text(x0 + 223, 200, "k^R", "xs b f-m", "middle")
+        p.text(x0, 318, f"{sizes[name]:,} numbers", "sm b")
+        p.text(x0, 334, "per token per layer (V2 dims)" if c == 0 else
+               ("n_g = 8" if name == "GQA" else ("1 head" if name == "MQA" else "d_c 512 + d_h^R 64")), "xs")
+    p.rect(20, 344, 12, 12, "n-m", rx=2)
+    p.text(38, 354, "cached during inference", "xs")
+    p.rect(220, 344, 12, 12, "n-s", rx=2)
+    p.text(238, 354, "cached compressed latent", "xs")
+    p.rect(450, 344, 12, 12, "n", rx=2, extra=' stroke-dasharray="3 3"')
+    p.text(468, 354, "never cached: rebuilt or absorbed", "xs")
+    return p
+
+
+def plate_lowrank() -> Plate:
+    p = Plate("lowrank", 330, "Low-rank by hand: 4 numbers in, 2 cached, 4 back out, and not the same 4")
+    h = [1, 2, 3, 4]
+    wd = [[1, 0, 1, 1], [0, 1, 1, -1]]
+    wu = [[1, 0], [0, 1], [1, 1], [0, -1]]
+    c = [sum(wd[r][k] * h[k] for k in range(4)) for r in range(2)]
+    hh = [sum(wu[r][k] * c[k] for k in range(2)) for r in range(4)]
+
+    def column(x, y, vals, cls, label, sub, bad=None):
+        p.text(x, y - 26, label, "sm b")
+        p.text(x, y - 11, sub, "xs")
+        for i, v in enumerate(vals):
+            p.rect(x, y + i * 34, 52, 30, "n-x" if bad and bad[i] else cls, rx=4)
+            p.text(x + 26, y + i * 34 + 20, f"{v:g}", "b", "middle")
+
+    def matrix(x, y, m, label, sub):
+        p.text(x, y - 26, label, "sm b")
+        p.text(x, y - 11, sub, "xs")
+        rows, cols = len(m), len(m[0])
+        p.rect(x, y, cols * 34 + 8, rows * 30 + 8, "n-p", rx=4)
+        for r in range(rows):
+            for k in range(cols):
+                p.text(x + 4 + k * 34 + 17, y + 4 + r * 30 + 20, f"{m[r][k]:g}", "sm", "middle")
+
+    column(20, 60, h, "n", "h_t", "4 numbers")
+    matrix(104, 60, wd, "W^DKV", "2 × 4")
+    column(292, 60, c, "n-s", "c^KV", "CACHED")
+    matrix(386, 60, wu, "W^U", "4 × 2")
+    column(504, 60, hh, "n", "ĥ = W^U c", "4 back", bad=[a != b for a, b in zip(hh, h, strict=True)])
+    for x0, x1, y in ((74, 102, 77), (250, 290, 77), (346, 384, 77), (464, 502, 77)):
+        p.wire([(x0, y), (x1, y)], "i")
+    p.text(20, 222, f"c₁ = 1·1 + 2·0 + 3·1 + 4·1 = {c[0]:g}   c₂ = 1·0 + 2·1 + 3·1 + 4·(−1) = {c[1]:g}", "xs")
+    p.text(20, 240, "ĥ ≠ h: W^U W^DKV is 4 × 4 but has rank ≤ 2, so it cannot return every input.", "xs b f-x")
+    p.text(20, 258, "Training does not ask for ĥ = h. It asks that keys and values", "xs")
+    p.text(20, 274, "built from c still give good attention.", "xs")
+    p.rect(620, 20, 360, 256, "n-p", rx=8)
+    p.text(636, 44, "joint: one latent, two up-projections", "sm b")
+    p.node(640, 66, 70, 32, "n-s", "c (2)", dot=False, tcls="xs b")
+    p.node(770, 56, 90, 28, "n-c", "W^UK 6×2", dot=False, tcls="xs b")
+    p.node(770, 102, 90, 28, "n-c", "W^UV 8×2", dot=False, tcls="xs b")
+    p.node(890, 56, 76, 28, "n", "k^C (6)", dot=False, tcls="xs b")
+    p.node(890, 102, 76, 28, "n", "v^C (8)", dot=False, tcls="xs b")
+    p.wire([(710, 82), (740, 82), (740, 70), (768, 70)], "s")
+    p.wire([(740, 82), (740, 116), (768, 116)], "s")
+    p.wire([(860, 70), (888, 70)], "c")
+    p.wire([(860, 116), (888, 116)], "c")
+    p.lines(636, 160, ["[k^C; v^C] = [W^UK; W^UV] c", "14 K/V numbers from 2 cached ones.",
+                       "Keys and values may differ in size;", "both live in one rank-2 subspace.",
+                       "Separate latents for K and V would", "cache 2 + 2: joint caches 2."], "xs", step=17)
+    p.text(20, 300, "Illustrative numbers chosen by hand, not trained weights. DeepSeek-V2: d = 5,120 → d_c = 512.", "xs")
+    p.text(20, 318, "Cache per token per layer: MHA 2·n_h·d_h = 32,768 · separate latents 2·d_c = 1,024 · joint d_c = 512 (+ 64 RoPE key).", "xs")
+    return p
+
+
 STORY_PLATES = [plate_pipeline, plate_ledger, plate_vram, plate_roofline, plate_problems, plate_rope,
-                plate_frag, plate_blocks, plate_share, plate_sched, plate_flash, plate_frontier]
+                plate_frag, plate_blocks, plate_share, plate_sched, plate_flash, plate_frontier,
+                plate_mla_cached, plate_lowrank]
 
 
 PLATES = [plate_terms, plate_heads, plate_cells, plate_mla, plate_quality, plate_bandwidth,

@@ -59,15 +59,18 @@
 @media (hover: none) { .xd-hint { display: none; } }
 
 /* full screen: the figure fills the screen, the stage takes the rest and always pans */
+.md-typeset .xd-poster.fs-fallback,
 .md-typeset .xd-poster:fullscreen {
   display: flex; flex-direction: column; margin: 0; border: 0; border-radius: 0; background: var(--ie-paper);
 }
-.md-typeset .xd-poster:fullscreen .xd-stage { flex: 1 1 auto; height: auto; min-height: 0; overflow: auto; }
-.md-typeset .xd-poster:fullscreen .xd-live, .md-typeset .xd-poster:fullscreen figcaption { display: none; }
+.md-typeset .xd-poster:is(:fullscreen, .fs-fallback) .xd-stage { flex: 1 1 auto; height: auto; min-height: 0; overflow: auto; }
+.md-typeset .xd-poster:is(:fullscreen, .fs-fallback) :is(.xd-live, figcaption) { display: none; }
 
 /* ---- Story plates -------------------------------------------------------------------- */
-body:has(.vs-plate) .md-main__inner.md-grid { max-width: 76rem; }
+/* pages with plates use most of the screen; prose keeps its 72ch measure */
+body:has(.vs-plate) .md-main__inner.md-grid { max-width: min(96vw, 110rem); }
 .md-typeset .vs-plate {
+  width: 100%; /* Material sizes figures to fit-content; plates take the full column */
   margin: 1.6em 0 1.2em; border: 1px solid var(--ie-rule); border-radius: 10px; overflow: hidden;
   background: var(--ie-paper);
 }
@@ -89,7 +92,8 @@ body:has(.vs-plate) .md-main__inner.md-grid { max-width: 76rem; }
     linear-gradient(90deg, var(--ie-paper-2) 1px, transparent 1px);
   background-size: 24px 24px;
 }
-.vs-plate__canvas svg { display: block; width: 100%; min-width: 760px; height: auto; margin: 0 auto; }
+/* scale with the page: full content width, never taller than the screen (aspect kept by viewBox) */
+.vs-plate__canvas svg { display: block; width: 100%; min-width: 640px; height: auto; max-height: 85vh; margin: 0 auto; }
 
 /* ---- Chapter map, insight cards, sheet links ----------------------------------------- */
 .md-typeset .vs-map {
@@ -128,3 +132,53 @@ body:has(.vs-plate) .md-main__inner.md-grid { max-width: 76rem; }
 .md-typeset .vs-card li { margin: 0 0 0.25em; }
 .md-typeset .vs-card b { color: var(--ie-ink); }
 .md-typeset .vs-sheet { font: 0.68rem/1.6 var(--ie-font-mono); color: var(--ie-ink-2); margin: -0.6em 0 2em; }
+
+/* ---- Full screen for plates, path figures and HTML diagrams (embeds.js) ------------------ */
+.fs-tools { display: none; align-items: stretch; height: 1.6rem; border: 1px solid var(--ie-rule); border-radius: 5px; overflow: hidden; background: var(--ie-free); }
+.fs-tools > * + * { border-left: 1px solid var(--ie-rule); }
+.fs-tools button, .fs-tools output, .fs-btn {
+  display: inline-flex; align-items: center; justify-content: center; margin: 0; padding: 0 0.6rem;
+  font: 600 0.64rem/1 var(--ie-font-ui); color: var(--ie-ink-2); background: transparent; border: 0; cursor: pointer;
+}
+.fs-tools [data-act="in"], .fs-tools [data-act="out"] { width: 1.7rem; padding: 0; font-size: 0.85rem; }
+.fs-tools output { min-width: 4.6rem; cursor: default; font-family: var(--ie-font-mono); font-weight: 500; color: var(--ie-ink); }
+.fs-btn { flex: none; height: 1.6rem; border: 1px solid var(--ie-rule); border-radius: 5px; background: var(--ie-free); white-space: nowrap; }
+.fs-tools button:hover, .fs-btn:hover { color: var(--ie-ink); background: var(--ie-paper-2); }
+.fs-tools button:focus-visible, .fs-btn:focus-visible { outline: 2px solid var(--ie-link); outline-offset: 1px; }
+.vs-plate__bar .fs-btn { margin-left: auto; }
+.vs-plate__bar .fs-btn + .vs-plate__open { margin-left: 0.6rem; }
+.vs-plate__bar { align-items: center; flex-wrap: wrap; row-gap: 0.4rem; }
+
+/* path figures and diagrams: a small bar above the figure */
+.md-typeset figure.ie-fig, .md-typeset .dg-embed { position: relative; }
+.fs-bar { display: flex; justify-content: flex-end; gap: 0.4rem; margin: 0 0 0.4rem; }
+.md-typeset .dg-embed .fs-bar { margin: 0; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--md-default-fg-color--lightest); }
+.fs-stage { outline: none; }
+.md-typeset figure.ie-fig .fs-stage svg { display: block; width: 100%; height: auto; max-height: 80vh; margin: 0 auto; }
+
+/* full screen state (native :fullscreen or the overlay fallback) */
+html.fs-lock { overflow: hidden; }
+.fs-fallback { position: fixed !important; inset: 0; z-index: 1000; margin: 0 !important; }
+.md-typeset :is(.vs-plate, figure.ie-fig, .dg-embed):is(:fullscreen, .fs-fallback) {
+  display: flex; flex-direction: column; width: 100vw; height: 100vh; max-width: none;
+  margin: 0; border: 0; border-radius: 0; background: var(--ie-paper); padding: 0;
+}
+:is(.vs-plate, figure.ie-fig, .dg-embed):is(:fullscreen, .fs-fallback) .fs-tools { display: inline-flex; }
+:is(figure.ie-fig, .dg-embed):is(:fullscreen, .fs-fallback) .fs-bar { margin: 0; padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--ie-rule); }
+.vs-plate:is(:fullscreen, .fs-fallback) .vs-plate__canvas,
+figure.ie-fig:is(:fullscreen, .fs-fallback) .fs-stage {
+  flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; padding: 12px;
+}
+.vs-plate:is(:fullscreen, .fs-fallback) .vs-plate__canvas svg,
+figure.ie-fig:is(:fullscreen, .fs-fallback) .fs-stage svg { flex: none; margin: auto; min-width: 0; max-width: none; max-height: none; }
+:is(.vs-plate, figure.ie-fig).fs-zoomed .fs-stage,
+.vs-plate.fs-zoomed .vs-plate__canvas { cursor: grab; }
+:is(.vs-plate__canvas, .fs-stage).dragging { cursor: grabbing; user-select: none; }
+figure.ie-fig:is(:fullscreen, .fs-fallback) figcaption { flex: none; max-width: none; margin: 0; padding: 0.6rem 0.9rem; border-top: 1px solid var(--ie-rule); }
+.dg-embed:is(:fullscreen, .fs-fallback) iframe { flex: 1 1 auto; height: auto; }
+.dg-embed:is(:fullscreen, .fs-fallback) figcaption { flex: none; }
+
+/* touch screens: plates and figures open full screen on tap */
+@media (hover: none) {
+  .vs-plate__canvas, .fs-stage { cursor: zoom-in; }
+}

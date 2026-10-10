@@ -4,6 +4,11 @@
 MLA (DeepSeek-V2) takes a different approach entirely: compress K/V into a
 small low-rank **latent** vector per token, and cache only that.
 
+!!! tip "Work it by hand"
+    [Low-rank key-value joint compression, by hand](../study/mla_by_hand.md) works MLA with
+    4-number examples, then walks through DeepSeek-V2's equations 1–19 with real shapes:
+    the rank argument, one latent for both K and V, absorption, and why RoPE needs a decoupled key.
+
 
 ## Derivation
 

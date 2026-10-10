@@ -40,10 +40,17 @@
     options.forEach(([v, t]) => { const o = el("option", { value: v, text: t }); if (v === value) o.selected = true; s.appendChild(o); });
     return s;
   }
+  // "W^UK_i^T", "10000^(-2(i-1)/d)", "d_h" -> HTML with <sup>/<sub>; input is our own static text
+  function supify(t) {
+    return t.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/\^\(((?:[^()]|\([^()]*\))*)\)/g, "<sup>$1</sup>")
+      .replace(/\^([A-Z⊤]+)/g, "<sup>$1</sup>")
+      .replace(/_([a-z])(?![a-z])/g, "<sub>$1</sub>");
+  }
   function frame(title, intro) {
     const w = el("div", { class: "ie-widget" });
     w.appendChild(el("h4", { text: title }));
-    if (intro) w.appendChild(el("p", { text: intro, style: "margin:0 0 .7rem;color:var(--ie-ink-2)" }));
+    if (intro) w.appendChild(el("p", { html: supify(intro), style: "margin:0 0 .7rem;color:var(--ie-ink-2)" }));
     return w;
   }
   function stat(label) { const b = el("b", { text: "–" }); return [el("div", {}, [b, label]), b]; }
@@ -413,7 +420,621 @@
     }
   }
 
-  const WIDGETS = { kvcalc, allocator, prefix: prefixsim, batching, specdec, memmap };
+  // ---------------------------------------------------------------- MLA shape calculator (tests/test_mla_by_hand.py)
+  function mlacalc(root) {
+    const w = frame("MLA compression calculator",
+      "Low-rank key-value joint compression: c = W^DKV h is cached; W^UK and W^UV rebuild (or absorb) K and V. Pick a preset or edit any field.");
+    const PRESETS = {
+      "toy-4-2": { d: 4, nh: 1, dh: 2, dc: 2, dr: 0, L: 1 },
+      "toy-8-3": { d: 8, nh: 1, dh: 4, dc: 3, dr: 0, L: 1 },
+      "deepseek-v2": { d: 5120, nh: 128, dh: 128, dc: 512, dr: 64, L: 60 },
+    };
+    const preset = select([["toy-4-2", "Toy: 4 → 2"], ["toy-8-3", "Toy: 8 → 3"], ["deepseek-v2", "DeepSeek-V2"], ["custom", "Custom"]], "deepseek-v2");
+    const d = num(5120, 1, 65536), nh = num(128, 1, 512), dh = num(128, 1, 1024), dc = num(512, 1, 65536), dr = num(64, 0, 1024), L = num(60, 1, 256);
+    w.appendChild(el("div", { class: "row" }, [field("Preset", preset), field("Hidden size d", d), field("Heads n_h", nh),
+      field("Head dim d_h", dh), field("Latent d_c", dc), field("RoPE key d_h^R", dr), field("Layers l", L)]));
+    const [s1, o1] = stat("W^DKV shape (d_c × d)"), [s2, o2] = stat("W^UK, W^UV shape (n_h·d_h × d_c)");
+    const [s3, o3] = stat("Cached / token / layer (d_c + d_h^R)"), [s4, o4] = stat("MHA would cache (2·n_h·d_h)");
+    const [s5, o5] = stat("Compression vs MHA"), [s6, o6] = stat("Equal to GQA with n_g ="), [s7, o7] = stat("KV per token, all layers (BF16)");
+    const [s8, o8] = stat("Separate K and V latents would cache");
+    w.appendChild(el("div", { class: "out" }, [s1, s2, s3, s4, s5, s6, s7, s8]));
+    const note = el("p", { class: "log" });
+    w.appendChild(note);
+    function update() {
+      const c = { d: +d.value, nh: +nh.value, dh: +dh.value, dc: +dc.value, dr: +dr.value, L: +L.value };
+      const cached = c.dc + c.dr, mha = 2 * c.nh * c.dh;
+      o1.textContent = `${fmt(c.dc)} × ${fmt(c.d)}`;
+      o2.textContent = `${fmt(c.nh * c.dh)} × ${fmt(c.dc)}`;
+      o3.textContent = fmt(cached);
+      o4.textContent = fmt(mha);
+      o5.textContent = fmt(mha / cached, 2) + "× (" + fmt(100 * (1 - cached / mha), 1) + " % fewer)";
+      o6.textContent = fmt(cached / (2 * c.dh), 2);
+      o7.textContent = bytes(cached * c.L * 2);
+      o8.textContent = fmt(2 * c.dc + c.dr);
+      note.textContent = c.dc >= c.nh * c.dh
+        ? "d_c is not smaller than n_h·d_h: nothing is compressed."
+        : `Rank of the K/V map ≤ ${fmt(c.dc)}: the ${fmt(mha)} K/V numbers of a token live in a ${fmt(c.dc)}-dimensional subspace.`;
+    }
+    preset.addEventListener("change", () => {
+      const v = PRESETS[preset.value]; if (!v) return;
+      d.value = v.d; nh.value = v.nh; dh.value = v.dh; dc.value = v.dc; dr.value = v.dr; L.value = v.L; update();
+    });
+    [d, nh, dh, dc, dr, L].forEach((n) => n.addEventListener("input", () => { preset.value = "custom"; update(); }));
+    update();
+    root.appendChild(w);
+  }
+
+  // ---------------------------------------------------------------- MLA explorer pieces (tests/test_mla_widgets.py)
+  const V2 = { d: 5120, nh: 128, dh: 128, dc: 512, dr: 64, L: 60 };
+  const RIDGE = 989 / 3.35;  // H100 SXM: BF16 dense TFLOP/s over HBM TB/s, about 295 FLOP per byte
+  // Work per cached past token, per layer, per decode step, BF16. path: mha | explicit | absorbed.
+  function mlaCost(path, rope) {
+    const { nh, dh, dc, dr } = V2, r = rope === "decoupled" ? dr : 0;
+    if (path === "mha") return { bytes: 2 * nh * dh * 2, flops: 4 * nh * dh };
+    if (path === "explicit") return { bytes: (dc + r) * 2, flops: 4 * nh * dh * dc + 4 * nh * dh + 2 * nh * r };
+    return { bytes: (dc + r) * 2, flops: 2 * nh * (dc + r) + 2 * nh * dc };
+  }
+  function seg(name, options, onpick) {  // a row of mutually exclusive buttons
+    const g = el("div", { class: "seg", role: "group", "aria-label": name });
+    const btns = options.map(([v, t]) => {
+      const b = el("button", { type: "button", "data-v": v, "aria-pressed": "false", text: t, onclick: () => onpick(v) });
+      g.appendChild(b);
+      return b;
+    });
+    return {
+      g,
+      set(v) { btns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v))); },
+      disable(on) { btns.forEach((b) => { b.disabled = on; }); },
+    };
+  }
+  // "W^{UK}_{i}" -> W with a raised UK and a lowered i
+  function mathText(t, spec) {
+    const re = /([\^_])\{([^}]*)\}|([^\^_]+)/g;
+    let m, shift = 0;
+    while ((m = re.exec(spec))) {
+      const ts = svg("tspan");
+      if (m[3]) { ts.textContent = m[3]; if (shift) ts.setAttribute("dy", -shift); shift = 0; }
+      else {
+        const dy = m[1] === "^" ? -5 : 4;
+        ts.textContent = m[2]; ts.setAttribute("class", "sm"); ts.setAttribute("dy", dy - shift); shift = dy;
+      }
+      t.appendChild(ts);
+    }
+    return t;
+  }
+
+  let mtUid = 0;
+  function mlatape(root) {
+    const uid = "mt" + ++mtUid;
+    const STEPS = [
+      { t: "MHA caches every head", eq: "Eqs. 1–8",
+        x: "Each token's hidden state is projected to a key and a value for all 128 heads, and both are cached: 32,768 numbers per token per layer. Decode reads every one of them again at every step." },
+      { t: "Compress the token", eq: "Eq. 9",
+        x: "W^DKV squeezes the 5,120-number hidden state into a 512-number latent c^KV. This is the low-rank step: every key and value must now be built from these 512 numbers." },
+      { t: "Cache only the latent", eq: "Eq. 9",
+        x: "Only c^KV is cached: 512 numbers per token per layer, one vector shared by keys, values and all 128 heads. Add tokens to the cache tape below and compare with step 1." },
+      { t: "Rebuild K and V", eq: "Eqs. 10–11",
+        x: "W^UK and W^UV rebuild each head's key and value from every cached latent. It is correct, but at decode it repeats a 128 × 512 matrix product per head for every past token, every step." },
+      { t: "Absorb the up-projections", eq: "§2.1.2, App. C",
+        x: "Fold W^UK into the query: q̃ = W^UK_i^⊤ q scores the cached latents directly. W^UV is applied once, to the attended latent, and folds into W^O. Keys and values are never rebuilt." },
+      { t: "RoPE breaks absorption", eq: "RoFormer Eq. 16",
+        x: "RoPE rotates keys by position. On the content key, R(n − m) sits between W^UQ and W^UK and changes with every pair of positions, so there is no fixed matrix to fold. Try the decoupled key." },
+      { t: "Decoupled RoPE key", eq: "Eqs. 14–19",
+        x: "A separate 64-number key k^R carries RoPE and is shared by all heads. Each head adds q^R · k^R to its latent score and divides by √(128 + 64). The cache is 512 + 64 = 576 numbers per token per layer." },
+    ];
+    const DEFAULTS = [null, null, null, ["explicit", "none"], ["absorbed", "none"], ["absorbed", "content"], ["absorbed", "decoupled"]];
+    let step = 0, path = "explicit", rope = "none", tokens = 12;
+
+    const w = frame("MLA, one token at a time",
+      "Step through how a token is written to the cache and how decode reads it back. Square area is proportional to how many numbers a tensor holds, within each lane.");
+    w.classList.add("mt");
+    const prev = el("button", { type: "button", text: "◀ Back", onclick: () => go(step - 1) });
+    const next = el("button", { type: "button", class: "primary", text: "Next ▶", onclick: () => go(step + 1) });
+    const steps = el("ol", { class: "mt-steps" });
+    const stepBtns = STEPS.map((s, i) => {
+      const b = el("button", { type: "button", text: s.t, onclick: () => go(i) });
+      steps.appendChild(el("li", {}, [b]));
+      return b;
+    });
+    const pathSeg = seg("Decode path", [["explicit", "Rebuild K and V"], ["absorbed", "Absorb"]], (v) => { path = v; render(); });
+    const ropeSeg = seg("Position encoding", [["none", "No RoPE"], ["content", "RoPE on the content key"], ["decoupled", "Decoupled RoPE key"]], (v) => { rope = v; render(); });
+    w.appendChild(steps);
+    w.appendChild(el("div", { class: "mt-controls" }, [
+      el("div", { class: "mt-nav" }, [prev, next]),
+      el("div", { class: "mt-opt" }, [el("span", { text: "Decode path" }), pathSeg.g]),
+      el("div", { class: "mt-opt" }, [el("span", { text: "Position encoding" }), ropeSeg.g]),
+    ]));
+
+    const s = svg("svg", { viewBox: "0 0 1000 480", class: "mt-svg", role: "img" });
+    const defs = svg("defs");
+    const mk = svg("marker", { id: uid + "-ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" });
+    mk.appendChild(svg("path", { d: "M0,0 L10,5 L0,10 z", class: "mt-ah" }));
+    defs.appendChild(mk);
+    const stage = el("div", { class: "mt-stage", tabindex: "0", "aria-label": "MLA diagram. Left and right arrow keys change the step." }, [s]);
+    w.appendChild(stage);
+    const cap = el("p", { class: "mt-cap", "aria-live": "polite" });
+    w.appendChild(cap);
+
+    // cache tape
+    const BUDGET = 16 * 2 * V2.nh * V2.dh;  // room for 16 MHA tokens, per layer
+    const tape = svg("svg", { viewBox: "0 0 1000 62", class: "mt-tape", "aria-hidden": "true" });
+    const tapeOut = el("p", { class: "mt-tapeout" });
+    const zoom = el("span", { class: "mt-zoom" });
+    w.appendChild(el("div", { class: "mt-sec" }, [
+      el("h5", { text: "Cache tape: a fixed budget of 524,288 numbers per layer, room for 16 MHA tokens" }),
+      el("div", { class: "controls" }, [
+        el("button", { type: "button", text: "Add 1 token", onclick: () => addTokens(1) }),
+        el("button", { type: "button", text: "Add 16", onclick: () => addTokens(16) }),
+        el("button", { type: "button", text: "Add 256", onclick: () => addTokens(256) }),
+        el("button", { type: "button", text: "Reset", onclick: () => { tokens = 12; render(); } }),
+        zoom,
+      ]),
+      tape, tapeOut,
+    ]));
+    function addTokens(n) { tokens = Math.min(4096, tokens + n); render(); }
+
+    // meters
+    const ROWS = [["mha", "MHA"], ["explicit", "MLA, rebuild K and V"], ["absorbed", "MLA, absorbed"]];
+    const meterBody = el("tbody");
+    w.appendChild(el("div", { class: "mt-sec" }, [
+      el("h5", { text: "Work per cached past token, per layer, per decode step (BF16)" }),
+      el("div", { class: "mt-tblwrap" }, [el("table", { class: "tbl mt-meter" }, [
+        el("thead", {}, [el("tr", {}, [el("th", { text: "" }), el("th", { text: "Bytes read from HBM" }),
+          el("th", { text: "FLOPs" }), el("th", { text: "FLOP per byte (H100 ridge ≈ 295)" })])]),
+        meterBody])]),
+      el("p", { class: "log", text: "Below the ridge, decode waits on memory. Absorption lifts MLA to about 242 FLOP per byte, close to the ridge; rebuilding K and V at every step overshoots into compute-bound work." }),
+    ]));
+    root.appendChild(w);
+
+    // ---- scene helpers: every part carries a key so new parts can fade in
+    let parts = [], seen = new Set();
+    function add(key, node) { node.dataset.k = key; parts.push(node); return node; }
+    function text(key, x, y, spec, cls, anchor) {
+      return add(key, mathText(svg("text", { x, y, class: cls || "lab", "text-anchor": anchor || "start" }), spec));
+    }
+    function tensor(key, x, cy, n, k, cls, name, sub, deck) {
+      const a = k * Math.sqrt(n), g = svg("g", { class: "tn " + cls });
+      if (deck) for (const o of [8, 4]) g.appendChild(svg("rect", { x: x + o, y: cy - a / 2 - o, width: a, height: a, rx: 2, class: "ghost" }));
+      g.appendChild(svg("rect", { x, y: cy - a / 2, width: a, height: a, rx: 2 }));
+      add(key, g);
+      if (name) text(key + "n", x + a / 2, cy + a / 2 + 15, name, "lab", "middle");
+      if (sub) text(key + "s", x + a / 2, cy + a / 2 + 28, sub, "num", "middle");
+      return { x, r: x + a, a, cy, cx: x + a / 2, top: cy - a / 2 - (deck ? 8 : 0), bot: cy + a / 2 };
+    }
+    function funnel(key, x1, a1, cy1, x2, a2, cy2, name, cls, ly) {
+      add(key, svg("polygon", { class: "fn " + (cls || ""),
+        points: `${x1},${cy1 - a1 / 2} ${x2},${cy2 - a2 / 2} ${x2},${cy2 + a2 / 2} ${x1},${cy1 + a1 / 2}` }));
+      if (name) text(key + "n", (x1 + x2) / 2, ly || Math.min(cy1 - a1 / 2, cy2 - a2 / 2) - 7, name, "lab fnl", "middle");
+    }
+    function arrow(key, x1, y1, x2, y2, cls) {
+      return add(key, svg("line", { x1, y1, x2, y2, class: "ar " + (cls || ""), "marker-end": `url(#${uid}-ah)` }));
+    }
+    function box(key, x, cy, wd, spec, cls) {
+      add(key, svg("rect", { x, y: cy - 19, width: wd, height: 38, rx: 4, class: "bx " + (cls || "") }));
+      text(key + "t", x + wd / 2, cy + 4, spec, "lab", "middle");
+      return { x, r: x + wd, cx: x + wd / 2, top: cy - 19, bot: cy + 19 };
+    }
+
+    function scene() {
+      const mla = step > 0, decode = step >= 3, rp = decode ? rope : "none";
+      const broken = decode && path === "absorbed" && rp === "content";
+      text("lw", 20, 24, "Write: a new token arrives", "lane");
+      text("lr", 20, 240, "Read: one decode step, head i of 128", "lane");
+      add("div", svg("line", { x1: 20, x2: 980, y1: 218, y2: 218, class: "div" }));
+
+      // write lane (square side = 0.9 √n)
+      const CY = 112, K1 = 0.9;
+      const h = tensor("h", 40, CY, V2.d, K1, "t-comp", "h_{t}", "5,120");
+      let cached = 2 * V2.nh * V2.dh, tail = 0;
+      if (!mla) {
+        funnel("wkv", h.r + 6, h.a, CY, 214, 115.2, CY, "W^{K}, W^{V}");
+        const k = tensor("k", 216, CY, 16384, K1, "t-cache", "k_{t}, 128 heads", "16,384");
+        const v = tensor("v", k.r + 16, CY, 16384, K1, "t-cache", "v_{t}, 128 heads", "16,384");
+        arrow("aw", v.r + 8, CY, 768, CY);
+      } else {
+        funnel("wdkv", h.r + 6, h.a * 0.7, CY - 8, 214, 20.4, CY - 8, "W^{DKV}, 512 × 5,120");
+        const c = tensor("c", 216, CY - 8, V2.dc, K1, "t-cache", "c^{KV}_{t}", "512");
+        cached = V2.dc;
+        if (step >= 2) arrow("aw", c.r + 8, CY - 8, 768, CY - 8);
+        else text("nc", c.r + 16, CY - 4, "computed, not cached yet", "num");
+        if (rp === "decoupled") {
+          funnel("wkr", h.r + 6, 18, CY + 22, 300, 7.2, 178, "W^{KR}", "", 168);
+          add("rot", svg("circle", { cx: 318, cy: 178, r: 11, class: "rot" }));
+          text("rott", 318, 182, "R", "lab", "middle");
+          tensor("kr", 336, 178, V2.dr, K1, "t-rope", "", "");
+          text("krn", 352, 182, "k^{R}_{t}, 64, shared by all heads", "lab");
+          arrow("awr", 600, 178, 768, 178);
+          tail = V2.dr;
+        }
+      }
+      // cache slot
+      add("slot", svg("rect", { x: 772, y: 46, width: 208, height: 140, rx: 6, class: "slot" }));
+      text("slott", 786, 68, "Cache, per token per layer", "lab");
+      const big = add("slotn", svg("text", { x: 786, y: 112, class: "big" }));
+      big.textContent = (cached + tail).toLocaleString();
+      text("slots", 786, 132, mla ? (tail ? "512 latent + 64 RoPE key" : "512 latent") : "keys + values, all heads", "num");
+      add("slotb0", svg("rect", { x: 786, y: 148, width: 180, height: 12, class: "slotbar" }));
+      add("slotb1", svg("rect", { x: 786, y: 148, width: Math.max(2, (180 * cached) / 32768), height: 12, class: "slotfill" }));
+      if (tail) add("slotb2", svg("rect", { x: 786 + Math.max(2, (180 * cached) / 32768), y: 148, width: 2, height: 12, class: "slotrope" }));
+      text("slotm", 786, 176, "bar: share of MHA's 32,768", "num");
+
+      // read lane (square side = 1.8 √n)
+      const R1 = 330, R2 = 420, K2 = 1.8;
+      if (!decode && mla) {
+        text("wait", 500, 350, "Steps 4 to 7 show how decode reads the latent back.", "num", "middle");
+        return;
+      }
+      const q = tensor("q", 40, R1, V2.dh, K2, "t-comp", "q_{t,i}", "128");
+      let B, C;
+      if (!mla) {
+        B = box("B", 180, R1, 170, "score: q · k_{j,i}");
+        C = box("C", 395, R1, 185, "softmax, Σ p_{j} v_{j,i}");
+        arrow("aq", q.r + 6, R1, B.x - 4, R1);
+        const kd = tensor("kd", 220, R2, V2.dh, K2, "t-cache", "k_{j,i}, every past j", "", true);
+        const vd = tensor("vd", 455, R2, V2.dh, K2, "t-cache", "v_{j,i}, every past j", "", true);
+        arrow("ak", kd.cx, kd.top - 2, kd.cx, B.bot + 4);
+        arrow("av", vd.cx, vd.top - 2, vd.cx, C.bot + 4);
+      } else {
+        const absorbed = path === "absorbed";
+        const sc = absorbed ? "q̃ · c_{j}" : "q · k_{j,i}";
+        B = box("B", 180, R1, 170, sc + (rp === "decoupled" ? " + q^{R} · k^{R}_{j}" : ""), broken ? "bad" : "");
+        C = box("C", 395, R1, 185, absorbed ? "softmax, Σ p_{j} c_{j}" : "softmax, Σ p_{j} v_{j,i}");
+        const cd = tensor("cd", 286, R2, V2.dc, K2, "t-cache", "c^{KV}_{j}, every past j", "", true);
+        if (absorbed) {
+          funnel("wuk", q.r + 4, q.a, R1, 106, 40.7, R1, "W^{UK}_{i}^{⊤}", broken ? "bad" : "", R1 - 34);
+          const qt = tensor("qt", 108, R1, V2.dc, K2, broken ? "t-waste" : "t-comp", "q̃_{t,i}", "512");
+          arrow("aq", qt.r + 4, R1, B.x - 4, R1);
+          arrow("ac1", cd.cx - 10, cd.top - 2, B.cx + 40, B.bot + 4);
+          arrow("ac2", cd.cx + 14, cd.top - 2, C.cx - 20, C.bot + 4);
+          if (broken) {
+            add("x1", svg("path", { d: `M${q.r + 10},${R1 - 22} l${44},${44} M${q.r + 54},${R1 - 22} l${-44},${44}`, class: "xmark" }));
+            text("brk", 300, R1 - 48, "R(n − m) sits between W^{UQ} and W^{UK} and changes with every n − m: there is no fixed matrix to fold.", "lab badt");
+          }
+        } else {
+          arrow("aq", q.r + 6, R1, B.x - 4, R1);
+          funnel("wuk", cd.x - 2, cd.a, R2, 214, 20.4, R2, "W^{UK}_{i}", "", R2 - 34);
+          const kd = tensor("kd", 192, R2, V2.dh, K2, "t-waste", "k_{j,i}", "rebuilt", true);
+          funnel("wuv", cd.r + 10, cd.a, R2, 440, 20.4, R2, "W^{UV}_{i}", "", R2 - 34);
+          const vd = tensor("vd", 442, R2, V2.dh, K2, "t-waste", "v_{j,i}", "rebuilt", true);
+          arrow("ak", kd.cx, kd.top - 2, kd.cx, B.bot + 4);
+          arrow("av", vd.cx, vd.top - 2, vd.cx, C.bot + 4);
+          text("rb", 560, R2 + 4, "rebuilt for every past token, every step", "lab badt");
+          if (rp === "content") {
+            add("rotk", svg("circle", { cx: kd.cx + 22, cy: kd.top - 4, r: 9, class: "rot" }));
+            text("rotkt", kd.cx + 22, kd.top - 0.5, "R", "num", "middle");
+            text("rotkn", 560, R2 + 22, "RoPE on rebuilt keys works, but only by rebuilding them", "num");
+          }
+        }
+        if (rp === "decoupled") {
+          tensor("qr", 116, R1 - 62, V2.dr, K2, "t-rope", "", "");
+          text("qrn", 110, R1 - 58, "q^{R}_{t,i}, 64", "lab", "end");
+          arrow("aqr", 136, R1 - 62, B.x + 40, B.top - 3);
+          const kr = tensor("kr2", absorbed ? 340 : 120, R2, V2.dr, K2, "t-rope", "", "", true);
+          text("kr2n", kr.r + 12, R2 + 4, "k^{R}_{j}, 64", "lab");
+          arrow("akr", kr.cx, kr.top - 2, absorbed ? B.r - 14 : B.x + 14, B.bot + 4);
+          text("scale", B.cx, B.top - 8, "÷ √(128 + 64)", "num", "middle");
+        }
+        if (absorbed) {
+          const cb = tensor("cb", 600, R1, V2.dc, K2, broken ? "t-waste" : "t-comp", "c̄_{t,i}", "512");
+          arrow("ab", C.r + 4, R1, cb.x - 4, R1);
+          funnel("wuv", cb.r + 4, cb.a, R1, 700, 20.4, R1, "W^{UV}_{i}", "", R1 - 34);
+          const o = tensor("o", 702, R1, V2.dh, K2, broken ? "t-waste" : "t-comp", "o_{t,i}", "128");
+          const wo = box("WO", 780, R1, 110, "W^{O} → u_{t}");
+          arrow("ao", o.r + 4, R1, wo.x - 4, R1);
+          text("fold", 700, R1 + 72, "W^{UV}_{i} folds into W^{O}", "num", "middle");
+          return;
+        }
+      }
+      const o = tensor("o", 610, R1, V2.dh, K2, "t-comp", "o_{t,i}", "128");
+      arrow("ab", C.r + 4, R1, o.x - 4, R1);
+      const wo = box("WO", 700, R1, 110, "W^{O} → u_{t}");
+      arrow("ao", o.r + 4, R1, wo.x - 4, R1);
+    }
+
+    function drawTape() {
+      const per = step === 0 ? 2 * V2.nh * V2.dh : V2.dc + (step >= 3 && rope === "decoupled" ? V2.dr : 0);
+      const fit = Math.floor(BUDGET / per), shown = Math.min(tokens, fit), X0 = 20, WD = 960;
+      tape.replaceChildren(svg("rect", { x: X0, y: 6, width: WD, height: 30, class: "tp-bg" }));
+      const tw = (WD * per) / BUDGET;
+      for (let i = 0; i < shown; i++) {
+        tape.appendChild(svg("rect", { x: X0 + i * tw, y: 6, width: Math.max(tw - (tw > 4 ? 1.5 : 0), 0.6), height: 30, class: "tp-t" + (i % 2 ? " alt" : "") }));
+      }
+      if (tokens > fit) tape.appendChild(svg("rect", { x: X0 + WD - 70, y: 6, width: 70, height: 30, class: "tp-over" }));
+      const used = svg("text", { x: X0, y: 54, class: "num" });
+      used.textContent = `${fmt(shown * per)} of ${fmt(BUDGET)} numbers used`;
+      const cap2 = svg("text", { x: X0 + WD, y: 54, class: "num", "text-anchor": "end" });
+      cap2.textContent = `holds ${fmt(fit)} tokens of this kind`;
+      tape.append(used, cap2);
+      const mha = tokens * 2 * V2.nh * V2.dh;
+      tapeOut.textContent = `${fmt(tokens)} tokens: ${fmt(tokens * per)} numbers per layer` +
+        (step === 0 ? "" : ` (MHA would need ${fmt(mha)}, ${fmt(mha / (tokens * per), 1)}× more)`) +
+        (tokens > fit ? `. ${fmt(tokens - fit)} tokens do not fit in this budget.` : ".");
+      tapeOut.classList.toggle("over", tokens > fit);
+      zoom.innerHTML = step === 0 ? "One token: <i class='z-c' style='width:9rem'></i> 32,768"
+        : `One token: <i class='z-c' style='width:${(9 * V2.dc) / 576}rem'></i>` + (per > V2.dc ? "<i class='z-r'></i> 512 + 64" : " 512");
+    }
+
+    function drawMeters() {
+      meterBody.replaceChildren();
+      const active = step === 0 ? "mha" : step >= 3 ? path : null;
+      const lb = (v, lo, hi) => Math.max(2, Math.min(100, (100 * (Math.log10(v) - lo)) / (hi - lo)));
+      ROWS.forEach(([p, name]) => {
+        const tr = el("tr", { class: p === active ? "on" : "" });
+        tr.appendChild(el("th", { text: name }));
+        if (p === "absorbed" && rope === "content" && step >= 3) {
+          tr.appendChild(el("td", { colspan: "3", class: "badt", text: "Not possible: RoPE on the content key leaves no fixed matrix to fold." }));
+        } else {
+          const c = mlaCost(p, step >= 3 ? rope : "none"), ai = c.flops / c.bytes;
+          const cell = (v, pct, extra) => el("td", {}, [el("b", { text: v }), el("span", { class: "mbar" }, [el("i", { style: `width:${pct}%` })].concat(extra || []))]);
+          tr.appendChild(cell(fmt(c.bytes), lb(c.bytes, 2, 5)));
+          tr.appendChild(cell(fmt(c.flops), lb(c.flops, 4, 8)));
+          tr.appendChild(cell(fmt(ai, ai < 10 ? 1 : 0), lb(ai, -0.3, 4.7),
+            [el("u", { style: `left:${lb(RIDGE, -0.3, 4.7)}%`, title: "H100 ridge point" })]));
+        }
+        meterBody.appendChild(tr);
+      });
+    }
+
+    function render() {
+      parts = [];
+      scene();
+      s.replaceChildren(defs, ...parts);
+      const now = new Set();
+      parts.forEach((p) => { const k = p.dataset.k; now.add(k); if (!seen.has(k) && seen.size && !REDUCED) p.classList.add("enter"); });
+      seen = now;
+      const st = STEPS[step];
+      cap.replaceChildren(el("b", { text: `Step ${step + 1} of 7. ${st.t}` }), el("span", { class: "eq", text: ` (${st.eq}) ` }), el("span", { html: supify(st.x) }));
+      s.setAttribute("aria-label", `Step ${step + 1}: ${st.t}. ${st.x}`);
+      stepBtns.forEach((b, i) => b.setAttribute("aria-current", i === step ? "step" : "false"));
+      prev.disabled = step === 0; next.disabled = step === STEPS.length - 1;
+      pathSeg.set(step >= 3 ? path : ""); pathSeg.disable(step < 3);
+      ropeSeg.set(step >= 3 ? rope : "none"); ropeSeg.disable(step < 3);
+      drawTape(); drawMeters();
+    }
+    function go(i) {
+      if (i < 0 || i >= STEPS.length) return;
+      step = i;
+      if (DEFAULTS[i]) [path, rope] = DEFAULTS[i];
+      render();
+    }
+    stage.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") { go(step + 1); e.preventDefault(); }
+      else if (e.key === "ArrowLeft") { go(step - 1); e.preventDefault(); }
+    });
+    render();
+  }
+
+  // ---------------------------------------------------------------- MLA cache race
+  function mlarace(root) {
+    const w = frame("Cache race: what fits on one GPU",
+      "KV cache for DeepSeek-V2-shaped layers (60 layers, 128 heads of 128, BF16) against one 80 GB H100. Weights are not counted.");
+    const CTX = [1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072], BAT = [1, 2, 4, 8, 16, 32, 64];
+    const ctx = el("input", { type: "range", min: 0, max: CTX.length - 1, step: 1, value: 4 });
+    const bat = el("input", { type: "range", min: 0, max: BAT.length - 1, step: 1, value: 0 });
+    const ctxOut = el("output"), batOut = el("output");
+    w.appendChild(el("div", { class: "row" }, [
+      el("label", {}, [el("span", {}, ["Context length ", ctxOut]), ctx]),
+      el("label", {}, [el("span", {}, ["Concurrent sequences ", batOut]), bat]),
+    ]));
+    const L = V2.L, ROWS = [
+      ["MHA, 128 KV heads", 2 * 128 * 128 * L * 2], ["GQA, 8 KV heads", 2 * 8 * 128 * L * 2],
+      ["MQA, 1 KV head", 2 * 128 * L * 2], ["MLA, 512 + 64", (V2.dc + V2.dr) * L * 2],
+    ];
+    const HBM = 80e9, AX = 120e9, X0 = 190, XW = 760, RH = 46;
+    const s = svg("svg", { viewBox: `0 0 1000 ${ROWS.length * RH + 46}`, class: "mr-svg", role: "img" });
+    w.appendChild(el("div", { class: "mt-stage" }, [s]));
+    const [f1, o1] = stat("Most tokens in 80 GB, MHA"), [f2, o2] = stat("GQA-8"), [f3, o3] = stat("MQA"), [f4, o4] = stat("MLA");
+    w.appendChild(el("div", { class: "out" }, [f1, f2, f3, f4]));
+    w.appendChild(el("p", { class: "log", text: "MQA caches less than MLA, but loses quality (DeepSeek-V2, App. D.1); MLA matches or beats MHA at a fraction of its cache (App. D.2)." }));
+    const gb = (n) => (n >= 1e9 ? fmt(n / 1e9, n >= 1e10 ? 0 : 1) + " GB" : fmt(n / 1e6, n >= 1e7 ? 0 : 1) + " MB");
+    const x = (v) => X0 + (XW * Math.min(v, AX)) / AX;
+    function update() {
+      const T = CTX[+ctx.value], B = BAT[+bat.value];
+      ctxOut.textContent = T >= 1024 ? fmt(T / 1024) + "K tokens" : fmt(T);
+      batOut.textContent = String(B);
+      s.replaceChildren();
+      for (let g = 0; g <= AX; g += 20e9) {
+        s.appendChild(svg("line", { x1: x(g), x2: x(g), y1: 14, y2: ROWS.length * RH + 14, class: "grid" }));
+        const t = svg("text", { x: x(g), y: ROWS.length * RH + 32, class: "num", "text-anchor": "middle" }); t.textContent = g / 1e9 + " GB";
+        s.appendChild(t);
+      }
+      ROWS.forEach(([name, per], i) => {
+        const y = 18 + i * RH, tot = per * T * B;
+        const t = svg("text", { x: X0 - 12, y: y + 19, class: "lab", "text-anchor": "end" }); t.textContent = name;
+        s.appendChild(t);
+        s.appendChild(svg("rect", { x: X0, y, width: x(Math.min(tot, HBM)) - X0, height: 28, class: i === 3 ? "mr-mla" : "mr-ok" }));
+        if (tot > HBM) s.appendChild(svg("rect", { x: x(HBM), y, width: x(tot) - x(HBM), height: 28, class: "mr-over" }));
+        const lab = svg("text", { x: tot > AX ? X0 + XW - 8 : x(tot) + 8, y: y + 19, class: "lab mr-v" + (tot > AX ? " in" : ""), "text-anchor": tot > AX ? "end" : "start" });
+        lab.textContent = gb(tot) + (tot > HBM ? `, ${fmt(tot / HBM, 1)}× one GPU` : "");
+        s.appendChild(lab);
+      });
+      s.appendChild(svg("line", { x1: x(HBM), x2: x(HBM), y1: 6, y2: ROWS.length * RH + 18, class: "mr-hbm" }));
+      const ht = svg("text", { x: x(HBM) + 6, y: 12, class: "num" }); ht.textContent = "80 GB HBM";
+      s.appendChild(ht);
+      s.setAttribute("aria-label", ROWS.map(([n, p]) => `${n}: ${gb(p * T * B)}`).join("; "));
+      [o1, o2, o3, o4].forEach((o, i) => { o.textContent = fmt(Math.floor(HBM / ROWS[i][1])); });
+    }
+    ctx.addEventListener("input", update); bat.addEventListener("input", update);
+    update();
+    root.appendChild(w);
+  }
+
+  // ---------------------------------------------------------------- 4 -> 2 toy (tests/test_mla_by_hand.py)
+  function mlatoy(root) {
+    const w = frame("Low-rank by hand: 4 numbers in, 2 cached",
+      "Edit h. W^D (2 × 4) and W^U (4 × 2) are the hand-picked matrices from the figure above; c is what would be cached.");
+    const WD = [[1, 0, 1, 1], [0, 1, 1, -1]], WU = [[1, 0], [0, 1], [1, 1], [0, -1]];
+    const NULLS = [[1, 1, -1, 0], [1, -1, 0, -1]];
+    const hs = [1, 2, 3, 4].map((v) => num(v, -99, 99, 0.5));
+    w.appendChild(el("div", { class: "row" }, hs.map((n, i) => field(`h${"₁₂₃₄"[i]}`, n))));
+    const nudge = (v) => () => { hs.forEach((n, i) => { n.value = +n.value + v[i]; }); update(); };
+    w.appendChild(el("div", { class: "controls" }, [
+      el("button", { type: "button", text: "Add [1, 1, −1, 0]", onclick: nudge(NULLS[0]) }),
+      el("button", { type: "button", text: "Add [1, −1, 0, −1]", onclick: nudge(NULLS[1]) }),
+      el("button", { type: "button", text: "Reset to [1, 2, 3, 4]", onclick: () => { hs.forEach((n, i) => { n.value = i + 1; }); update(); } }),
+    ]));
+    const s = svg("svg", { viewBox: "0 0 1000 230", class: "mt-svg toy", role: "img" });
+    w.appendChild(el("div", { class: "mt-stage" }, [s]));
+    const note = el("p", { class: "log", "aria-live": "polite" });
+    w.appendChild(note);
+    let lastC = null, lastH = null;
+    const r1 = (v) => Math.round(v * 100) / 100;
+    function bars(x, vals, cls, name, scale) {
+      const Z = 112, bw = 40, gap = 14;
+      const t = mathText(svg("text", { x: x + (vals.length * (bw + gap) - gap) / 2, y: 218, class: "lab", "text-anchor": "middle" }), name);
+      s.appendChild(t);
+      s.appendChild(svg("line", { x1: x - 6, x2: x + vals.length * (bw + gap) - gap + 6, y1: Z, y2: Z, class: "div" }));
+      vals.forEach((v, i) => {
+        const hgt = Math.min(86, Math.abs(v) * scale), bx = x + i * (bw + gap);
+        s.appendChild(svg("rect", { x: bx, y: v >= 0 ? Z - hgt : Z, width: bw, height: Math.max(hgt, 1), class: cls }));
+        const tv = svg("text", { x: bx + bw / 2, y: v >= 0 ? Z - hgt - 6 : Z + hgt + 15, class: "num", "text-anchor": "middle" });
+        tv.textContent = fmt(r1(v), 2);
+        s.appendChild(tv);
+      });
+      return x + vals.length * (bw + gap) - gap;
+    }
+    function update() {
+      const h = hs.map((n) => +n.value || 0);
+      const c = WD.map((row) => row.reduce((a, wv, j) => a + wv * h[j], 0));
+      const hh = WU.map((row) => row[0] * c[0] + row[1] * c[1]);
+      const scale = 86 / Math.max(4, ...h.map(Math.abs), ...c.map(Math.abs), ...hh.map(Math.abs));
+      s.replaceChildren(defsFor(s));
+      const e1 = bars(30, h, "tb-h", "h, 4 numbers", scale);
+      arrowTxt(e1 + 14, 400, "W^{D}");
+      const e2 = bars(414, c, "tb-c", "c = W^{D}h, cached", scale);
+      arrowTxt(e2 + 14, 640, "W^{U}");
+      bars(654, hh, "tb-r", "ĥ = W^{U}c", scale);
+      const same = lastC && c.every((v, i) => Math.abs(v - lastC[i]) < 1e-9) && h.some((v, i) => v !== lastH[i]);
+      note.innerHTML = supify(same
+        ? "h changed but c did not: that direction is invisible to W^D, so the cache cannot tell these two inputs apart. This is the information low rank throws away."
+        : `c = [${c.map((v) => fmt(r1(v), 2)).join(", ")}], ĥ = [${hh.map((v) => fmt(r1(v), 2)).join(", ")}]. ĥ lies in a 2-dimensional subspace, so in general it cannot equal h.`);
+      lastC = c; lastH = h;
+      s.setAttribute("aria-label", note.textContent);
+    }
+    let auid = "toy" + ++mtUid;
+    function defsFor() {
+      const d = svg("defs"), m = svg("marker", { id: auid, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" });
+      m.appendChild(svg("path", { d: "M0,0 L10,5 L0,10 z", class: "mt-ah" })); d.appendChild(m);
+      return d;
+    }
+    function arrowTxt(x1, x2, spec) {
+      s.appendChild(svg("line", { x1, y1: 112, x2: x2 - 4, y2: 112, class: "ar", "marker-end": `url(#${auid})` }));
+      s.appendChild(mathText(svg("text", { x: (x1 + x2) / 2, y: 102, class: "lab", "text-anchor": "middle" }), spec));
+    }
+    hs.forEach((n) => n.addEventListener("input", update));
+    update();
+    root.appendChild(w);
+  }
+
+  // ---------------------------------------------------------------- RoPE dial (RoFormer Eqs. 15, 16, 34; tests/test_mla_widgets.py)
+  const ROPE_Q = [1, 0.2, 0.7, 0.5, 0.4, 0.9, 0.3, 1], ROPE_K = [0.9, 0.4, 0.6, 0.6, 0.5, 0.8, 0.2, 1];
+  // Eq. 34: R x = x * cos(m theta) + [-x2, x1, -x4, x3, ...] * sin(m theta), pairs (x1, x2), (x3, x4), ...
+  function ropeRotate(x, m, base) {
+    const d = x.length, out = new Array(d);
+    for (let i = 0; i < d / 2; i++) {
+      const a = m * Math.pow(base || 10000, (-2 * i) / d), c = Math.cos(a), s = Math.sin(a);
+      out[2 * i] = x[2 * i] * c - x[2 * i + 1] * s;
+      out[2 * i + 1] = x[2 * i + 1] * c + x[2 * i] * s;
+    }
+    return out;
+  }
+  // Sec. 3.4.3 bound on |q.k| up to a constant: mean over j of |sum_{k<j} e^{i r theta_k}|
+  function ropeDecay(r, d) {
+    let re = 0, im = 0, acc = 0;
+    for (let k = 0; k < d / 2; k++) {
+      const a = r * Math.pow(10000, (-2 * k) / d);
+      re += Math.cos(a); im += Math.sin(a); acc += Math.hypot(re, im);
+    }
+    return acc / (d / 2);
+  }
+  function ropedial(root) {
+    const w = frame("RoPE dial: rotate q by its position, k by its position",
+      "A d = 8 query and key, split into 4 pairs. Pair i turns by position × θᵢ, with θᵢ = 10000^(−2(i−1)/d): pair 1 fast, pair 4 barely. Query q in teal, key k in amber. Drag the positions and watch the score.");
+    const m = el("input", { type: "range", min: 0, max: 64, step: 1, value: 3 });
+    const n = el("input", { type: "range", min: 0, max: 64, step: 1, value: 7 });
+    const mo = el("output"), no = el("output");
+    w.appendChild(el("div", { class: "row" }, [
+      el("label", {}, [el("span", {}, ["Query position m ", mo]), m]),
+      el("label", {}, [el("span", {}, ["Key position n ", no]), n]),
+    ]));
+    const shift = (dlt) => () => {
+      const a = +m.value + dlt, b = +n.value + dlt;
+      if (Math.min(a, b) < 0 || Math.max(a, b) > 64) return;
+      m.value = a; n.value = b; update();
+    };
+    w.appendChild(el("div", { class: "controls" }, [
+      el("button", { type: "button", text: "Shift both by −5", onclick: shift(-5) }),
+      el("button", { type: "button", text: "Shift both by +5", onclick: shift(5) }),
+    ]));
+    const s = svg("svg", { viewBox: "0 0 1000 250", class: "mt-svg rope", role: "img" });
+    w.appendChild(el("div", { class: "mt-stage" }, [s]));
+    const [f1, o1] = stat("Score qₘ · kₙ"), [f2, o2] = stat("Offset n − m"), [f3, o3] = stat("Without RoPE, q · k");
+    w.appendChild(el("div", { class: "out" }, [f1, f2, f3]));
+    const note = el("p", { class: "log", "aria-live": "polite" });
+    w.appendChild(note);
+    w.appendChild(el("h5", { text: "Long-term decay (Sec. 3.4.3): the bound on |q · k| shrinks as tokens get further apart, d = 128", style: "margin-top:1rem" }));
+    const dc = svg("svg", { viewBox: "0 0 1000 170", class: "mt-svg rope", role: "img",
+      "aria-label": "Relative upper bound of the RoPE attention score against relative distance, falling from 32.5 at distance 0." });
+    w.appendChild(el("div", { class: "mt-stage" }, [dc]));
+    const RMAX = 256, X0 = 60, XW = 900, Y0 = 140, YH = 120;
+    const curve = []; for (let r = 0; r <= RMAX; r++) curve.push(ropeDecay(r, 128));
+    const top = curve[0];
+    const xr = (r) => X0 + (XW * r) / RMAX, yv = (v) => Y0 - (YH * v) / top;
+    let last = null;
+    const dot = (a, b) => a.reduce((acc, v, i) => acc + v * b[i], 0);
+    function update() {
+      const M = +m.value, N = +n.value, q = ropeRotate(ROPE_Q, M), k = ropeRotate(ROPE_K, N);
+      mo.textContent = String(M); no.textContent = String(N);
+      const sc = dot(q, k);
+      o1.textContent = fmt(sc, 4); o2.textContent = String(N - M); o3.textContent = fmt(dot(ROPE_Q, ROPE_K), 4);
+      s.replaceChildren();
+      for (let i = 0; i < 4; i++) {
+        const cx = 125 + i * 250, cy = 112, R = 78, th = Math.pow(10000, (-2 * i) / 8);
+        s.appendChild(svg("circle", { cx, cy, r: R, class: "dial" }));
+        s.appendChild(svg("line", { x1: cx - R, x2: cx + R, y1: cy, y2: cy, class: "div" }));
+        s.appendChild(svg("line", { x1: cx, x2: cx, y1: cy - R, y2: cy + R, class: "div" }));
+        const vec = (x, y, cls) => {
+          const L = Math.hypot(x, y) || 1, sc2 = (R - 6) / 1.4;
+          s.appendChild(svg("line", { x1: cx, y1: cy, x2: cx + x * sc2, y2: cy - y * sc2, class: cls }));
+          s.appendChild(svg("circle", { cx: cx + x * sc2, cy: cy - y * sc2, r: 4.5, class: cls + "d" }));
+          return L;
+        };
+        vec(q[2 * i], q[2 * i + 1], "vq"); vec(k[2 * i], k[2 * i + 1], "vk");
+        const t = mathText(svg("text", { x: cx, y: 18, class: "lab", "text-anchor": "middle" }), `pair ${i + 1}: θ_{${i + 1}} = ${th >= 0.01 ? fmt(th, 2) : fmt(th, 3)}`);
+        s.appendChild(t);
+        const part = q[2 * i] * k[2 * i] + q[2 * i + 1] * k[2 * i + 1];
+        const t2 = svg("text", { x: cx, y: 214, class: "num", "text-anchor": "middle" });
+        t2.textContent = `turn between: ${fmt(((((N - M) * th) * 180) / Math.PI) % 360, 0)}°`;
+        const t3 = svg("text", { x: cx, y: 232, class: "num", "text-anchor": "middle" });
+        t3.textContent = `adds ${fmt(part, 3)} to the score`;
+        s.append(t2, t3);
+      }
+      s.setAttribute("aria-label", `Query at ${M}, key at ${N}; score ${fmt(sc, 4)}.`);
+      const key = N - M;
+      note.textContent = last && last.off === key && last.m !== M
+        ? `Both positions moved, the offset stayed ${key}, and the score is still ${fmt(sc, 4)}: only n − m reaches the dot product (Eq. 16).`
+        : `Each pair turns by its own angle; the dot product sees only the angle between q and k in each pair, which is (n − m)·θᵢ. Try “Shift both”.`;
+      last = { off: key, m: M };
+      // decay chart with the current distance marked
+      dc.replaceChildren();
+      dc.appendChild(svg("line", { x1: X0, x2: X0 + XW, y1: Y0, y2: Y0, class: "div" }));
+      dc.appendChild(svg("polyline", { points: curve.map((v, r) => `${xr(r).toFixed(1)},${yv(v).toFixed(1)}`).join(" "), class: "decay" }));
+      for (const r of [0, 64, 128, 192, 256]) {
+        const t = svg("text", { x: xr(r), y: Y0 + 18, class: "num", "text-anchor": "middle" }); t.textContent = String(r); dc.appendChild(t);
+      }
+      const yl = svg("text", { x: X0 - 8, y: yv(top) + 4, class: "num", "text-anchor": "end" }); yl.textContent = fmt(top, 1); dc.appendChild(yl);
+      const xl = svg("text", { x: X0 + XW, y: Y0 - 8, class: "num", "text-anchor": "end" }); xl.textContent = "relative distance |n − m|"; dc.appendChild(xl);
+      const r0 = Math.abs(key);
+      dc.appendChild(svg("line", { x1: xr(r0), x2: xr(r0), y1: Y0, y2: yv(curve[r0]), class: "mark" }));
+      dc.appendChild(svg("circle", { cx: xr(r0), cy: yv(curve[r0]), r: 5, class: "markd" }));
+      const ml = svg("text", { x: xr(r0) + 8, y: yv(curve[r0]) - 8, class: "num" }); ml.textContent = `|n − m| = ${r0}: ${fmt(curve[r0], 1)}`; dc.appendChild(ml);
+    }
+    m.addEventListener("input", update); n.addEventListener("input", update);
+    update();
+    root.appendChild(w);
+  }
+
+  const WIDGETS = { kvcalc, allocator, prefix: prefixsim, batching, specdec, memmap, mlacalc, mlatape, mlarace, mlatoy, ropedial };
   function mount() {
     document.querySelectorAll("[data-widget]").forEach((n) => {
       if (n.dataset.mounted) return;

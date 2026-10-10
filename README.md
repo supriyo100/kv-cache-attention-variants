@@ -15,6 +15,17 @@ derivation, a diagram, tested PyTorch code, the trade-offs and the current state
 
 **Site:** https://supriyo100.github.io/kv-cache-attention-variants/
 
+## Open the site
+
+| How | Steps | Notes |
+|---|---|---|
+| Online | open https://supriyo100.github.io/kv-cache-attention-variants/ | rebuilt and deployed on every push to `main` |
+| Locally, live reload | `uv sync --extra docs` then `uv run mkdocs serve`, open http://127.0.0.1:8000 | edits to `docs/` appear on save |
+| Offline, no server | `uv run mkdocs build`, then open `site/index.html` in a browser | widgets, posters and plates work from `file://` |
+
+Every figure has a **Full screen** button. In full screen, zoom with + / − or Ctrl + wheel, drag to
+pan, and press 0 to fit or Esc to leave.
+
 ## What is here
 
 | Part | What | Where |

@@ -2,7 +2,7 @@
 
 An interview-prep bank for **LLM inference engineers**. Every question starts from a realistic production scenario (OOMs, TPOT regressions, shared system prompts, long-context products) and has a concise model answer with the key formula or number, plus a follow-up an interviewer is likely to ask. Questions tagged `Worked` are **worked calculations** with the full arithmetic shown.
 
-Companion material: the sessions on [MQA](../sessions/04_mqa.md), [GQA](../sessions/05_gqa.md), [MLA](../sessions/06_mla.md), [RoPE](../sessions/07_rope.md) and [PagedAttention](../sessions/10_pagedattention_vllm.md), plus [Serving stack & scheduler](../beyond/serving.md). The map below shows how the questions connect.
+Companion material: [MLA by hand](mla_by_hand.md), the sessions on [MQA](../sessions/04_mqa.md), [GQA](../sessions/05_gqa.md), [MLA](../sessions/06_mla.md), [RoPE](../sessions/07_rope.md) and [PagedAttention](../sessions/10_pagedattention_vllm.md), plus [Serving stack & scheduler](../beyond/serving.md). The map below shows how the questions connect.
 
 ![Interview question map: LLM inference engineer](../assets/excalidraw/interview_questions.svg){ .excalidraw }
 
@@ -46,7 +46,7 @@ Companion material: the sessions on [MQA](../sessions/04_mqa.md), [GQA](../sessi
 - [Q11](#q11) `[Medium]` Shapes in repeat_kv for Llama-3 (debug)
 - [Q12](#q12) `[Hard]` TP=16 on Llama-3-70B: why is KV capacity disappointing?
 
-**3. MLA (Multi-head Latent Attention)** (7 questions)
+**3. MLA (Multi-head Latent Attention)** (11 questions)
 
 - [Q13](#q13) `[Medium]` What exactly does MLA cache?
 - [Q14](#q14) `[Medium / Worked]` Worked: DeepSeek-V2 KV size at 128K context
@@ -55,6 +55,11 @@ Companion material: the sessions on [MQA](../sessions/04_mqa.md), [GQA](../sessi
 - [Q17](#q17) `[Medium]` MLA or GQA for a greenfield 70B-class model?
 - [Q18](#q18) `[Hard]` MLA decode vs prefill: where does the compute go?
 - [Q19](#q19) `[Medium]` Can we convert an existing Llama MHA model to MLA?
+- [Q19a](#q19a) `[Medium]` Compress 512 dimensions to 64: what is lost?
+- [Q19b](#q19b) `[Medium]` Does MLA remove the memory wall?
+- [Q19c](#q19c) `[Hard]` Your GPU runs out of memory at 100K context. What do you check first?
+- [Q19d](#q19d) `[Hard]` How would you prove MLA is better for your workload?
+- [The principal-level mental model](#mental-model)
 
 **4. RoPE & long context** (6 questions)
 
@@ -387,6 +392,80 @@ Companion material: the sessions on [MQA](../sessions/04_mqa.md), [GQA](../sessi
 - Reported (arXiv 2502.14837): 92.19% KV-cache reduction on Llama-2-7B with ~0.5% LongBench drop. Still invasive vs GQA's mean-pool + 5% uptraining.
 
 **Follow-up.** Which Level of the retrofit ladder is this? (Level 2: architecture compression with adaptation; Level 1 = serving-only, Level 3 = fundamental change.)
+
+---
+
+<a id="q19a"></a>
+### Q19a. [Medium] Compress 512 dimensions to 64: what is lost?
+
+**Scenario.** A teammate proposes an MLA-style latent of 64 for a model whose per-layer K/V is 512 wide, and asks whether the latent "loses information".
+
+**Answer.**
+
+- The K/V map becomes `W^U W^D` with rank at most 64, so every token's keys and values lie in a 64-dimensional subspace: arbitrary 512-dimensional K/V cannot be represented exactly.
+- That is the design, not a bug: training does not ask the latent to reconstruct the hidden state, only to support useful attention. Whether 64 is enough is an empirical question about quality.
+- Worked by hand: 4 → 2 → 4 returns [8, 1, 9, −1] for the input [1, 2, 3, 4] ([MLA by hand § 2](mla_by_hand.md#2-low-rank-4-numbers-in-2-cached)).
+
+**Follow-up.** Why does DeepSeek-V2 choose d_c = 4·d_h rather than d_h? (It is a quality/cache trade-off; 512 + 64 equals GQA with 2.25 groups while keeping 128 per-head K/V views.)
+
+---
+
+<a id="q19b"></a>
+### Q19b. [Medium] Does MLA remove the memory wall?
+
+**Scenario.** After moving to an MLA model, a manager expects decode to stop being memory-bound.
+
+**Answer.**
+
+- No. MLA reduces the KV bytes stored and read per token (576 numbers per layer for V2), which raises capacity and arithmetic intensity: absorbed decode is about 242 FLOP/B (derived), near an A100's ridge of ~200.
+- Attention still scores every cached position, weights are still read every step, and the bottleneck can move to compute, kernel efficiency or communication.
+- MLA changes what is cached; it does not allocate memory (PagedAttention) or tile the computation (FlashAttention).
+
+**Follow-up.** What happens to decode AI when you batch more sequences on an MLA model? (Weight GEMV AI rises with batch; attention AI is per sequence and unchanged.)
+
+---
+
+<a id="q19c"></a>
+### Q19c. [Hard] Your GPU runs out of memory at 100K context. What do you check first?
+
+**Scenario.** A 100K-context deployment OOMs intermittently under load.
+
+**Answer.**
+
+- Measure before choosing a fix: weight bytes, KV bytes per token, the actual sequence lengths and concurrency at the time of failure, activation/workspace peaks, and allocator state.
+- Decide which constraint it is: capacity (KV per token × tokens in flight too large), fragmentation (free memory exists but is unusable), or bursts (admission control lets too many long requests in).
+- Then pick by cause: GQA/MLA or FP8 KV for capacity, paged allocation for fragmentation, concurrency and context limits for admission. FlashAttention alone does not reduce persistent KV.
+
+**Follow-up.** How would you tell capacity from fragmentation in production? (Compare "KV blocks used" with "tokens resident"; a paged engine reports both.)
+
+---
+
+<a id="q19d"></a>
+### Q19d. [Hard] How would you prove MLA is better for your workload?
+
+**Scenario.** You must justify serving an MLA model instead of a GQA model of similar quality.
+
+**Answer.**
+
+- Compare against a GQA (or MHA) baseline at matched quality targets, on the same hardware, precision, prompts and context lengths.
+- Measure peak VRAM, KV bytes per token, TTFT, TPOT and throughput at several concurrency levels, long-context retrieval accuracy and task quality; report latency distributions (p50/p99), not one tokens/s number.
+- Check the kernels: MLA's benefit depends on an absorbed MLA backend; an engine that rebuilds K/V per step can erase it.
+
+**Follow-up.** What result would make you choose GQA anyway? (Equal capacity at your context length, a weaker MLA kernel on your hardware, or a quality gap.)
+
+---
+
+<a id="mental-model"></a>
+### The principal-level mental model
+
+Ask four questions, in order, of any inference architecture:
+
+1. **What must the model retain?** This sets the architecture and how much compression or eviction is acceptable.
+2. **What representation is cached?** Here GQA, MLA and KV quantization differ.
+3. **How is the cache allocated and read?** PagedAttention, prefix caching and attention kernels.
+4. **Does the whole system meet its SLOs?** VRAM, TTFT, TPOT, throughput, concurrency and quality, together.
+
+MLA is a learned representation-compression strategy, not an allocator or a kernel: its benefit comes from changing what is stored, with linear algebra (absorption) avoiding the cost of reconstruction.
 
 ---
 

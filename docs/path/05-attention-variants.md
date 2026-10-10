@@ -57,6 +57,10 @@ stability cost pushed most later models to GQA.
 
 ## MLA: change what is cached
 
+!!! tip "Work it by hand"
+    New to MLA? [Low-rank key-value joint compression, by hand](../study/mla_by_hand.md) builds it
+    from a 4 → 2 example up to DeepSeek-V2's full equations before the derivation below.
+
 Multi-head Latent Attention (DeepSeek-V2, kept in V3 and R1) caches neither per-head keys nor
 per-head values. For hidden state $h_t \in \mathbb{R}^d$ it stores one latent vector:
 

@@ -1,0 +1,84 @@
+<svg class="vsp" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" role="img" aria-label="Low-rank by hand: 4 numbers in, 2 cached, 4 back out, and not the same 4">
+<style>.vsp{font-family:var(--ie-font-mono,"IBM Plex Mono",ui-monospace,Consolas,monospace)} .vsp text{font-size:13px;fill:var(--ie-ink,#1c232b)} .vsp .sm{font-size:11.5px;fill:var(--ie-ink-2,#4a5561)} .vsp .xs{font-size:10.5px;fill:var(--ie-ink-2,#4a5561)} .vsp .b{font-weight:600} .vsp .hd{font-family:var(--ie-font-ui,Archivo,"Helvetica Neue",Arial,sans-serif);font-size:15px;font-weight:700;fill:var(--ie-ink,#1c232b)} .vsp .lg{font-size:20px;font-weight:700} .vsp .n{fill:var(--ie-free,#fff);stroke:var(--ie-ink-2,#4a5561);stroke-width:1.2} .vsp .n-c{fill:var(--ie-compute-bg,#d9efec);stroke:var(--ie-compute,#0e7c72);stroke-width:1.3} .vsp .n-m{fill:var(--ie-memory-bg,#f6e8c8);stroke:var(--ie-memory,#b5790a);stroke-width:1.3} .vsp .n-s{fill:var(--ie-shared-bg,#e5e1f8);stroke:var(--ie-shared,#5b47c9);stroke-width:1.3} .vsp .n-x{fill:var(--ie-waste-bg,#f6dade);stroke:var(--ie-waste,#b42b3e);stroke-width:1.3} .vsp .n-p{fill:var(--ie-paper-2,#eceee9);stroke:var(--ie-rule,#d5d9d3);stroke-width:1} .vsp .n-mm{fill:var(--ie-memory,#b5790a);fill-opacity:.5;stroke:var(--ie-memory,#b5790a);stroke-width:1.3} .vsp .grp{fill:none;stroke:var(--ie-ink-2,#4a5561);stroke-width:1;stroke-dasharray:5 4;opacity:.75} .vsp .grp-m{fill:var(--ie-memory,#b5790a);fill-opacity:.06;stroke:var(--ie-memory,#b5790a);stroke-width:1.2;stroke-dasharray:6 4} .vsp .w-i{fill:none;stroke:var(--ie-ink-2,#4a5561);stroke-width:1.3} .vsp .w-c{fill:none;stroke:var(--ie-compute,#0e7c72);stroke-width:1.4} .vsp .w-m{fill:none;stroke:var(--ie-memory,#b5790a);stroke-width:1.4} .vsp .w-s{fill:none;stroke:var(--ie-shared,#5b47c9);stroke-width:1.4} .vsp .w-x{fill:none;stroke:var(--ie-waste,#b42b3e);stroke-width:1.4} .vsp .dash{stroke-dasharray:4 3} .vsp .rule{fill:none;stroke:var(--ie-rule,#d5d9d3);stroke-width:1} .vsp .f-i{fill:var(--ie-ink-2,#4a5561)} .vsp .f-c{fill:var(--ie-compute,#0e7c72)} .vsp .f-m{fill:var(--ie-memory,#b5790a)} .vsp .f-s{fill:var(--ie-shared,#5b47c9)} .vsp .f-x{fill:var(--ie-waste,#b42b3e)}</style>
+<defs><marker id="lowrank-ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-i"/></marker><marker id="lowrank-ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-c"/></marker><marker id="lowrank-am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-m"/></marker><marker id="lowrank-as" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-s"/></marker><marker id="lowrank-ax" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="f-x"/></marker></defs>
+<text x="20" y="34" class="sm b">h_t</text>
+<text x="20" y="49" class="xs">4 numbers</text>
+<rect x="20" y="60" width="52" height="30" rx="4" class="n"/>
+<text x="46" y="80" text-anchor="middle" class="b">1</text>
+<rect x="20" y="94" width="52" height="30" rx="4" class="n"/>
+<text x="46" y="114" text-anchor="middle" class="b">2</text>
+<rect x="20" y="128" width="52" height="30" rx="4" class="n"/>
+<text x="46" y="148" text-anchor="middle" class="b">3</text>
+<rect x="20" y="162" width="52" height="30" rx="4" class="n"/>
+<text x="46" y="182" text-anchor="middle" class="b">4</text>
+<text x="104" y="34" class="sm b">W^DKV</text>
+<text x="104" y="49" class="xs">2 × 4</text>
+<rect x="104" y="60" width="144" height="68" rx="4" class="n-p"/>
+<text x="125" y="84" text-anchor="middle" class="sm">1</text>
+<text x="159" y="84" text-anchor="middle" class="sm">0</text>
+<text x="193" y="84" text-anchor="middle" class="sm">1</text>
+<text x="227" y="84" text-anchor="middle" class="sm">1</text>
+<text x="125" y="114" text-anchor="middle" class="sm">0</text>
+<text x="159" y="114" text-anchor="middle" class="sm">1</text>
+<text x="193" y="114" text-anchor="middle" class="sm">1</text>
+<text x="227" y="114" text-anchor="middle" class="sm">-1</text>
+<text x="292" y="34" class="sm b">c^KV</text>
+<text x="292" y="49" class="xs">CACHED</text>
+<rect x="292" y="60" width="52" height="30" rx="4" class="n-s"/>
+<text x="318" y="80" text-anchor="middle" class="b">8</text>
+<rect x="292" y="94" width="52" height="30" rx="4" class="n-s"/>
+<text x="318" y="114" text-anchor="middle" class="b">1</text>
+<text x="386" y="34" class="sm b">W^U</text>
+<text x="386" y="49" class="xs">4 × 2</text>
+<rect x="386" y="60" width="76" height="128" rx="4" class="n-p"/>
+<text x="407" y="84" text-anchor="middle" class="sm">1</text>
+<text x="441" y="84" text-anchor="middle" class="sm">0</text>
+<text x="407" y="114" text-anchor="middle" class="sm">0</text>
+<text x="441" y="114" text-anchor="middle" class="sm">1</text>
+<text x="407" y="144" text-anchor="middle" class="sm">1</text>
+<text x="441" y="144" text-anchor="middle" class="sm">1</text>
+<text x="407" y="174" text-anchor="middle" class="sm">0</text>
+<text x="441" y="174" text-anchor="middle" class="sm">-1</text>
+<text x="504" y="34" class="sm b">ĥ = W^U c</text>
+<text x="504" y="49" class="xs">4 back</text>
+<rect x="504" y="60" width="52" height="30" rx="4" class="n-x"/>
+<text x="530" y="80" text-anchor="middle" class="b">8</text>
+<rect x="504" y="94" width="52" height="30" rx="4" class="n-x"/>
+<text x="530" y="114" text-anchor="middle" class="b">1</text>
+<rect x="504" y="128" width="52" height="30" rx="4" class="n-x"/>
+<text x="530" y="148" text-anchor="middle" class="b">9</text>
+<rect x="504" y="162" width="52" height="30" rx="4" class="n-x"/>
+<text x="530" y="182" text-anchor="middle" class="b">-1</text>
+<path d="M74,77 L102,77" class="w-i" marker-end="url(#lowrank-ai)"/>
+<path d="M250,77 L290,77" class="w-i" marker-end="url(#lowrank-ai)"/>
+<path d="M346,77 L384,77" class="w-i" marker-end="url(#lowrank-ai)"/>
+<path d="M464,77 L502,77" class="w-i" marker-end="url(#lowrank-ai)"/>
+<text x="20" y="222" class="xs">c₁ = 1·1 + 2·0 + 3·1 + 4·1 = 8   c₂ = 1·0 + 2·1 + 3·1 + 4·(−1) = 1</text>
+<text x="20" y="240" class="xs b f-x">ĥ ≠ h: W^U W^DKV is 4 × 4 but has rank ≤ 2, so it cannot return every input.</text>
+<text x="20" y="258" class="xs">Training does not ask for ĥ = h. It asks that keys and values</text>
+<text x="20" y="274" class="xs">built from c still give good attention.</text>
+<rect x="620" y="20" width="360" height="256" rx="8" class="n-p"/>
+<text x="636" y="44" class="sm b">joint: one latent, two up-projections</text>
+<rect x="640" y="66" width="70" height="32" rx="7" class="n-s"/>
+<text x="675" y="86.5" text-anchor="middle" class="xs b">c (2)</text>
+<rect x="770" y="56" width="90" height="28" rx="7" class="n-c"/>
+<text x="815" y="74.5" text-anchor="middle" class="xs b">W^UK 6×2</text>
+<rect x="770" y="102" width="90" height="28" rx="7" class="n-c"/>
+<text x="815" y="120.5" text-anchor="middle" class="xs b">W^UV 8×2</text>
+<rect x="890" y="56" width="76" height="28" rx="7" class="n"/>
+<text x="928" y="74.5" text-anchor="middle" class="xs b">k^C (6)</text>
+<rect x="890" y="102" width="76" height="28" rx="7" class="n"/>
+<text x="928" y="120.5" text-anchor="middle" class="xs b">v^C (8)</text>
+<path d="M710,82 L740,82 L740,70 L768,70" class="w-s" marker-end="url(#lowrank-as)"/>
+<path d="M740,82 L740,116 L768,116" class="w-s" marker-end="url(#lowrank-as)"/>
+<path d="M860,70 L888,70" class="w-c" marker-end="url(#lowrank-ac)"/>
+<path d="M860,116 L888,116" class="w-c" marker-end="url(#lowrank-ac)"/>
+<text x="636" y="160" class="xs">[k^C; v^C] = [W^UK; W^UV] c</text>
+<text x="636" y="177" class="xs">14 K/V numbers from 2 cached ones.</text>
+<text x="636" y="194" class="xs">Keys and values may differ in size;</text>
+<text x="636" y="211" class="xs">both live in one rank-2 subspace.</text>
+<text x="636" y="228" class="xs">Separate latents for K and V would</text>
+<text x="636" y="245" class="xs">cache 2 + 2: joint caches 2.</text>
+<text x="20" y="300" class="xs">Illustrative numbers chosen by hand, not trained weights. DeepSeek-V2: d = 5,120 → d_c = 512.</text>
+<text x="20" y="318" class="xs">Cache per token per layer: MHA 2·n_h·d_h = 32,768 · separate latents 2·d_c = 1,024 · joint d_c = 512 (+ 64 RoPE key).</text>
+</svg>
