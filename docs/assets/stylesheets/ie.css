@@ -168,6 +168,14 @@ body {
 /* Display math gets room to breathe and scrolls instead of overflowing on phones */
 .md-typeset .arithmatex { overflow-x: auto; overflow-y: hidden; }
 .md-typeset div.arithmatex { margin: 1.1em 0; }
+/* Inline math is an inline box, so the rule above cannot clip it. On phones a long inline
+   formula becomes its own scroll box, never wider than the column. */
+@media (max-width: 44.9375em) {
+  .md-typeset mjx-container:not([display]) {
+    display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden;
+    vertical-align: middle; scrollbar-width: thin;
+  }
+}
 
 /* ---- Step header on path pages (block-strip progress) ------------------------------ */
 .ie-step {
