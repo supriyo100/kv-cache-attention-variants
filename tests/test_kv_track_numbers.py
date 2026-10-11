@@ -515,8 +515,9 @@ def test_k10_weather_example_on_the_radix_tree():
     assert r2.match([london, weather, in_, q])[0] == 0
 
 
-def _users_sharing(n_users: int, shared: int, private: int, num_blocks: int) -> tuple[int, int]:
-    c = prefix.HashBlockCache(num_blocks=num_blocks, block_size=16)
+def _users_sharing(n_users: int, shared: int, private: int, num_blocks: int,
+                   block_size: int = 16) -> tuple[int, int]:
+    c = prefix.HashBlockCache(num_blocks=num_blocks, block_size=block_size)
     cached = 0
     for u in range(n_users):
         own = [10**7 + u * 10_000 + i for i in range(private)]
@@ -798,7 +799,6 @@ def test_k05_gqa_diversity_widget_default():
     assert [round(x, 3) for x in rows[0]] == [0.456, 0.225, 0.32]
     assert [round(x, 3) for x in rows[2]] == [0.333, 0.333, 0.333]
     assert len({tuple(round(x, 3) for x in r) for r in rows}) == 4
-    assert [i // 2 for i in range(4)] == [0, 0, 1, 1]               # g = 2: head i reads KV head i // g
 
 
 def test_k05_sharing_ratio_table_toy_7b():
@@ -839,9 +839,16 @@ def test_k06_owner_toy_row_convention_is_not_an_inverse():
     assert x_hat.tolist() == [[8.0, 1.0, 9.0, -1.0]] and not torch.equal(x_hat, x)
     assert torch.linalg.matrix_rank(w_dkv @ w_uk) == 2               # rank <= d_c, the identity has 4
     assert (torch.tensor([[2.0, 3.0, 2.0, 4.0]]) @ w_dkv).tolist() == [[8.0, 1.0]]   # same c, other x
-    # the site's column convention is the transpose: same as mlatoy's W^D and W^U
-    assert torch.equal(w_dkv.T, torch.tensor([[1.0, 0, 1, 1], [0, 1, 1, -1]]))
-    assert torch.equal(w_uk.T, torch.tensor([[1.0, 0], [0, 1], [1, 1], [0, -1]]))
+    # the site's column convention is the transpose: read mlatoy's W^D and W^U from widgets.js
+    import json
+    import re
+    from pathlib import Path
+
+    js = (Path(__file__).parents[1] / "docs/assets/javascripts/widgets.js").read_text(encoding="utf-8")
+    m = re.search(r"const WD = (\[\[.*?\]\]), WU = (\[\[.*?\]\]);", js)
+    assert m, "mlatoy's WD/WU line moved"
+    assert torch.equal(w_dkv.T, torch.tensor(json.loads(m.group(1)), dtype=torch.float32))
+    assert torch.equal(w_uk.T, torch.tensor(json.loads(m.group(2)), dtype=torch.float32))
 
 
 def test_k07_complexity_table_and_flat_window():
@@ -871,11 +878,21 @@ def test_k09_owner_block_example():
 
 def test_k10_three_users_one_prefix():
     s, u, q = 100, 3, 50
-    assert u * (s + q) == 450 and s + u * q == 250 and 450 - 250 == 200
-    b = 10                                                            # the widget's preset block size
-    full, priv = s // b, -(-(s - (s // b) * b + q) // b)
-    assert (u * -(-(s + q) // b), full + u * priv) == (45, 25)
-    assert [full + r * priv if r else 0 for r in (3, 2, 1, 0)] == [25, 20, 15, 0]
+    assert u * (s + q) == 450 and s + u * q == 250                    # token slots, no sharing vs sharing
+    # the widget's preset: blocks of 10 (a teaching size), run through the real hash-chained cache
+    used, cached = _users_sharing(u, s, q, num_blocks=100, block_size=10)
+    assert used == 25 and used * 10 == 250 and 3 * -(-(s + q) // 10) * 10 == 450
+    assert cached == 200                                               # users 2 and 3 reuse the prefix
+    # refcount 3 -> 2 -> 1 -> 0 as users finish; blocks held 25 -> 20 -> 15 -> 0
+    c = prefix.HashBlockCache(num_blocks=100, block_size=10)
+    tables = [c.acquire(list(range(s)) + [10**7 + k * 1000 + i for i in range(q)])[0] for k in range(u)]
+    shared_block = tables[0][0]
+    refs, held = [c.ref[shared_block]], [100 - len(c.free)]
+    for t in tables:
+        c.release(t)
+        refs.append(c.ref[shared_block])
+        held.append(100 - len(c.free))
+    assert refs == [3, 2, 1, 0] and held == [25, 20, 15, 0]
     assert s // 16 * 16 == 96                                         # with B = 16, 4 prefix tokens stay private
 
 
@@ -885,7 +902,6 @@ def test_k11_static_vs_continuous_timeline():
     idle = sum(longest - v for v in lengths.values())
     assert idle == 980 + 500 + 950 == 2_430 and 4 * longest == 4_000
     assert round(100 * idle / 4_000) == 61
-    assert lengths["A"] + 1 == 21                                     # E takes A's slot at iteration 21
 
 
 def test_k13_fp_bit_layouts_and_intensity():

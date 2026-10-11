@@ -86,7 +86,10 @@ every token. <span class="k-waste">Full attention</span> grows the whole way.</f
 window of W = 4,096 in every layer, reported by Jiang et al. ([arXiv 2310.06825](https://arxiv.org/abs/2310.06825)).
 Its paper reports that at 32K tokens the rolling buffer cuts cache memory 8×, which is the
 32,768 / 4,096 above. It also notes that stacking 32 windowed layers gives a theoretical
-attention span of about 32 × 4,096 = 131,072 tokens: information can hop one window per layer.
+attention span of about 32 × 4,096 = 131,072 tokens: information can hop one window per layer, so
+the **receptive field is about *W* × layers**. The window caps what one layer sees, not what the
+model can know. But that reach is a relay, not a lookup: an exact fact from outside the window
+survives only if the layers in between carried it forward.
 
 ### Calculate it: a 1-in-4 hybrid at 128K
 
@@ -136,11 +139,6 @@ At *n* = 100,000 and *W* = 4,096 the newest token reads 4,096 keys instead of 10
 100,000 / 4,096 ≈ **24.4× fewer**. Over the whole run the saving is smaller, because early
 tokens are inside the window anyway: 100,000 × 100,001 / 2 = 5,000,050,000 reads with a full
 cache against 4,096 × 4,097 / 2 + 95,904 × 4,096 = 401,213,440 with the window, about **12.5×**.
-
-The window caps what one layer sees, not what the model can know. Each layer passes information
-back one window, so the **receptive field is about *W* × layers**: 4,096 × 32 = 131,072 tokens for
-Mistral 7B. That reach is a relay, not a lookup; an exact fact from outside the window only
-survives if the layers in between carried it forward.
 
 **Sinks.** StreamingLLM keeps the KV of the first few tokens (its experiments use four) plus a
 rolling window, and assigns RoPE positions by *slot in the cache*, not by position in the

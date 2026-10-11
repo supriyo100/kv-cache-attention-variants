@@ -117,30 +117,33 @@ null space of $W^{D}$, so $\mathbf{h}$ changes and $\mathbf{c}$ does not.
 ### The same toy with row vectors: not an inverse
 
 **A convention to watch.** This page writes a token as a column $\mathbf{h}$ and multiplies on
-the left: $\mathbf{c} = W^{DKV}\mathbf{h}$ with $W^{DKV}$ of shape $2 \times 4$. Many notes and most
-PyTorch code write the token as a row $\mathbf{x}$ and multiply on the right:
-$\mathbf{c} = \mathbf{x}W^{DKV}$ with $W^{DKV}$ of shape $4 \times 2$. The numbers are the same,
+the left: $\mathbf{c} = W^{DKV}\mathbf{h}$ with $W^{DKV}$ of shape $2 \times 4$ (out × in). Many
+notes write the token as a row $\mathbf{x}$ and multiply on the right, $\mathbf{c} = \mathbf{x}D$,
+with $D$ of shape $4 \times 2$ (in × out). PyTorch mixes the two: `nn.Linear(4, 2)` stores its
+`.weight` as $2 \times 4$, like this page, and computes `x @ weight.T`. The numbers are the same,
 transposed. Check which one a source uses before you copy a shape.
 
-In row form, the hand-picked matrices from the figure and the widget above are
+In row form, write $D = (W^{D})^\top$ and $U = (W^{U})^\top$, where $W^{D}$ and $W^{U}$ are the
+hand-picked column-form matrices of the figure and the widget above (the toy's stand-ins for
+$W^{DKV}$ and an up-projection, not the $W^{DKV}$ of the first example):
 
 $$
-W^{DKV} = \begin{bmatrix}1 & 0\\ 0 & 1\\ 1 & 1\\ 1 & -1\end{bmatrix}\ (4\times 2),
+D = \begin{bmatrix}1 & 0\\ 0 & 1\\ 1 & 1\\ 1 & -1\end{bmatrix}\ (4\times 2),
 \qquad
-W^{UK} = \begin{bmatrix}1 & 0 & 1 & 0\\ 0 & 1 & 1 & -1\end{bmatrix}\ (2\times 4).
+U = \begin{bmatrix}1 & 0 & 1 & 0\\ 0 & 1 & 1 & -1\end{bmatrix}\ (2\times 4).
 $$
 
 Compress $\mathbf{x} = [1, 2, 3, 4]$, then rebuild:
 
 $$
-\mathbf{c} = \mathbf{x}W^{DKV} = [\,1 + 3 + 4,\ 2 + 3 - 4\,] = [8, 1],
+\mathbf{c} = \mathbf{x}D = [\,1 + 3 + 4,\ 2 + 3 - 4\,] = [8, 1],
 \qquad
-\hat{\mathbf{x}} = \mathbf{c}W^{UK} = [\,8,\ 1,\ 8 + 1,\ -1\,] = [8, 1, 9, -1] \ne \mathbf{x}.
+\hat{\mathbf{x}} = \mathbf{c}U = [\,8,\ 1,\ 8 + 1,\ -1\,] = [8, 1, 9, -1] \ne \mathbf{x}.
 $$
 
-$W^{UK}$ is **not an inverse** of $W^{DKV}$, and no $2 \times 4$ matrix could be one: the product
-$W^{DKV}W^{UK}$ is $4 \times 4$ with rank at most $d_c = 2$, and the identity has rank 4. Every
-input with the same $\mathbf{c}$ rebuilds to the same $\hat{\mathbf{x}}$. For example
+$U$ is **not an inverse** of $D$, and no $2 \times 4$ matrix could be one: the product $DU$ is
+$4 \times 4$ with rank at most $d_c = 2$, and the identity has rank 4. Every input with the same
+$\mathbf{c}$ rebuilds to the same $\hat{\mathbf{x}}$. For example
 $\mathbf{x} + [1, 1, -1, 0] = [2, 3, 2, 4]$ also gives $\mathbf{c} = [8, 1]$. (That is the first
 "Add" button in the widget.) This is the smallest worked example of low rank. K14 applies the same
 idea after training, to real keys: [K14 · Low rank and merging](kv/14-low-rank-and-merging.md).

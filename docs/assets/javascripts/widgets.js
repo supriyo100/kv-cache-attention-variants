@@ -221,7 +221,7 @@
       // K09 hand example (kv-core.js pagedSlots, pinned in tests/js/kv-core.test.cjs): 2 blocks, 32 slots, 14 empty
       el("button", { text: "Example: B = 16, one 18-token request", onclick: () => {
         if (timer) auto(); bsSel.value = "16"; reset(); admit(18);
-        const p = KV ? KV.pagedSlots(18, 16) : { blocks: 2, slots: 32, waste: 14 };
+        const p = needCore().pagedSlots(18, 16);
         log.textContent = `One 18-token request in blocks of 16: ${p.blocks} blocks, ${p.slots} slots, ${p.waste} empty in its last block. ` +
           "That is internal fragmentation, always fewer than B slots per sequence. No other request can use those slots; any free block anywhere can serve the next one, so there is no external fragmentation.";
       } }));
@@ -263,9 +263,9 @@
       "Users send the same system prompt plus their own question. Only full blocks of the shared prefix can be shared (the hash of a block covers its whole prefix); the partial tail is private. Press “Finish one user” to watch the refcount fall.");
     // presets: [system prompt, users, own tokens, block size]. Maths: kv-core.js prefixShare (tests/js/kv-core.test.cjs).
     const PRESETS = { small: [100, 3, 50, "10"], big: [2000, 50, 200, "16"], play: [200, 4, 40, "16"] };
-    const preset = select([["small", "3 users, 100 shared + 50 own (blocks of 10)"], ["big", "50 users, 2,000 shared + 200 own"],
+    const preset = select([["small", "3 users, 100 shared + 50 own (blocks of 10, a teaching size)"], ["big", "50 users, 2,000 shared + 200 own"],
       ["play", "4 users, 200 + 40"], ["custom", "Custom"]], "small");
-    const S = num(100, 1, 4000), U = num(3, 1, 64), Q = num(50, 1, 2000), Bs = select([["10", "10"], ["16", "16"], ["32", "32"]], "10");
+    const S = num(100, 1, 4000), U = num(3, 1, 64), Q = num(50, 1, 2000), Bs = select([["10", "10 (teaching size)"], ["16", "16"], ["32", "32"]], "10");
     const share = el("input", { type: "checkbox", checked: "" });
     w.appendChild(el("div", { class: "row" }, [field("Preset", preset), field("System prompt tokens", S), field("Users", U), field("Tokens per question", Q),
       field("Block size", Bs), el("label", { style: "flex-direction:row;align-items:center;gap:.4rem" }, [share, "Share prefix blocks"])]));
@@ -278,13 +278,8 @@
     w.append(el("div", { class: "out" }, [s1, s2, s3, s4]), grid, el("div", { class: "legend", html:
       '<span><i style="background:var(--ie-shared)"></i>shared prefix block (refcount = users still running)</span><span><i style="background:var(--ie-memory)"></i>private block</span><span><i style="background:var(--ie-waste-bg)"></i>duplicated prefix (no sharing)</span><span><i></i>freed</span>' }), log);
     let running = 3, trail = [3];
-    function calc(r) {
-      const B = +Bs.value, s = +S.value, u = +U.value, q = +Q.value;
-      if (KV) return KV.prefixShare(s, u, q, B, r);
-      const full = Math.floor(s / B), perUserNo = Math.ceil((s + q) / B), privPerUser = Math.ceil((s - full * B + q) / B);
-      return { full, perUserNo, privPerUser, blocksNo: u * perUserNo, blocksShare: full + u * privPerUser,
-        slotsNo: u * perUserNo * B, slotsShare: (full + u * privPerUser) * B, refcount: r, heldNow: r > 0 ? full + r * privPerUser : 0 };
-    }
+    const C = needCore();
+    function calc(r) { return C.prefixShare(+S.value, +U.value, +Q.value, +Bs.value, r); }
     function restart() { running = Math.max(1, Math.round(+U.value) || 1); trail = [running]; update(); }
     function update() {
       const B = +Bs.value, u = +U.value, on = share.checked, r = calc(running);
@@ -1290,6 +1285,7 @@
     const note = el("p", { class: "log", "aria-live": "polite" });
     w.appendChild(note);
     const v = (n) => { const x = +n.value; return Number.isFinite(x) ? x : 0; };
+    let lastG = 2;   // the non-MQA group size to restore when MQA is unticked
     function update() {
       const g = mqa.checked ? HQ : +gSel.value;
       gSel.value = String(g); gSel.disabled = mqa.checked;
@@ -1309,7 +1305,8 @@
       tbl.setAttribute("aria-label", "Attention weights per head: " + rows.map((r, i) => `head ${i}: ${r.row.map((x) => x.toFixed(2)).join(", ")}`).join("; "));
     }
     [...qIn.flat(), ...kIn.flat()].forEach((n) => n.addEventListener("input", update));
-    gSel.addEventListener("change", update); mqa.addEventListener("change", update);
+    gSel.addEventListener("change", () => { if (+gSel.value < HQ) lastG = +gSel.value; update(); });
+    mqa.addEventListener("change", () => { if (!mqa.checked) gSel.value = String(lastG); update(); });
     update();
     root.appendChild(w);
   }

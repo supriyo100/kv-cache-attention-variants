@@ -63,10 +63,11 @@ modules:
 </svg>
 <figcaption><b>Three layers, three questions.</b> The <span class="k-memory">model</span> sets how
 many bytes each token costs, the <span class="k-shared">pager</span> sets where those bytes sit, and
-the <span class="k-compute">kernel</span> sets how many times they cross the memory bus. This
-module is the middle layer. FlashAttention is in
-<a href="../../path/10-flashattention.html">Step 10</a>.</figcaption>
+the <span class="k-compute">kernel</span> sets how many times they cross the memory bus.</figcaption>
 </figure>
+
+This module is the middle layer. The kernel layer, FlashAttention, is in
+[Step 10 · FlashAttention](../../path/10-flashattention.md).
 
 ![Contiguous max_len reservation against paged blocks, the OS analogy, the block table, block-size math and the gather kernel](../../assets/excalidraw/paged_attention.svg){ .excalidraw }
 
