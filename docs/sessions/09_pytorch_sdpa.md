@@ -95,7 +95,7 @@ print("before/after migration identical:", torch.allclose(before, after, atol=1e
 ```mermaid
 flowchart LR
     subgraph Before
-        A1[matmul QK^T] --> A2[scale by 1/sqrt(d)]
+        A1["matmul QK^T"] --> A2["scale by 1/sqrt(d)"]
         A2 --> A3[apply causal mask]
         A3 --> A4[softmax]
         A4 --> A5[matmul with V]
