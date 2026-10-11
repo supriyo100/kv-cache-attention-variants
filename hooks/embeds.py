@@ -4,6 +4,10 @@ Excalidraw drawing (a pan/zoom poster with section jumps, plus a live viewer on 
 
     ![GQA: g query heads share each K/V head](../assets/excalidraw/gqa.svg){ .excalidraw }
 
+One section of a drawing, cut out at readable scale (``node export.mjs --panels <name>``)::
+
+    ![Block table](../assets/excalidraw/panels/paged_attention/03.svg){ .xpanel }
+
 Story plate (an SVG from tools/story_plates.py, inlined so it follows the site's colors)::
 
     ![Count the cells](../assets/plates/cells.svg){ .plate }
@@ -27,6 +31,7 @@ from functools import lru_cache
 from pathlib import Path
 
 EXCALIDRAW = re.compile(r"!\[([^\]]*)\]\(([^)\s]+?/excalidraw/([\w\-]+)\.svg)\)\{\s*\.excalidraw\s*\}")
+PANEL = re.compile(r"!\[([^\]]*)\]\(([^)\s]+?/excalidraw/panels/([\w\-]+)/(\d+)\.svg)\)\{\s*\.xpanel\s*\}")
 PLATE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+?/plates/([\w\-]+)\.svg)\)\{\s*\.plate\s*\}")
 DIAGRAM = re.compile(r"\[([^\]]+)\]\(([^)\s]+?\.html)\)\{\s*\.diagram\s*\}")
 SECTION_FONT = 26  # drawing text at this size or larger, below the title, starts a section
@@ -107,6 +112,33 @@ def _excalidraw(m: re.Match[str], src_dir: Path) -> str:
     )
 
 
+def _panel(m: re.Match[str], src_dir: Path) -> str:
+    """Inline one Excalidraw section so it scales with the column and uses the site's fonts."""
+    caption, svg, name, n = html.escape(m[1]), m[2], m[3], m[4]
+    path = src_dir / svg
+    if not path.is_file():
+        return m[0]
+    markup = path.read_text(encoding="utf-8")
+    markup = re.sub(r'<style class="style-fonts">.*?</style>', "", markup, flags=re.S)  # fonts: story.css
+    markup = re.sub(r"<!--.*?-->", "", markup, flags=re.S)
+    vb = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', markup)
+    width = float(vb[1]) if vb else 1200.0
+    markup = re.sub(r'<svg([^>]*?) width="[\d.]+" height="[\d.]+"',
+                    rf'<svg\1 role="img" aria-label="{caption}"', markup, count=1).strip()
+    sheet = posixpath.dirname(posixpath.dirname(posixpath.dirname(svg)))
+    viewer = f"{posixpath.dirname(sheet)}/viewer/excalidraw.html?file={name}"
+    return (
+        f'\n<figure class="vs-plate xd-panel" id="sketch-{name}-{n}" style="--xd-w: {width:.0f}">\n'
+        f'<div class="vs-plate__bar"><span class="vs-plate__no">Sketch §{int(n)}</span>'
+        f'<span class="vs-plate__title">{caption}</span>'
+        f'<a class="xd-panel__sheet" href="{viewer}" target="_blank" rel="noopener"'
+        ' title="The whole hand-drawn sheet in the Excalidraw viewer">Full sheet</a>'
+        f'<a class="vs-plate__open" href="{svg}" target="_blank" rel="noopener" title="Open this sketch on its own">↗</a></div>\n'
+        f'<div class="vs-plate__canvas">{markup}</div>\n'
+        "</figure>\n"
+    )
+
+
 def _plate(m: re.Match[str], src_dir: Path, counter: list[int]) -> str:
     title, svg, name = html.escape(m[1]), m[2], m[3]
     path = src_dir / svg
@@ -151,6 +183,7 @@ def on_page_markdown(markdown: str, page=None, **kwargs) -> str:
     src_dir = Path(page.file.abs_src_path).parent if page is not None and page.file.abs_src_path else Path(".")
     counter = [0]
     markdown = EXCALIDRAW.sub(lambda m: _excalidraw(m, src_dir), markdown)
+    markdown = PANEL.sub(lambda m: _panel(m, src_dir), markdown)
     markdown = PLATE.sub(lambda m: _plate(m, src_dir, counter), markdown)
     markdown = DIAGRAM.sub(_diagram, markdown)
     if page is not None and "step" in page.meta:

@@ -185,6 +185,21 @@
 .fs-stage { outline: none; }
 .md-typeset figure.ie-fig .fs-stage svg { display: block; width: 100%; height: auto; max-height: 80vh; margin: 0 auto; }
 
+/* ---- Excalidraw sketches: one section of a sheet (hooks/embeds.py _panel) -------------
+   Cut by tools/excalidraw_export --panels at ~1200 px, so the hand-drawn text lands at
+   10-15 px in the column instead of 4 px in the whole poster. Never upscaled past 1:1;
+   on narrow screens it keeps at least half size and scrolls sideways.               */
+@font-face { font-family: "Virgil"; src: url("../fonts/Virgil.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Cascadia"; src: url("../fonts/Cascadia.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Assistant"; src: url("../fonts/Assistant-Regular.woff2") format("woff2"); font-display: swap; }
+.xd-panel .vs-plate__canvas { padding: 0.5rem; background: #ffffff; }
+.xd-panel .vs-plate__canvas svg {
+  width: 100%; max-width: calc(var(--xd-w) * 1px); min-width: calc(var(--xd-w) * 0.5px); max-height: none;
+}
+[data-md-color-scheme="slate"] .xd-panel .vs-plate__canvas { filter: invert(0.92) hue-rotate(180deg); }
+.md-typeset .xd-panel__sheet { margin-left: auto; font-size: 0.68rem; color: var(--ie-ink-2); }
+.xd-panel .vs-plate__bar .fs-btn { margin-left: 0.6rem; }
+
 /* full screen state (native :fullscreen or the overlay fallback) */
 html.fs-lock { overflow: hidden; }
 .fs-fallback { position: fixed !important; inset: 0; z-index: 1000; margin: 0 !important; }

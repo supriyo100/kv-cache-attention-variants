@@ -1,0 +1,72 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "The problem: contiguous max_len reservation vs paged blocks",
+    "width": 1618,
+    "height": 950
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "The OS virtual-memory analogy",
+    "width": 1260,
+    "height": 758.75
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "Logical blocks -> block table -> physical blocks",
+    "width": 1180,
+    "height": 825
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "Block-size math and the physical memory layout (Llama-3-8B, BF16)",
+    "width": 1200,
+    "height": 1049.5
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "Decode kernel: gather K/V blocks through the block table",
+    "width": 1420,
+    "height": 844
+  },
+  {
+    "n": "06",
+    "file": "06.svg",
+    "title": "Copy-on-write with reference counts (parallel sampling, beam search)",
+    "width": 1117.4,
+    "height": 1876.5
+  },
+  {
+    "n": "07",
+    "file": "07.svg",
+    "title": "Prefix caching: 1000 users share a 2,000-token system prompt",
+    "width": 1470,
+    "height": 883.75
+  },
+  {
+    "n": "08",
+    "file": "08.svg",
+    "title": "Preemption: when the block pool runs out",
+    "width": 1380,
+    "height": 824
+  },
+  {
+    "n": "09",
+    "file": "09.svg",
+    "title": "What paging buys, and what it does NOT do",
+    "width": 1343.3333333333335,
+    "height": 839
+  },
+  {
+    "n": "10",
+    "file": "10.svg",
+    "title": "vLLM knobs that control this",
+    "width": 1420,
+    "height": 769
+  }
+]

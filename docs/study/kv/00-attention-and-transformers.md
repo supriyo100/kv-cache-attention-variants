@@ -12,8 +12,9 @@ description: >-
 
 !!! info "Where this page fits"
     Read it before [K01](01-decoding-without-a-cache.md) if "query, key, value" or "residual
-    stream" are new words, and skim it if they are not. It is a foundations page: it has no
-    progress tick, and the map on the [Part 1 hub](index.md) does not count it. Every term is
+    stream" are new words, and skim it if they are not. It is a foundations page based on the
+    accompanying visual explainer [Transformers Explained](../../papers/transformers-explained.html):
+    it has no progress tick, and the map on the [Part 1 hub](index.md) does not count it. Every term is
     also in the [Glossary](glossary.md). About 40 minutes.
 
 ## The 60-second picture
@@ -43,6 +44,16 @@ What it bought, and what it cost, compared with the recurrent networks it replac
 
 That last row is why this course exists. The transformer keeps every past token's keys and values
 around, so its memory grows with the context. Part 1 is about paying for that memory.
+
+<div class="transformer-explainer-embed" style="margin: 2rem 0; border: 1px solid var(--md-default-fg-color--lightest); border-radius: 8px; overflow: hidden; background: var(--md-default-bg-color); box-shadow: 0 4px 12px rgba(0,0,0,0.06);">
+  <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 1rem; background: var(--md-code-bg-color, #f5f5f5); border-bottom: 1px solid var(--md-default-fg-color--lightest); font-size: 0.85rem; font-weight: 500;">
+    <span>⚡ Interactive Visual Explainer: Transformers &amp; Attention</span>
+    <a href="../../papers/transformers-explained.html" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; text-decoration: none; color: var(--md-primary-fg-color);">
+      Open full page ↗
+    </a>
+  </div>
+  <iframe src="../../papers/transformers-explained.html" title="Transformers Explained" style="width: 100%; height: 780px; border: 0; display: block;" loading="lazy"></iframe>
+</div>
 
 ## The pipeline, end to end
 

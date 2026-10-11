@@ -13,6 +13,8 @@ request. Since actual generated lengths vary a lot, most of that
 preallocated memory goes unused -- this is internal fragmentation, and it
 limits how many concurrent requests fit in GPU memory.
 
+![Contiguous max_len reservation vs paged blocks](../assets/excalidraw/panels/paged_attention/01.svg){ .xpanel }
+
 
 ## The fix: block-table allocation
 
@@ -21,6 +23,12 @@ Allocate blocks on demand as a sequence grows, tracked via a per-sequence
 block table mapping logical positions to physical blocks. Waste per request
 is now bounded by at most `block_size - 1` tokens, instead of
 `max_len - actual_length`.
+
+![The OS virtual-memory analogy](../assets/excalidraw/panels/paged_attention/02.svg){ .xpanel }
+
+![Logical blocks -> block table -> physical blocks](../assets/excalidraw/panels/paged_attention/03.svg){ .xpanel }
+
+![Block pool: a finished request's blocks are reused at once](../assets/excalidraw/panels/kv_memory_management/05.svg){ .xpanel }
 
 
 
@@ -77,7 +85,7 @@ print(f"memory saved by paging: {(1 - paged_total / naive_total) * 100:.1f}% les
 
 [D12 · PagedAttention block-table allocation](../assets/diagrams/D12_pagedattention_blocks.html){ .diagram }
 
-![PagedAttention: virtual memory for the KV cache](../assets/excalidraw/paged_attention.svg){ .excalidraw }
+![Block-size math and the physical memory layout (Llama-3-8B, BF16)](../assets/excalidraw/panels/paged_attention/04.svg){ .xpanel }
 
 ## Try it yourself: sweep `block_size`
 
@@ -126,7 +134,7 @@ defaults balance this.
 
 
 
-![KV memory management: fragmentation, block tables, block pool](../assets/excalidraw/kv_memory_management.svg){ .excalidraw }
+![Block-size trade-off: 4 vs 16 vs 256 tokens](../assets/excalidraw/panels/kv_memory_management/08.svg){ .xpanel }
 
 ## Beyond this notebook
 
@@ -138,6 +146,23 @@ published in this repo.
 For what a production engine adds on top of paging (continuous batching, chunked prefill,
 preemption, offload, prefix caching), see [Serving stack & scheduler](../beyond/serving.md) and
 the [KV cache SOTA map](../beyond/sota_map.md).
+
+The same block table is what makes those features cheap:
+
+![Copy-on-write with reference counts (parallel sampling, beam search)](../assets/excalidraw/panels/paged_attention/06.svg){ .xpanel }
+
+![Prefix caching: many users share one system prompt's blocks](../assets/excalidraw/panels/paged_attention/07.svg){ .xpanel }
+
+![Preemption: when the block pool runs out](../assets/excalidraw/panels/paged_attention/08.svg){ .xpanel }
+
+### The full hand-drawn sheets
+
+Every sketch above is one section of these two sheets. The sheets also cover the decode kernel's
+gather, what paging does not fix, and the vLLM knobs.
+
+![PagedAttention: virtual memory for the KV cache](../assets/excalidraw/paged_attention.svg){ .excalidraw }
+
+![KV memory management: fragmentation, block tables, block pool](../assets/excalidraw/kv_memory_management.svg){ .excalidraw }
 
 
 ```mermaid
