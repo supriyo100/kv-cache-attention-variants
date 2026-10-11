@@ -44,7 +44,9 @@ description: >-
     | EOS (end of sequence) | Generating it stops the loop, as does a token limit. |
     | PAD (padding) | Fills short rows of a batch. It is masked out, so no query attends to it ([K02](02-build-a-kv-cache.md#the-mechanism) shows left padding). |
 
-    The long version is [Deep dive A1 to A3](../explanation.md#a1-tokens-and-embeddings).
+    The long version, with a hand-worked attention example and the block around it, is
+    [How attention and the transformer work](00-attention-and-transformers.md); the
+    [Deep dive A1 to A3](../explanation.md#a1-tokens-and-embeddings) covers the same ground in prose.
 
 <figure class="ie-fig">
 <svg viewBox="0 0 720 220" role="img" aria-label="Three tokens, Time, flies and fast, become ids 412, 1097 and 3051. Each id selects one row of the embedding table E. The three rows, each of 4 numbers, stack into x, a 3 by 4 matrix.">

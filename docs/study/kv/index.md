@@ -11,6 +11,12 @@ description: >-
 
 <div data-widget="curriculum"></div>
 
+!!! tip "New to transformers?"
+    Start with [How attention and the transformer work](00-attention-and-transformers.md). It
+    explains queries, keys and values with a hand-worked example and an interactive lab, shows
+    the block around attention, and ends exactly where K01 begins: why keys and values can be
+    cached.
+
 ## How to use this course
 
 Every module has the same shape, so you always know where you are.

@@ -29,6 +29,39 @@ Query, key, value (Q, K, V)
     label it offers, the value is the content it hands over when matched.
     [K01](01-decoding-without-a-cache.md#before-you-start)
 
+Softmax
+:   Turns a list of scores into weights that are positive and sum to 1: exp(x_i) / sum exp(x_j),
+    computed after subtracting the largest score so nothing overflows.
+    [Foundations](00-attention-and-transformers.md#work-it-by-hand-time-flies-fast)
+
+Positional encoding, RoPE
+:   How a transformer learns token order, which attention alone ignores. RoPE rotates each query
+    and key by an angle proportional to its position, so scores depend on distance. Cached keys
+    are stored already rotated. [Foundations](00-attention-and-transformers.md#position-telling-the-model-about-order),
+    [RoPE by hand](../rope_by_hand.md)
+
+Multi-head attention, W_O
+:   h attentions side by side, each on a d/h slice of the query, key and value; W_O mixes their
+    concatenated outputs. Same parameters as one big head. [Foundations](00-attention-and-transformers.md#multi-head-attention)
+
+Transformer block (layer)
+:   x = x + attention(norm(x)); x = x + mlp(norm(x)). A model is an embedding, N blocks, a final
+    norm and the LM head. [Foundations](00-attention-and-transformers.md#the-block-around-attention)
+
+Residual stream
+:   The hidden state that runs through every block. Blocks add to it and never overwrite it,
+    which keeps deep models trainable. [Foundations](00-attention-and-transformers.md#the-residual-stream)
+
+LayerNorm, RMSNorm, pre-norm
+:   Norms rescale the copy of the stream a branch reads. RMSNorm divides by the root-mean-square
+    only; pre-norm applies the norm inside the branch, as all current models do.
+    [Foundations](00-attention-and-transformers.md#normalisation)
+
+MLP, FFN, SwiGLU
+:   The per-token half of a block: d → d_ff → d. It holds about two thirds of the parameters.
+    SwiGLU is the gated version current models use, with d_ff ≈ 8d/3.
+    [Foundations](00-attention-and-transformers.md#the-mlp)
+
 Head, head_dim (d_h)
 :   Attention runs in several heads side by side; each has its own Q, K and V of width d_h.
     H_q counts query heads and H_kv counts key-value heads. [K03](03-kv-memory-math.md)

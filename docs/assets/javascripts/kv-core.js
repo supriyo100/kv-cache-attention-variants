@@ -120,6 +120,19 @@
     });
   }
 
+  // Foundations page. One query row of scaled dot-product attention. keys: T vectors of d numbers.
+  // opts.scale divides by sqrt(d), opts.temp divides again (default 1), opts.visible keeps only the
+  // first `visible` keys (a causal mask). Masked keys get score -Infinity and weight 0.
+  // Python mirror: src/inference_lab/transformer_basics.py attend (tests/test_transformer_basics.py).
+  function attendRow(q, keys, opts) {
+    const o = opts || {}, temp = o.temp === undefined ? 1 : o.temp;
+    if (!(temp > 0)) throw new Error("temperature must be positive");
+    const vis = o.visible === undefined ? keys.length : o.visible;
+    const sc = (o.scale ? 1 / Math.sqrt(q.length) : 1) / temp;
+    const scores = keys.map((k, j) => (j < vis ? sc * k.reduce((a, kj, i) => a + kj * q[i], 0) : -Infinity));
+    return { scores, weights: softmax(scores) };
+  }
+
   // K03/K05. KV bytes = 2 * L * H_kv * d_h * s * tokens.
   function kvBytes(L, Hkv, dh, s, tokens) { return 2 * L * Hkv * dh * s * tokens; }
 
@@ -148,5 +161,5 @@
   }
 
   return { naiveVsCached, roofline, latencyBudget, TIERS, TIERS_G, TIER_MODELS, TIER_GBS, tierChoice, kvprSplit,
-    softmax, gqaRows, kvBytes, pagedSlots, prefixShare };
+    softmax, gqaRows, attendRow, kvBytes, pagedSlots, prefixShare };
 });
