@@ -101,6 +101,11 @@ heads</span>; MLA stores a <span class="k-shared">latent</span> plus a small
 <span class="k-compute">rotated key</span>, 576 numbers, between GQA-8 and MQA.</figcaption>
 </figure>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/cache_shrink.webm" poster="../../assets/video/cache_shrink.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: KV bytes per token for the Llama-3-8B shape in BF16, drawn to scale. MHA 524,288; GQA-8 131,072, 4 times smaller; MQA 16,384, 32 times smaller; MLA 36,864, 14.2 times smaller."></video>
+<figcaption><b>The same comparison for a whole model, in bytes.</b> The Llama-3-8B shape (32 layers) in BF16: MHA 512 KiB per token, GQA-8 128 KiB, MQA 16 KiB, and MLA with d<sub>c</sub> = 4 d<sub>h</sub> and d<sub>R</sub> = d<sub>h</sub>/2 (DeepSeek-V2's ratios) 36 KiB: a <span class="k-shared">latent</span> and a <span class="k-compute">RoPE key</span>, between GQA-8 and MQA. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 **Compression is not an inverse.** The smallest example is in
 [MLA by hand § 2](../mla_by_hand.md#the-same-toy-with-row-vectors-not-an-inverse): the token
 x = [1, 2, 3, 4] goes down to c = [8, 1] and back up to x̂ = [8, 1, 9, −1], which is not x.

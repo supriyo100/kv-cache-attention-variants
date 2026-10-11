@@ -24,6 +24,10 @@ docs = [
     "mkdocs>=1.6",
     "mkdocs-material>=9.5",
 ]
+# Manim Community renders the short animations in docs/assets/video/ (tools/manim/render.py).
+anim = [
+    "manim>=0.22.0",
+]
 
 [tool.ruff]
 target-version = "py312"

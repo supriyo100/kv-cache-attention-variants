@@ -59,3 +59,6 @@ tools/excalidraw_export/node_modules/
 
 # Copyrighted reference PDFs (kept local, never committed)
 Paper/
+
+# Manim renders (tools/manim/render.py writes to build/; a bare `manim` run writes media/)
+media/

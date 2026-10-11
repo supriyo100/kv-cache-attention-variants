@@ -103,6 +103,11 @@ shared blocks and each user has 5 private ones: 45 blocks without sharing, 25 wi
 and 250 slots. With *B* = 16 the last 4 prefix tokens fall in a partial block, which stays private
 (the hash rule above), so slightly less is shared. The widget under Build it starts on this example.
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/paged_blocks.webm" poster="../../assets/video/paged_blocks.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: three requests get blocks from a pool of 12 four-token blocks through their block tables. A finishes and its blocks return to the free list. D has B's prompt and points at B's blocks with reference count 2. When D writes into the shared half-full block it is copied first."></video>
+<figcaption><b>Shared blocks are counted, not copied.</b> From K09: request D has B's prompt, so its block table points at B's blocks and their <span class="k-shared">reference count</span> becomes 2. This is the fork case, which shares the partial last block too and copies it on the first write. Prefix caching shares full blocks only, by hash, so the partial block would stay private from the start. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ### Calculate it: 50 users, one system prompt
 
 Llama-3-8B shape (from `kv_math.MODELS`), BF16, *B* = 16. Fifty users each send the same

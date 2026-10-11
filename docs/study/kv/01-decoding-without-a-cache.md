@@ -136,6 +136,11 @@ Now scale up. P = 1,000 and N = 1,000. The table's sum becomes
 1,000 · 1,000 + 1,000 · 999 / 2 = **1,499,500** rows. The cached count is 1,000 + 999 =
 **1,999** rows. The ratio is about **750×**. Almost all of the work without a cache is a repeat.
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/decode_cache.webm" poster="../../assets/video/decode_cache.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: six decode steps after a four-token prompt. Without a cache each step recomputes every row so far, 39 rows in total, 30 of them repeats; with a cache each step adds one row, 9 in total."></video>
+<figcaption><b>The table above, animated.</b> Without a cache every step recomputes the key and value of every position so far (<span class="k-compute">teal</span>), so the rows pile up as a triangle and <span class="k-waste">30 of the 39</span> are repeats. With a cache each step <span class="k-memory">reads</span> the stored rows and computes one new one: 9 in total. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ## The mechanism
 
 Step *i* (counting from 0) feeds P + *i* tokens. Summing over N steps:

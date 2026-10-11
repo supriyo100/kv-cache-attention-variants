@@ -388,7 +388,51 @@ window.IEFull = (function () {
     stage.addEventListener("pointercancel", end);
   }
 
-  function init() { document.querySelectorAll(".vs-plate, .md-typeset figure.ie-fig, .dg-embed").forEach(setup); }
+  // Animations (figure.ie-anim) are left alone: the <video> controls carry their own full screen.
+  function init() { document.querySelectorAll(".vs-plate, .md-typeset figure.ie-fig:not(.ie-anim), .dg-embed").forEach(setup); }
+  if (window.document$) window.document$.subscribe(init);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+
+// Manim animations (<figure class="ie-anim"><video muted loop playsinline preload="none" controls>).
+// They play while at least half on screen and pause when scrolled away, but only for readers whose
+// system reports no reduced-motion preference; everyone else sees the poster and the controls.
+// A video the reader paused stays paused until they press play again.
+(function () {
+  var io = null;
+  function observer() {
+    if (io) return io;
+    io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        var v = e.target;
+        if (e.isIntersecting && e.intersectionRatio >= 0.5) {
+          if (v.dataset.userPaused || !v.paused) return;
+          v.preload = "auto";
+          var p = v.play();
+          if (p && p.catch) p.catch(function () {});  // autoplay refused: poster + controls remain
+        } else if (!v.paused) {
+          v.dataset.autoPaused = "1";
+          v.pause();
+        }
+      });
+    }, { threshold: [0, 0.5] });
+    return io;
+  }
+  function init() {
+    var still = !window.matchMedia || !window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
+    if (still || !("IntersectionObserver" in window)) return;
+    document.querySelectorAll("figure.ie-anim video").forEach(function (v) {
+      if (v.dataset.animReady) return;
+      v.dataset.animReady = "1";
+      v.addEventListener("pause", function () {
+        if (v.dataset.autoPaused) delete v.dataset.autoPaused;
+        else if (!v.ended) v.dataset.userPaused = "1";
+      });
+      v.addEventListener("play", function () { delete v.dataset.userPaused; });
+      observer().observe(v);
+    });
+  }
   if (window.document$) window.document$.subscribe(init);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

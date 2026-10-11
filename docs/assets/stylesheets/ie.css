@@ -250,6 +250,19 @@ body {
 .ie-fig svg a text { fill: var(--ie-link); text-decoration: underline; }
 .ie-fig svg a:focus-visible text { outline: 2px solid var(--ie-link); }
 
+/* Manim animations (tools/manim): drawn on the dark paper (#1b2128), so in the dark theme they sit
+   flush and in the light theme they read as a framed screen. */
+.md-typeset figure.ie-anim video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--ie-rule);
+  border-radius: 6px;
+  background: #1b2128;
+}
+
 /* ---- Provenance block ---------------------------------------------------------------- */
 .md-typeset .ie-prov {
   margin: 2.4em 0 1em;

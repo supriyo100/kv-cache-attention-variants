@@ -63,6 +63,11 @@ BF16 (s = 2 bytes). Only H<sub>kv</sub> changes between the three variants.
 The saving is exactly H<sub>q</sub> / H<sub>kv</sub>: 32 / 8 = 4 and 32 / 1 = 32. Each GQA group
 has g = H<sub>q</sub> / H<sub>kv</sub> = 4 query heads.
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/cache_shrink.webm" poster="../../assets/video/cache_shrink.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: KV bytes per token for the Llama-3-8B shape in BF16, drawn to scale. MHA 524,288; GQA-8 131,072, 4 times smaller; MQA 16,384, 32 times smaller; MLA 36,864, 14.2 times smaller."></video>
+<figcaption><b>The table, to scale.</b> Each bar is the <span class="k-memory">KV cache per token</span> for the Llama-3-8B shape, from <code>kv_math.kv_bytes_per_token_variant</code>. Sharing K/V heads shrinks it by H<sub>q</sub> / H<sub>kv</sub>. The last bar, MLA, is the next module: a <span class="k-shared">latent</span> plus a small <span class="k-compute">RoPE key</span>. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 **Does sharing make decode compute-bound?** For one decode step of one sequence, attention does
 about 4 · H<sub>q</sub> · d<sub>h</sub> · T FLOPs per layer and reads 2 · H<sub>kv</sub> ·
 d<sub>h</sub> · T · s bytes of cache. With s = 2 the ratio is H<sub>q</sub> / H<sub>kv</sub>:

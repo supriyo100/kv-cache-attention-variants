@@ -171,6 +171,11 @@ A sequence of *T* tokens holds ⌈*T*/*B*⌉ blocks and wastes (−*T*) mod *B* 
 - **Free.** Decrement every block in the table. A block whose count reaches 0 goes back to the
   free list.
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/paged_blocks.webm" poster="../../assets/video/paged_blocks.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: three requests get blocks from a pool of 12 four-token blocks through their block tables. A finishes and its blocks return to the free list. D has B's prompt and points at B's blocks with reference count 2. When D writes into the shared half-full block it is copied first."></video>
+<figcaption><b>The allocator, step by step</b>, driven by <code>paged.PagedKVCache</code>. Each request's block table lists physical block ids; the pool shows which slots hold tokens, so the only empty slots are in last blocks. A finished request returns its blocks to the free list. A <b>fork</b> raises <span class="k-shared">reference counts</span> instead of copying, and the first write into a shared, partly filled block <span class="k-waste">copies it</span>. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 **The kernel.** Attention can no longer read K and V with one base pointer and a stride. For each
 logical block it loads the physical id from the table and reads that block, which is contiguous
 inside: one coalesced read of *B* · H<sub>kv</sub> · d<sub>h</sub> · s bytes per layer for K, and

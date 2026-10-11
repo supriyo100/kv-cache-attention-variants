@@ -162,6 +162,11 @@ Quest drops nothing and <span class="k-shared">reads</span> only the pages whose
 score highest for the current query.</figcaption>
 </figure>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/evict_compress.webm" poster="../../assets/video/evict_compress.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: a 16-token cache shrunk two ways. H2O eviction keeps a recent window of 4 and the 4 tokens with the most attention, dropping 8. Quantization keeps all 16 and stores each number in BF16, then FP8, then 2-bit KIVI, 19 percent of the BF16 bytes."></video>
+<figcaption><b>H2O on a 16-token toy, then the alternative.</b> The bars are the attention each token received, from <code>eviction.attention_probs</code>; <code>eviction.h2o</code> keeps the <span class="k-compute">recent window</span> and the <span class="k-shared">heaviest hitters</span> and <span class="k-waste">drops the rest</span> for good. Below, quantization (K13) keeps all 16 tokens and shrinks each entry instead. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 The posters below place eviction on the map as technique ③, "keep fewer tokens", next to the
 other terms of the memory formula.
 
