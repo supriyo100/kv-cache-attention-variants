@@ -44,12 +44,16 @@ test("K04 roofline presets", () => {
   assert.equal(r.bound, "memory");
 });
 
-test("K04 latency budget", () => {
+test("K04 latency budget: TTFT = queue + prefill, E2E = TTFT + (N - 1) TPOT", () => {
+  assert.equal(C.latencyBudget(0, 500, 25, 200).ttft, 500);
   assert.equal(C.latencyBudget(0, 500, 25, 200).e2e, 5475);
   assert.equal(C.latencyBudget(0, 500, 25, 100).e2e, 2975);
   assert.equal(C.latencyBudget(0, 500, 25, 100).tps, 40);
   assert.equal(C.latencyBudget(0, 0, 30, 101).e2e, 3000);   // 30 ms/token: 100 more tokens = 3 s
+  assert.equal(C.latencyBudget(200, 300, 20, 1).ttft, 500);  // queue counted once, inside TTFT
   assert.equal(C.latencyBudget(200, 300, 20, 1).e2e, 500);   // one token: no decode gaps
+  assert.equal(C.latencyBudget(200, 300, 20, 11).e2e, 700);
+  assert.ok(Number.isNaN(C.latencyBudget(0, 0, 25, 1).overallTps));   // e2e 0: shown as "–"
 });
 
 test("memory tiers are listed fastest first", () => {

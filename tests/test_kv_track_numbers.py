@@ -226,13 +226,15 @@ def test_k04_prefill_vs_decode_shapes():
 
 
 def test_k04_latency_budget():
-    def e2e(queue, ttft, tpot, n):
-        return queue + ttft + (n - 1) * tpot
+    # TTFT = queue + prefill (arrival to first token); E2E = TTFT + (N - 1) TPOT. Mirrors kv-core.js.
+    def e2e(queue, prefill, tpot, n):
+        return (queue + prefill) + (n - 1) * tpot
 
     assert e2e(0, 500, 25, 200) == 5475
     assert e2e(0, 500, 25, 100) == 2975
     assert 1000 / 25 == 40
     assert e2e(0, 0, 30, 101) == 3000                                 # 30 ms/token, 100 more = 3 s
+    assert e2e(200, 300, 20, 11) == 700                               # the queue is counted once
     assert 1e12 / 100e12 * 1e3 == 10                                  # 1 TFLOP at 100 TFLOPS = 10 ms
 
 

@@ -35,10 +35,13 @@
     return out;
   }
 
-  // K04. E2E = queue + TTFT + (N - 1) * TPOT. TPS is one stream's decode rate, 1000 / TPOT.
-  function latencyBudget(queueMs, ttftMs, tpotMs, nOut) {
-    const e2e = queueMs + ttftMs + Math.max(0, nOut - 1) * tpotMs;
-    return { e2e, tps: 1000 / tpotMs, overallTps: (1000 * nOut) / e2e };
+  // K04. TTFT runs from arrival to the first token: queue + prefill (the first token comes from
+  // the prefill's logits). E2E = TTFT + (N - 1) * TPOT. TPS is one stream's rate, 1000 / TPOT.
+  // overallTps is N / E2E, NaN when E2E is 0 (shown as "–").
+  function latencyBudget(queueMs, prefillMs, tpotMs, nOut) {
+    const ttft = queueMs + prefillMs;
+    const e2e = ttft + Math.max(0, nOut - 1) * tpotMs;
+    return { ttft, e2e, tps: 1000 / tpotMs, overallTps: e2e > 0 ? (1000 * nOut) / e2e : NaN };
   }
 
   // K04 figure, reusable (K15): order-of-magnitude, typical datacenter-GPU values, fastest first.

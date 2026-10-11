@@ -1162,41 +1162,43 @@
     root.appendChild(w);
   }
 
-  // K04: latency budget. E2E = queue + TTFT + (N - 1) TPOT.
+  // K04: latency budget. TTFT = queue + prefill (arrival to first token); E2E = TTFT + (N - 1) TPOT.
   function latency(root) {
     const C = needCore();
     const w = frame("Latency budget",
-      "E2E = queue + TTFT + (N − 1) × TPOT. Tokens per second for one stream = 1000 ÷ TPOT (in ms).");
-    const PRESETS = { a: [0, 500, 25, 200], b: [0, 500, 25, 100], c: [0, 0, 30, 101], d: [0, 4000, 20, 200] };
-    const preset = select([["a", "TTFT 500 ms, TPOT 25 ms, 200 tokens"], ["b", "Same, 100 tokens"],
-      ["c", "30 ms per token, 100 more tokens"], ["d", "TTFT 4 s, TPOT 20 ms"], ["custom", "Custom"]], "a");
-    const q = num(0, 0, 600000), ttft = num(500, 0, 600000), tpot = num(25, 0.1, 10000, 0.1), n = num(200, 1, 100000);
-    w.appendChild(el("div", { class: "row" }, [field("Preset", preset), field("Queue (ms)", q), field("TTFT (ms)", ttft),
+      "TTFT = queue + prefill (the first token comes from the prefill). E2E = TTFT + (N − 1) × TPOT. Tokens per second for one stream = 1000 ÷ TPOT (in ms).");
+    const PRESETS = { a: [0, 500, 25, 200], b: [0, 500, 25, 100], c: [0, 0, 30, 101], d: [3000, 1000, 20, 200] };
+    const preset = select([["a", "Prefill 500 ms, TPOT 25 ms, 200 tokens"], ["b", "Same, 100 tokens"],
+      ["c", "30 ms per token, 100 more tokens"], ["d", "TTFT 4 s (3 s queue), TPOT 20 ms"], ["custom", "Custom"]], "a");
+    const q = num(0, 0, 600000), pre = num(500, 0, 600000), tpot = num(25, 0.1, 10000, 0.1), n = num(200, 1, 100000);
+    w.appendChild(el("div", { class: "row" }, [field("Preset", preset), field("Queue (ms)", q), field("Prefill (ms)", pre),
       field("TPOT (ms)", tpot), field("Output tokens N", n)]));
-    const [s1, o1] = stat("E2E latency"), [s2, o2] = stat("Decode tokens/s, one stream"), [s3, o3] = stat("Tokens/s including wait and TTFT");
-    w.appendChild(el("div", { class: "out" }, [s1, s2, s3]));
+    const [s0, o0] = stat("TTFT = queue + prefill"), [s1, o1] = stat("E2E latency");
+    const [s2, o2] = stat("Decode tokens/s, one stream"), [s3, o3] = stat("Tokens/s including TTFT");
+    w.appendChild(el("div", { class: "out" }, [s0, s1, s2, s3]));
     const bar = el("div", { class: "bar", role: "img" });
     w.appendChild(bar);
     w.appendChild(el("div", { class: "legend", html:
-      '<span><i style="background:var(--ie-shared)"></i>queue</span><span><i style="background:var(--ie-compute)"></i>TTFT (prefill and first token)</span><span><i style="background:var(--ie-memory)"></i>(N − 1) × TPOT (decode)</span>' }));
+      '<span><i style="background:var(--ie-shared)"></i>queue</span><span><i style="background:var(--ie-compute)"></i>prefill (gives the first token)</span><span><i style="background:var(--ie-memory)"></i>(N − 1) × TPOT (decode)</span>' }));
     const note = el("p", { class: "log", "aria-live": "polite" });
     w.appendChild(note);
     function update() {
-      const Q = Math.max(0, +q.value), T = Math.max(0, +ttft.value), P = +tpot.value, N = Math.max(1, Math.round(+n.value));
+      const Q = Math.max(0, +q.value), F = Math.max(0, +pre.value), P = +tpot.value, N = Math.max(1, Math.round(+n.value));
       if (!(P > 0)) return;
-      const r = C.latencyBudget(Q, T, P, N), dec = (N - 1) * P, tot = r.e2e || 1;
-      o1.textContent = fmt(r.e2e, 1) + " ms"; o2.textContent = fmt(r.tps, 1); o3.textContent = fmt(r.overallTps, 1);
+      const r = C.latencyBudget(Q, F, P, N), dec = (N - 1) * P, tot = r.e2e || 1;
+      o0.textContent = fmt(r.ttft, 1) + " ms"; o1.textContent = fmt(r.e2e, 1) + " ms"; o2.textContent = fmt(r.tps, 1);
+      o3.textContent = Number.isFinite(r.overallTps) ? fmt(r.overallTps, 1) : "–";
       bar.replaceChildren(
         el("span", { style: `width:${(100 * Q) / tot}%;background:var(--ie-shared)` }),
-        el("span", { style: `width:${(100 * T) / tot}%;background:var(--ie-compute)` }),
+        el("span", { style: `width:${(100 * F) / tot}%;background:var(--ie-compute)` }),
         el("span", { style: `width:${(100 * dec) / tot}%;background:var(--ie-memory)` }));
-      bar.setAttribute("aria-label", `queue ${fmt(Q)} ms, TTFT ${fmt(T)} ms, decode ${fmt(dec)} ms`);
-      note.textContent = `${fmt(Q)} + ${fmt(T)} + ${fmt(N - 1)} × ${fmt(P, 1)} = ${fmt(r.e2e, 1)} ms. ` +
-        (dec >= Q + T ? "Decode dominates: cut TPOT, which means fewer bytes read per step." : "Waiting and prefill dominate: look at the queue, the prompt length and prefix reuse.");
+      bar.setAttribute("aria-label", `queue ${fmt(Q)} ms, prefill ${fmt(F)} ms, decode ${fmt(dec)} ms`);
+      note.textContent = `TTFT ${fmt(r.ttft, 1)} + ${fmt(N - 1)} × ${fmt(P, 1)} = ${fmt(r.e2e, 1)} ms. ` +
+        (dec >= r.ttft ? "Decode dominates: cut TPOT, which means fewer bytes read per step." : "TTFT dominates: look at the queue, the prompt length and prefix reuse.");
     }
-    function load(k) { const v = PRESETS[k]; if (!v) return; [q.value, ttft.value, tpot.value, n.value] = v; }
+    function load(k) { const v = PRESETS[k]; if (!v) return; [q.value, pre.value, tpot.value, n.value] = v; }
     preset.addEventListener("change", () => { load(preset.value); update(); });
-    [q, ttft, tpot, n].forEach((x) => x.addEventListener("input", () => { preset.value = "custom"; update(); }));
+    [q, pre, tpot, n].forEach((x) => x.addEventListener("input", () => { preset.value = "custom"; update(); }));
     update();
     root.appendChild(w);
   }

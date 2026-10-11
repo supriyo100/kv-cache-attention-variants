@@ -85,7 +85,8 @@ FP16, BF16, FP8
 ## Speed and hardware
 
 TTFT
-:   Time to first token: queue wait plus prefill plus the first decode step.
+:   Time to first token, from the request's arrival: queue wait plus prefill. The first token
+    comes from the prefill's last logits, not from a decode step.
     [K04](04-why-decode-is-memory-bound.md#the-question)
 
 TPOT, ITL
@@ -98,7 +99,7 @@ TPS
     [K04](04-why-decode-is-memory-bound.md#the-question)
 
 E2E latency
-:   queue + TTFT + (N − 1) · TPOT for N output tokens. [K04](04-why-decode-is-memory-bound.md#in-production)
+:   TTFT + (N − 1) · TPOT for N output tokens (the queue wait is already inside TTFT). [K04](04-why-decode-is-memory-bound.md#in-production)
 
 FLOPs, FLOPS (FLOP/s), GFLOPS, TFLOPS
 :   FLOPs counts work; FLOPS or FLOP/s is a rate. 1 TFLOPS = 1,000 GFLOPS. 1 TFLOP of work at
@@ -129,6 +130,11 @@ Memory wall
 VRAM, HBM, SRAM
 :   VRAM is the GPU's own memory; on datacenter GPUs it is HBM, stacked next to the chip. SRAM is
     the small, much faster on-chip memory kernels tile into. [K04](04-why-decode-is-memory-bound.md#the-question)
+
+GDDR
+:   The VRAM of consumer and workstation GPUs: soldered chips beside the GPU rather than stacked
+    on its package. Cheaper than HBM, with less bandwidth per GPU, which matters for memory-bound
+    decode. [K04](04-why-decode-is-memory-bound.md#the-question)
 
 PCIe, NVLink
 :   Links between the GPU and the host (PCIe) or between GPUs (NVLink). Far slower than HBM.

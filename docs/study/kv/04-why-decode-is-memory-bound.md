@@ -18,11 +18,12 @@ stop helping? The answer sets your time per output token (TPOT), and it is why a
 technique in Part 1 is about moving fewer bytes.
 
 !!! info "Words this page uses"
-    **Latency.** *TTFT*, time to first token: queue wait, prefill and the first decode step.
+    **Latency.** *TTFT*, time to first token: from the request's arrival to the first token, so
+    queue wait plus prefill (the first token comes from the prefill's last logits).
     *TPOT*, time per output token: the gap between tokens after the first. *ITL*, inter-token
     latency: the same gap, measured token by token and usually reported as a percentile. *TPS*,
     tokens per second for one stream: 1000 ÷ TPOT in ms, so 25 ms gives 40 tokens/s. *E2E*
-    latency for N output tokens: queue + TTFT + (N − 1) × TPOT.
+    latency for N output tokens: TTFT + (N − 1) × TPOT.
 
     **Work and speed.** *FLOPs* (lower-case s) counts operations; *FLOPS* or FLOP/s is a rate.
     1 TFLOPS = 1,000 GFLOPS. 1 TFLOP of work at 100 TFLOPS takes 10 ms.
@@ -236,7 +237,8 @@ And Level 2 attacks the other side: fitting more sequences into memory, so the b
 allows is actually reachable.
 
 **Turn TPOT into what a user waits for.** A reply of N tokens arrives after
-queue + TTFT + (N − 1) × TPOT. With a 500 ms TTFT and a 25 ms TPOT, 200 tokens take
+TTFT + (N − 1) × TPOT, where TTFT = queue wait + prefill. With no queue, a 500 ms prefill gives a
+500 ms TTFT; with a 25 ms TPOT, 200 tokens take
 500 + 199 × 25 = **5,475 ms** and 100 tokens take 500 + 99 × 25 = **2,975 ms**; the stream runs
 at 1000 ÷ 25 = **40 tokens/s**. At 30 ms per token, 100 more tokens cost 3 s, which is why TPOT
 targets are written in milliseconds.
@@ -249,7 +251,9 @@ targets are written in milliseconds.
 |---|---|---|
 | TTFT 4 s, TPOT 20 ms | Prefill or the queue: long prompts recomputed every time, or requests waiting behind a full cache | [K10](10-prefix-caching.md) to reuse prefixes, [K11](11-cache-pressure.md) for admission and chunked prefill |
 | TTFT 300 ms, TPOT 100 ms | Decode reads too many bytes per step: a large KV per token, long contexts or a batch too big for the bandwidth | this page for the bound, [K05](05-mqa-gqa.md) and [K06](06-mla.md) for a smaller KV, [K13](13-quantization.md) for fewer bytes per value |
-| Both high | Memory pressure: too little room for KV, so the scheduler queues and preempts | [K03](03-kv-memory-math.md) to size it, [K11](11-cache-pressure.md) | Metrics to watch: TPOT (or inter-token latency) as batch grows, and
+| Both high | Memory pressure: too little room for KV, so the scheduler queues and preempts | [K03](03-kv-memory-math.md) to size it, [K11](11-cache-pressure.md) |
+
+Metrics to watch: TPOT (or inter-token latency) as batch grows, and
 achieved HBM bandwidth against peak. If bandwidth is near peak and TPOT is too high, only fewer
 bytes will help.
 

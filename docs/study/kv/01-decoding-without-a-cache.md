@@ -42,7 +42,7 @@ description: >-
     |---|---|
     | BOS (begin of sequence) | Starts the sequence. Every query can attend to it, which gives attention a stable first anchor (the "sink" of [K07](07-layers-and-windows.md)). |
     | EOS (end of sequence) | Generating it stops the loop, as does a token limit. |
-    | PAD (padding) | Fills short rows of a batch. It is masked out, so no query attends to it ([K02](02-build-a-kv-cache.md#work-it-by-hand) shows left padding). |
+    | PAD (padding) | Fills short rows of a batch. It is masked out, so no query attends to it ([K02](02-build-a-kv-cache.md#the-mechanism) shows left padding). |
 
     The long version is [Deep dive A1 to A3](../explanation.md#a1-tokens-and-embeddings).
 
