@@ -4,7 +4,17 @@ from __future__ import annotations
 
 import pytest
 
-from inference_lab import disagg, eviction, fragmentation, paged, prefix, quant, scheduler
+from inference_lab import (
+    disagg,
+    eviction,
+    fragmentation,
+    paged,
+    prefix,
+    quant,
+    routing,
+    scheduler,
+    tiers,
+)
 from inference_lab import kv_math as K
 from inference_lab import lowrank as LR
 from inference_lab.kvcache import (
@@ -916,3 +926,153 @@ def test_k13_fp_bit_layouts_and_intensity():
     flops, bf16_bytes = 10e9, 1e9
     assert flops / bf16_bytes == 10 and flops / (bf16_bytes / 2) == 20
     assert round(K.kv_cache_bytes(TOY7B, 100_000, "fp8") / 1e9, 2) == 3.28
+
+
+# K15 · Offloading and memory tiers (more pins in tests/test_tiers.py)
+def test_k15_calculate_it_crossover_by_hand():
+    h100 = K.H100_SXM.bf16_tflops * 1e12
+    rows = {}
+    for m in (K.LLAMA2_7B, K.LLAMA3_8B, K.LLAMA3_70B, K.DEEPSEEK_V3):
+        rec = 2 * m.active / h100                                   # s per token, linear layers at peak
+        assert rec == tiers.recompute_s_per_token(m, K.H100_SXM)
+        rows[m.name] = (K.kv_bytes_per_token(m), round(rec * 1e6, 1), round(K.kv_bytes_per_token(m) / rec / 1e9, 2))
+    assert rows == {
+        "Llama-2-7B": (524_288, 13.5, 38.70),
+        "Llama-3-8B": (131_072, 16.2, 8.10),
+        "Llama-3-70B": (327_680, 142.8, 2.30),
+        "DeepSeek-V3": (70_272, 74.8, 0.94),
+    }
+    g = {t.name: t.gbs for t in tiers.TIERS}
+    assert g == {"G1": 3350.0, "G2": 64.0, "G3": 7.0, "G4": 2.0}
+    wins = {m.name: [tiers.load_beats_recompute(m, K.H100_SXM, v) for v in g.values()]
+            for m in (K.LLAMA2_7B, K.LLAMA3_8B, K.LLAMA3_70B, K.DEEPSEEK_V3)}
+    assert wins == {"Llama-2-7B": [True, True, False, False], "Llama-3-8B": [True, True, False, False],
+                    "Llama-3-70B": [True, True, True, False], "DeepSeek-V3": [True, True, True, True]}
+
+
+def test_k15_now_you_try_llama3_70b_from_ssd():
+    t = 32_768
+    load = t * tiers.load_s_per_token(K.LLAMA3_70B, 7.0)
+    rec = t * tiers.recompute_s_per_token(K.LLAMA3_70B, K.H100_SXM)
+    assert round(K.kv_cache_bytes(K.LLAMA3_70B, t) / 1e9, 2) == 10.74
+    assert round(load, 2) == 1.53 and round(rec, 2) == 4.68
+    assert round(t * tiers.load_s_per_token(K.LLAMA3_70B, 2.0), 2) == 5.37   # G4: recompute wins
+
+
+def test_k15_layerkv_eight_layers():
+    # survey §3.3 example: 8 layers, odd layers stay on the GPU, even layers come back from the CPU
+    keep, off = [1, 3, 5, 7], [0, 2, 4, 6]
+    assert sorted(keep + off) == list(range(8)) and len(keep) / 8 == 0.5
+
+
+# K16 · KV across machines
+TRACE16 = routing.chat_trace(sessions=24, turns=6, system_prompt=512, turn_tokens=64, seed=0)
+
+
+def test_k16_trace_by_hand():
+    total = sum(len(t.tokens) for t in TRACE16)
+    assert len(TRACE16) == 144 and total == 24 * (6 * 512 + 64 * (1 + 2 + 3 + 4 + 5 + 6)) == 105_984
+    unique = 512 + 24 * 6 * 64
+    assert unique == 9_728
+    assert routing.best_possible(TRACE16) == pytest.approx(1 - unique / total)
+    assert round(100 * (1 - unique / total), 1) == 90.8
+    # four replicas with session affinity: each replica computes the system prompt once
+    assert round(100 * (1 - (unique + 3 * 512) / total), 1) == 89.4
+
+
+def test_k16_routing_hit_rates():
+    rr = routing.simulate(TRACE16, 4, 8_000, "round_robin")
+    aff = routing.simulate(TRACE16, 4, 8_000, "session_affinity")
+    assert (round(100 * rr, 1), round(100 * aff, 1)) == (76.4, 89.4)
+    total = 105_984
+    assert round(total * (1 - rr)) == 24_960 and round(total * (1 - aff)) == 11_264    # tokens prefilled
+    assert (round(1 / (1 - rr), 2), round(1 / (1 - aff), 2)) == (4.25, 9.41)          # ideal speedup
+    assert round(100 * routing.simulate(TRACE16, 1, 8_000, "round_robin"), 1) == 89.9
+
+
+def test_k16_capacity_curve():
+    caps = [2_000, 4_000, 8_000, 16_000, 32_000, 64_000]
+    one = [round(100 * routing.simulate(TRACE16, 1, c, "round_robin"), 1) for c in caps]
+    rr = [round(100 * routing.simulate(TRACE16, 4, c, "round_robin"), 1) for c in caps]
+    aff = [round(100 * routing.simulate(TRACE16, 4, c, "session_affinity"), 1) for c in caps]
+    assert one == [74.6, 80.7, 89.9, 90.8, 90.8, 90.8]
+    assert rr == [72.2, 75.2, 76.4, 76.4, 76.4, 76.4]
+    assert aff == [85.1, 89.4, 89.4, 89.4, 89.4, 89.4]
+
+
+def test_k16_disagg_transfer_ratios_llama3_70b_8k():
+    r = {k: round(disagg.transfer_ratio(K.LLAMA3_70B, K.H100_SXM, 8192, v), 3) for k, v in disagg.LINKS_GBS.items()}
+    assert r == {"NVLink 4 (H100)": 0.005, "InfiniBand NDR 400G": 0.043, "RoCE 200G": 0.085,
+                 "PCIe Gen5 x16": 0.033, "100GbE TCP": 0.171}
+    assert round(disagg.prefill_time(K.LLAMA3_70B, K.H100_SXM, 8192), 2) == 1.26
+    assert round(disagg.transfer_time(K.LLAMA3_70B, 8192, 50.0) * 1e3, 1) == 53.7
+
+
+def test_k16_toy_handoff():
+    kv = K.kv_cache_bytes(TOY7B, 100_000, "fp16")
+    assert kv == 6_553_600_000
+    ms = {k: round(disagg.transfer_time(TOY7B, 100_000, v, "fp16") * 1e3, 1) for k, v in disagg.LINKS_GBS.items()}
+    assert ms == {"NVLink 4 (H100)": 14.6, "InfiniBand NDR 400G": 131.1, "RoCE 200G": 262.1,
+                  "PCIe Gen5 x16": 102.4, "100GbE TCP": 524.3}
+    pre = disagg.prefill_time(TOY7B, K.H100_SXM, 100_000)
+    assert round(pre, 2) == 2.74
+    assert round(100 * ms["InfiniBand NDR 400G"] / 1e3 / pre, 1) == 4.8
+
+
+def test_k16_context_parallel_ring():
+    tokens, gpus = 1_000_000, 4
+    per_tok = K.kv_bytes_per_token(TOY7B, "fp16")
+    per_layer = per_tok // TOY7B.layers
+    assert per_layer == 2_048
+    shard = tokens // gpus
+    assert shard == 250_000 and shard * per_tok == 16_384_000_000            # 16.4 GB per GPU
+    assert tokens * per_tok == 65_536_000_000                                 # 65.5 GB in all
+    block = shard * per_layer                                                 # one hop, one layer
+    assert block == 512_000_000
+    assert round(block / 450e9 * 1e3, 2) == 1.14                              # NVLink 4
+    assert round(block / 50e9 * 1e3, 2) == 10.24                              # InfiniBand NDR
+    assert round(block / (K.H100_SXM.bandwidth_tbs * 1e12) * 1e3, 3) == 0.153 # same bytes from HBM
+    assert round(K.H100_SXM.bandwidth_tbs * 1e3 / 450, 1) == 7.4 and round(K.H100_SXM.bandwidth_tbs * 1e3 / 50) == 67
+    flops = 4 * TOY7B.q_heads * TOY7B.head_dim * shard * shard                # one block pair, one layer
+    assert flops == 5.12e14 and round(flops / (K.H100_SXM.bf16_tflops * 1e12), 2) == 0.52
+    per_pass = (gpus - 1) * block * TOY7B.layers
+    assert per_pass == 49_152_000_000
+    assert round(per_pass / 450e9 * 1e3) == 109                               # decode, if K/V travelled
+    assert round(shard * per_tok / (K.H100_SXM.bandwidth_tbs * 1e12) * 1e3, 1) == 4.9   # local HBM read
+    assert TOY7B.q_heads * TOY7B.head_dim * 2 == 4_096                       # partial output per layer, BF16
+
+
+def test_k15_ratios_quoted_in_prose():
+    b = K.kv_bytes_per_token(K.LLAMA3_70B) / K.kv_bytes_per_token(K.LLAMA3_8B)
+    f = K.LLAMA3_70B.active / K.LLAMA3_8B.active
+    assert b == 2.5 and round(f, 1) == 8.8
+    toy_load = 6_553_600_000 / 64e9
+    toy_rec = 100_000 * 2 * 7e9 / (K.H100_SXM.bf16_tflops * 1e12)
+    assert round(toy_rec / toy_load) == 14
+    t = 32_768
+    load70 = t * tiers.load_s_per_token(K.LLAMA3_70B, 7.0)
+    rec70 = t * tiers.recompute_s_per_token(K.LLAMA3_70B, K.H100_SXM)
+    assert round(rec70 / load70) == 3
+    a = tiers.recompute_s_per_token(K.LLAMA3_8B, K.H100_SXM)
+    bb = tiers.load_s_per_token(K.LLAMA3_8B, 64.0)
+    assert round(a * 1e6, 1) == 16.2 and round(bb * 1e6, 2) == 2.05 and round((a + bb) * 1e6, 1) == 18.2
+    best = tiers.pipeline_s(K.LLAMA3_8B, K.H100_SXM, t, 64.0, 3_682)
+    assert round(100 * (1 - best / (t * bb))) == 11                          # "about 11% less"
+    assert round(70_272 / (61 * 2)) == 576                                    # MLA latent + rope per layer
+
+
+def test_k16_tokens_and_prose_ratios():
+    total = 105_984
+    rr = routing.simulate(TRACE16, 4, 8_000, "round_robin")
+    aff = routing.simulate(TRACE16, 4, 8_000, "session_affinity")
+    assert round(rr * total) == 81_024 and round(aff * total) == 94_720
+    assert round((total - 81_024) / (total - 94_720), 1) == 2.2
+    flops, _ = K.step_cost(TOY7B, 1, 100_000, 50_000)
+    assert K.linear_flops(TOY7B, 100_000) == 1.4e15 and round((flops - 1.4e15) / 1e15, 1) == 1.3
+    room = (1 - 0.1) * K.H100_SXM.hbm_gb - K.weight_bytes(TOY7B, "fp16") / 1e9   # K03's 10% reserve
+    assert room == 58.0 and K.kv_cache_bytes(TOY7B, 1_000_000, "fp16") / 1e9 > room  # 1M doesn't fit
+    slow, ib = disagg.LINKS_GBS["100GbE TCP"], disagg.LINKS_GBS["InfiniBand NDR 400G"]
+    assert ib / slow == 4                                                     # IB is a quarter of 100GbE
+    ms70 = {k: round(disagg.transfer_time(K.LLAMA3_70B, 8192, v) * 1e3, 1) for k, v in disagg.LINKS_GBS.items()}
+    assert ms70 == {"NVLink 4 (H100)": 6.0, "InfiniBand NDR 400G": 53.7, "RoCE 200G": 107.4,
+                    "PCIe Gen5 x16": 41.9, "100GbE TCP": 214.7}

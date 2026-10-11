@@ -37,7 +37,7 @@ one consumer GPU, a 128K context on that same GPU, or a batch size far beyond wh
 
 **Breaks when:** you need low latency. Large effective batches and slow tiers are the point, and an interactive user waits for all of it.
 
-**Learn the base idea:** K15 · Offloading and memory tiers (coming soon)
+**Learn the base idea:** [K15 · Offloading and memory tiers](../study/kv/15-offloading-and-tiers.md)
 
 ### Q-Hitter: keep tokens that are both important and easy to quantize {#q-hitter}
 
@@ -65,7 +65,7 @@ one consumer GPU, a 128K context on that same GPU, or a batch size far beyond wh
 
 **Breaks when:** attention is spread evenly over many chunks, so sparse fetching has to fetch nearly everything and the link becomes the bottleneck.
 
-**Learn the base idea:** [K14 · Low rank and merging](../study/kv/14-low-rank-and-merging.md); K15 · Offloading and memory tiers (coming soon)
+**Learn the base idea:** [K14 · Low rank and merging](../study/kv/14-low-rank-and-merging.md); [K15 · Offloading and memory tiers](../study/kv/15-offloading-and-tiers.md)
 
 ### TailorKV: quantize some layers, offload and select in others {#tailorkv}
 
@@ -79,4 +79,4 @@ one consumer GPU, a 128K context on that same GPU, or a batch size far beyond wh
 
 **Breaks when:** a layer's behaviour changes with the input, so the offline split puts it in the wrong regime.
 
-**Learn the base idea:** [K13 · Quantize the cache](../study/kv/13-quantization.md); K15 · Offloading and memory tiers (coming soon)
+**Learn the base idea:** [K13 · Quantize the cache](../study/kv/13-quantization.md); [K15 · Offloading and memory tiers](../study/kv/15-offloading-and-tiers.md)

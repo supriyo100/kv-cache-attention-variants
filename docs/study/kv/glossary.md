@@ -180,3 +180,35 @@ Duplication
 Preemption, admission
 :   What a scheduler does when blocks run out: refuse new work, or pause a running request and
     later recompute or swap it back. [K11](11-cache-pressure.md)
+
+## Beyond one GPU's memory
+
+Offloading, memory tiers G1–G4
+:   Keeping KV below HBM: G1 GPU HBM, G2 host CPU DRAM, G3 local SSD, G4 networked storage
+    (Kiely's levels). Each step down holds more and moves it slower.
+    [K15](15-offloading-and-tiers.md#intuition-first)
+
+Crossover bandwidth (recompute versus load)
+:   The link speed at which loading a cached token's KV takes as long as recomputing it: bytes
+    per token ÷ recompute time per token. Faster links load, slower links recompute.
+    [K15](15-offloading-and-tiers.md#work-it-by-hand)
+
+KVPR split
+:   Recompute part of a prefix's KV while the rest streams in, choosing the split so both finish
+    together. [K15](15-offloading-and-tiers.md#the-mechanism)
+
+Cache-aware routing (also: prefix-aware routing, session affinity, sticky sessions)
+:   Sending a request to the replica that already holds its prefix, instead of spreading
+    requests by load alone. [K16](16-kv-across-machines.md#the-mechanism)
+
+Chunked prefill
+:   Splitting a long prompt into pieces that run alongside decodes under a per-iteration token
+    budget, so a long prefill never stalls everyone's next token. [K11](11-cache-pressure.md#the-mechanism)
+
+P/D disaggregation (also: disaggregated serving, prefill/decode split)
+:   Prefill and decode on separate GPU pools, each sized for its own target (TTFT, TPOT). The
+    prompt's KV crosses the network once. [K16](16-kv-across-machines.md#the-mechanism)
+
+Context parallelism (also: CP, sequence parallelism, ring attention)
+:   Splitting one sequence's tokens, and their KV, over several GPUs. Prefill passes K/V blocks
+    round a ring; decode exchanges partial outputs. [K16](16-kv-across-machines.md#work-it-by-hand)

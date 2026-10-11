@@ -132,6 +132,9 @@ nav:
           - "K12 · Evict and select tokens": study/kv/12-eviction.md
           - "K13 · Quantize the cache": study/kv/13-quantization.md
           - "K14 · Low rank and merging": study/kv/14-low-rank-and-merging.md
+      - "Level 4 · Beyond one GPU's memory":
+          - "K15 · Offloading and memory tiers": study/kv/15-offloading-and-tiers.md
+          - "K16 · KV across machines": study/kv/16-kv-across-machines.md
       - "Deep dives and practice":
           - "RoPE by hand": study/rope_by_hand.md
           - "MLA by hand": study/mla_by_hand.md

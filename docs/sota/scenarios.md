@@ -98,8 +98,8 @@ turn's question will throw away what the next turn asks about.
 relatives). Also avoid high-latency batch engines such as [FlexGen](combination.md#flexgen): a
 person is waiting for each reply.
 
-**Practise it in.** [K10 · Reuse across requests: prefix caching](../study/kv/10-prefix-caching.md) and K16 · KV across machines
-(coming soon).
+**Practise it in.** [K10 · Reuse across requests: prefix caching](../study/kv/10-prefix-caching.md) and
+[K16 · KV across machines](../study/kv/16-kv-across-machines.md).
 
 ## S6 · Prefill-heavy workloads {#s6}
 
@@ -116,8 +116,8 @@ cheaper, or stops long prompts from queueing for memory, does.
 **Avoid.** Methods whose savings are all in decode (per-step selection such as
 [Quest](eviction.md#quest)): with few output tokens there is little to save.
 
-**Practise it in.** [K11 · When blocks run out: scheduling under KV pressure](../study/kv/11-cache-pressure.md) and K15 · Offloading
-and memory tiers (coming soon).
+**Practise it in.** [K11 · When blocks run out: scheduling under KV pressure](../study/kv/11-cache-pressure.md) and
+[K15 · Offloading and memory tiers](../study/kv/15-offloading-and-tiers.md).
 
 ## S7 · Accuracy-critical reasoning {#s7}
 
@@ -131,7 +131,7 @@ derail every step after it. Lossless methods give you capacity without that risk
 log-linear attention also tend to fall behind full attention on hard reasoning.
 
 **Practise it in.** [K09 · Fragmentation and paged KV](../study/kv/09-fragmentation-and-paging.md), [K10 · Reuse across requests: prefix caching](../study/kv/10-prefix-caching.md)
-and K15 · Offloading and memory tiers (coming soon).
+and [K15 · Offloading and memory tiers](../study/kv/15-offloading-and-tiers.md).
 
 ## S8 · Hardware-specific constraints {#s8}
 
@@ -147,7 +147,7 @@ capacity.
 **Avoid.** Running them where that hardware is missing. The design that wins on a coherent
 superchip link becomes transfer-bound over ordinary PCIe.
 
-**Practise it in.** K15 · Offloading and memory tiers (coming soon).
+**Practise it in.** [K15 · Offloading and memory tiers](../study/kv/15-offloading-and-tiers.md).
 
 ## Decide in order {#decide}
 

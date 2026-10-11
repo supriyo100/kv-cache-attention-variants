@@ -42,7 +42,7 @@ intensity" for arithmetic intensity).
 If you came here with a symptom rather than a syllabus, start from the row that matches it.
 
 <figure class="ie-fig">
-<svg viewBox="0 0 720 340" role="img" aria-label="Problem-to-module map. Capacity: the cache does not fit, go to K03, then K05 to K08. Bandwidth: decode is slow while compute sits idle, go to K04. Fragmentation: memory is free but unusable, go to K09. Duplication: the same prompt is stored once per user, go to K10. Scheduling: blocks run out in the middle of generation, go to K11. Long context: the context outgrows one GPU, go to K12 to K14, with K15 and K16 coming.">
+<svg viewBox="0 0 720 340" role="img" aria-label="Problem-to-module map. Capacity: the cache does not fit, go to K03, then K05 to K08. Bandwidth: decode is slow while compute sits idle, go to K04. Fragmentation: memory is free but unusable, go to K09. Duplication: the same prompt is stored once per user, go to K10. Scheduling: blocks run out in the middle of generation, go to K11. Long context: the context outgrows one GPU, go to K12 to K14, then K15 and K16.">
 <text x="12" y="22" class="t-b">Problem</text><text x="178" y="22" class="t-b">What you see</text><text x="505" y="22" class="t-b">Go to</text>
 <line x1="10" y1="32" x2="710" y2="32" class="rule"/>
 <rect x="10" y="42" width="152" height="40" rx="5" class="memory"/><text x="86" y="67" text-anchor="middle" class="t-b">Capacity</text>
@@ -62,7 +62,7 @@ If you came here with a symptom rather than a syllabus, start from the row that 
 <a href="11-cache-pressure.html"><text x="505" y="259">K11 cache pressure</text></a>
 <rect x="10" y="282" width="152" height="40" rx="5" class="box"/><text x="86" y="307" text-anchor="middle" class="t-b">Long context</text>
 <text x="178" y="300">The context outgrows one GPU</text><text x="178" y="316" class="t-sm">100K+ tokens, many long chats</text>
-<a href="12-eviction.html"><text x="505" y="300">K12–K14 evict, compress</text></a><text x="505" y="316" class="t-sm">K15–K16 tiers (coming)</text>
+<a href="12-eviction.html"><text x="505" y="300">K12–K14 evict, compress</text></a><text x="505" y="316" class="t-sm">K15–K16 tiers, across machines</text>
 </svg>
 <figcaption><b>Six problems, one cache.</b> Each row names a symptom you can observe and the
 module that explains it. Capacity is about how many bytes exist; bandwidth is about how fast you

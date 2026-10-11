@@ -1236,21 +1236,23 @@
   // K04, reusable in K15: the memory hierarchy, fastest and smallest at the top. Renders an inline SVG
   // that follows the --ie-* tokens (light and dark). Mount with <div data-widget="memhier"></div>,
   // inside <figure class="ie-fig"> with your own figcaption. Tier data: IEKv.TIERS in kv-core.js.
+  // K15 mounts it with data-tiers="g": the same ladder plus networked storage, with G1-G4 marked.
   function memhier(root) {
-    const C = needCore(), T = C.TIERS, RH = 46, GAP = 8, TOP = 30;
-    const H = TOP + T.length * (RH + GAP) + 8;
+    const C = needCore(), G = root.dataset.tiers === "g", T = G ? C.TIERS_G : C.TIERS, RH = 46, GAP = 8, TOP = 30;
+    const H = TOP + T.length * (RH + GAP) + 8, STEP = Math.min(56, 300 / (T.length - 1));
     const s = svg("svg", { viewBox: `0 0 640 ${H}`, role: "img",
-      "aria-label": "Memory hierarchy, fastest first: " + T.map((t) => `${t.name}, ${t.cap}, ${t.bw}`).join("; ") + ". Typical orders of magnitude." });
+      "aria-label": "Memory hierarchy, fastest first: " + T.map((t) => `${t.g ? t.g + " " : ""}${t.name}, ${t.cap}, ${t.bw}`).join("; ") + ". Typical orders of magnitude." });
     const t = (x, y, str, cls, anchor) => { const n = svg("text", { x, y, class: cls || "t-sm", "text-anchor": anchor || "middle" }); n.textContent = str; s.appendChild(n); };
     t(320, 16, "Typical orders of magnitude, datacenter GPU server. Check your own datasheet.");
     T.forEach((tier, i) => {
-      const wd = 300 + i * 56, x = 340 - wd / 2, y = TOP + i * (RH + GAP);
+      const wd = 300 + i * STEP, x = 340 - wd / 2, y = TOP + i * (RH + GAP);
       const cls = i < 2 ? "compute" : i === 2 ? "memory" : tier.link ? "shared" : "box";
       const r = svg("rect", { x, y, width: wd, height: RH, rx: 5, class: cls });
       if (tier.link) r.setAttribute("stroke-dasharray", "5 4");
       s.appendChild(r);
       t(340, y + 19, tier.name + " · " + tier.where, "t-b");
       t(340, y + 36, tier.cap + " · " + tier.bw);
+      if (tier.g) t(x + wd - 10, y + 28, tier.g, "t-b", "end");
     });
     t(8, TOP + 14, "faster", "t-sm", "start"); t(8, H - 10, "bigger", "t-sm", "start");
     s.appendChild(svg("line", { x1: 22, x2: 22, y1: TOP + 22, y2: H - 24, class: "ln" }));
@@ -1311,9 +1313,54 @@
     root.appendChild(w);
   }
 
+  // K15: recompute or load? The KV of a cached prefix sits in a slower tier. Bring it back over the
+  // tier's link, or recompute it at the H100's BF16 peak. Maths: kv-core.js tierChoice and kvprSplit
+  // (tests/js/kv-core.test.cjs; tests/test_tiers.py checks them against src/inference_lab/tiers.py).
+  function tierchoice(root) {
+    const C = needCore(), PEAK = 989;
+    const w = frame("Recompute or load?",
+      "The KV of a cached prefix sits in a slower tier. Load it back over the tier's link, or recompute it from the tokens on an H100 (989 TFLOP/s BF16 peak, linear layers only). Pick a model, a context length and a tier.");
+    const model = select(C.TIER_MODELS.map((m) => [m.id, m.name]), "toy7b");
+    const tokens = num(100000, 1, 10000000);
+    const tier = select(C.TIER_GBS.map((t) => [t.g, `${t.g} · ${t.name} (${fmt(t.gbs)} GB/s)`]).concat([["custom", "Custom bandwidth"]]), "G2");
+    const gbs = num(64, 0.01, 100000, 0.01);
+    w.appendChild(el("div", { class: "row" }, [field("Model", model), field("Context tokens", tokens), field("Tier", tier), field("Link GB/s", gbs)]));
+    const [s1, o1] = stat("KV to bring back"), [s2, o2] = stat("Load time"), [s3, o3] = stat("Recompute time");
+    const [s4, o4] = stat("Winner"), [s5, o5] = stat("Crossover bandwidth"), [s6, o6] = stat("KVPR: recompute share");
+    w.appendChild(el("div", { class: "out" }, [s1, s2, s3, s4, s5, s6]));
+    const bars = el("div", { class: "lv-bars" });
+    w.appendChild(bars);
+    const note = el("p", { class: "log", "aria-live": "polite" });
+    w.appendChild(note);
+    const ms = (x) => (x >= 1 ? fmt(x, 2) + " s" : fmt(x * 1e3, 1) + " ms");
+    function update() {
+      const m = C.TIER_MODELS.find((x) => x.id === model.value), T = Math.max(1, Math.round(+tokens.value) || 1), B = +gbs.value;
+      if (!(B > 0)) return;
+      const r = C.tierChoice(m.bpt, m.active, PEAK, T, B), k = C.kvprSplit(r.recPerTok, r.loadPerTok, T);
+      o1.textContent = fmt(r.kvBytes / 1e9, 2) + " GB"; o2.textContent = ms(r.loadS); o3.textContent = ms(r.recomputeS);
+      o4.textContent = r.winner === "load" ? "load it" : "recompute it";
+      o5.textContent = fmt(r.crossoverGbs, 2) + " GB/s";
+      o6.textContent = `${fmt(100 * k.frac, 1)} % → ${ms(k.timeS)}`;
+      const top = Math.max(r.loadS, r.recomputeS);
+      bars.replaceChildren(
+        hbar("load (ms)", r.loadS * 1e3, top * 1e3, "--ie-memory"),
+        hbar("recompute (ms)", r.recomputeS * 1e3, top * 1e3, "--ie-compute"),
+        hbar("KVPR overlap (ms)", k.timeS * 1e3, top * 1e3, "--ie-shared"));
+      note.textContent = `${fmt(T)} tokens × ${fmt(m.bpt)} B = ${fmt(r.kvBytes / 1e9, 2)} GB. Loading at ${fmt(B, 2)} GB/s takes ${ms(r.loadS)}; recomputing ` +
+        `${fmt(T)} × 2 × ${fmt(m.active / 1e9, 1)}B FLOPs at 989 TFLOP/s takes ${ms(r.recomputeS)}. ` +
+        (r.winner === "load" ? `Any link faster than ${fmt(r.crossoverGbs, 2)} GB/s beats recomputing, so load.` : `The link is below the ${fmt(r.crossoverGbs, 2)} GB/s crossover, so recompute (or split the work, KVPR).`) +
+        " Real prefill runs below peak, so real recompute is slower and loading wins more often than this.";
+    }
+    tier.addEventListener("change", () => { const t = C.TIER_GBS.find((x) => x.g === tier.value); if (t) gbs.value = t.gbs; update(); });
+    gbs.addEventListener("input", () => { tier.value = "custom"; update(); });
+    model.addEventListener("change", update); tokens.addEventListener("input", update);
+    update();
+    root.appendChild(w);
+  }
+
   const WIDGETS = { kvcalc, allocator, prefix: prefixsim, batching, specdec, memmap, mlacalc, mlatape, mlarace, mlatoy, ropedial,
     "naive-vs-cached": naivecached, "roofline-play": rooflineplay, "latency-budget": latency, memhier,
-    "gqa-diversity": gqadiversity };
+    "gqa-diversity": gqadiversity, tierchoice };
   function mount() {
     document.querySelectorAll("[data-widget]").forEach((n) => {
       if (n.dataset.mounted) return;

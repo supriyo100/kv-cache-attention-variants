@@ -104,3 +104,44 @@ test("K10 prefix preset: 3 users x (100 shared + 50 own) -> 450 vs 250 slots", (
   const big = C.prefixShare(2000, 50, 200, 16);
   assert.deepEqual([big.blocksNo, big.blocksShare], [6900, 775]);
 });
+
+// ---- K15 (Task 9). Python mirror: tests/test_tiers.py runs these functions against tiers.py.
+const byId = (id) => C.TIER_MODELS.find((m) => m.id === id);
+
+test("K15 crossover bandwidth on an H100: 38.7 / 8.1 / 2.3 / 0.94 GB/s", () => {
+  const x = (id) => C.tierChoice(byId(id).bpt, byId(id).active, 989, 1, 1).crossoverGbs;
+  assert.equal(x("llama2-7b").toFixed(1), "38.7");
+  assert.equal(x("llama3-8b").toFixed(1), "8.1");
+  assert.equal(x("llama3-70b").toFixed(1), "2.3");
+  assert.equal(x("deepseek-v3").toFixed(2), "0.94");
+  assert.equal(x("toy7b").toFixed(2), "4.63");
+});
+
+test("K15 toy 100K over PCIe Gen5: 6.55 GB, 102 ms to load, 1.42 s to recompute", () => {
+  const r = C.tierChoice(65536, 7e9, 989, 100000, 64);
+  assert.equal(r.kvBytes, 6553600000);
+  assert.equal(Math.round(r.loadS * 1000), 102);
+  assert.equal(r.loadS.toFixed(4), "0.1024");
+  assert.equal(r.recomputeS.toFixed(2), "1.42");
+  assert.equal(r.winner, "load");
+  assert.equal(C.tierChoice(65536, 7e9, 989, 100000, 2).winner, "recompute");   // G4
+  assert.equal(C.tierChoice(65536, 7e9, 989, 100000, 7).winner, "load");        // G3
+});
+
+test("K15 KVPR split, Llama-3-8B, 32K tokens over PCIe: 3,682 recomputed (11.2 %)", () => {
+  const m = byId("llama3-8b"), r = C.tierChoice(m.bpt, m.active, 989, 32768, 64);
+  const k = C.kvprSplit(r.recPerTok, r.loadPerTok, 32768);
+  assert.equal(k.r, 3682);
+  assert.equal((100 * k.frac).toFixed(1), "11.2");
+  assert.equal((k.timeS * 1e3).toFixed(1), "59.6");
+  assert.equal((k.loadOnlyS * 1e3).toFixed(1), "67.1");
+  assert.ok(k.timeS <= k.loadOnlyS && k.timeS <= k.recomputeOnlyS);
+});
+
+test("K15 tier list: K04's six rows unchanged, G1-G4 marked, networked storage added", () => {
+  assert.equal(C.TIERS.length, 6);
+  assert.equal(C.TIERS_G.length, 7);
+  assert.deepEqual(C.TIERS_G.filter((t) => t.g).map((t) => t.g), ["G1", "G2", "G3", "G4"]);
+  assert.equal(C.TIERS.some((t) => "g" in t), false);
+  assert.deepEqual(C.TIER_GBS.map((t) => t.gbs), [3350, 64, 7, 2]);
+});

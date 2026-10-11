@@ -241,7 +241,7 @@ drops after a template change is the classic symptom of a new novel token near t
 - **Eviction thrash.** If the hot prefixes don't fit in the pool, LRU evicts what is about to be
   reused.
 - **Routing.** With several replicas, a prefix cache only helps if the request lands on the
-  replica that holds the prefix (cache-aware routing, K16).
+  replica that holds the prefix (cache-aware routing, [K16](16-kv-across-machines.md)).
 - **Isolation.** A hit makes TTFT faster, and that timing leaks. Multi-tenant deployments isolate
   caches per tenant, for example by mixing a per-tenant salt into the block hash.
 
@@ -256,7 +256,7 @@ drops after a template change is the classic symptom of a new novel token near t
 - **A cache outside the engine.** [LMCache](../../sota/hybrid-memory.md#lmcache) stores KV in CPU,
   storage or remote tiers and shares it across engines and queries.
 - **A cache across the cluster.** [Mooncake](../../sota/hybrid-memory.md#mooncake) pools the spare
-  DRAM and SSD of a GPU cluster and schedules requests to where their prefix lives (K16).
+  DRAM and SSD of a GPU cluster and schedules requests to where their prefix lives ([K16](16-kv-across-machines.md)).
 - **Agent-aware eviction.** [KVFlow](../../sota/index.md#advanced) replaces LRU with "steps until
   this agent runs again" and prefetches the next agent's prefix.
 

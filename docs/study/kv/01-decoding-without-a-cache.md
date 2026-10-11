@@ -227,7 +227,7 @@ state, at a price in recall. [K08 · Replace the cache with a state](08-state-in
     model on a CPU but the gain disappears on CUDA: device transfers and launch overhead dwarf the
     saved work. At serving scale the cache always wins for decode. The trade-off comes back later
     in a different form: is it cheaper to recompute a cached prefix or to load it from a slower
-    tier? That is the recompute-versus-load question of K15 (coming soon); the research cards are in
+    tier? That is the recompute-versus-load question of [K15](15-offloading-and-tiers.md); the research cards are in
     [Hybrid memory](../../sota/hybrid-memory.md).
 
 ??? question "Your colleague says the cache makes decode O(1) per step. What is wrong?"

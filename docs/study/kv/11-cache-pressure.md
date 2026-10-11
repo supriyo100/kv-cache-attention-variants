@@ -83,7 +83,7 @@ so *T* = 2,200 tokens of context.
 4. **Which way the length tilts it.** Both costs above grow linearly with *T*, so in this simple
    model *T* cancels. Attention adds a term that grows like *T*² to recompute but not to swap, and
    each transfer has a fixed setup cost. So recompute wins for short contexts or slow links, and
-   swap for long ones. K15 computes the crossover properly.
+   swap for long ones. [K15](15-offloading-and-tiers.md) computes the crossover properly.
 
 **Now you try.** vLLM's token budget depends on the GPU and the entry point. `vllm serve` on an
 H100 defaults to 8,192 tokens per iteration; on an A100 or a GPU under 70 GiB it defaults to 2,048.
@@ -269,7 +269,7 @@ pipeline parallelism.
 - **Unbounded queues.** Past saturation, TTFT grows without limit. Rejecting early (HTTP 429) is a
   feature.
 - **Prefill bursts.** A burst of 100K-token prompts can fill the chunk budget for seconds.
-  Disaggregating prefill from decode is the structural fix (K16).
+  Disaggregating prefill from decode is the structural fix ([K16](16-kv-across-machines.md#the-mechanism)).
 
 ## Where research is going
 
@@ -279,7 +279,7 @@ pipeline parallelism.
 - **Offload to cut queueing.** [LayerKV](../../sota/hybrid-memory.md#layerkv) offloads layers of
   the cache so requests wait less for blocks.
 - **Recompute part, transfer the rest.** [KVPR](../../sota/hybrid-memory.md#kvpr) splits a
-  request's KV into a part to recompute and a part to load, so both run at once (K15).
+  request's KV into a part to recompute and a part to load, so both run at once ([K15](15-offloading-and-tiers.md#the-mechanism)).
 - **Reject early, place well.** [Mooncake](../../sota/hybrid-memory.md#mooncake) predicts load and
   rejects requests it can't serve within SLO, instead of preempting later (K16).
 

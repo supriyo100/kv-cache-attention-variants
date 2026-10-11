@@ -2,7 +2,9 @@
    latency-budget, the memory-hierarchy figure) and the K05-K10 additions (gqa-diversity, the
    allocator and prefix presets). No DOM.
    Browser: window.IEKv. Node: require() (tests/js/kv-core.test.cjs).
-   Python mirror: tests/test_kv_track_numbers.py (K01, K04, K05, K09, K10 sections); keep them in sync. */
+   K15 adds the G1-G4 tier list and the recompute-or-load maths (tierChoice, kvprSplit).
+   Python mirror: tests/test_kv_track_numbers.py (K01, K04, K05, K09, K10 sections) and
+   tests/test_tiers.py (K15, run against src/inference_lab/tiers.py); keep them in sync. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -56,6 +58,50 @@
     { name: "NVMe SSD", where: "local disk", cap: "~TBs", bw: "a few GB/s" },
   ];
 
+  // K15: the same ladder with Kiely's storage levels (Inference Engineering §5.3.2) marked and the
+  // fourth level, networked storage, added. K04 keeps rendering TIERS unchanged.
+  const G_LEVEL = { "HBM (the GPU's VRAM)": "G1", "Host DRAM": "G2", "NVMe SSD": "G3" };
+  const TIERS_G = TIERS.map((t) => Object.assign({}, t, G_LEVEL[t.name] ? { g: G_LEVEL[t.name] } : {})).concat([
+    { name: "Networked storage", where: "another machine", cap: "~10s of TB", bw: "~GB/s", g: "G4" },
+  ]);
+
+  // K15. Models for the tier widget: KV bytes per token (BF16/FP16) and active parameters.
+  // Same values as src/inference_lab/kv_math.py (tests/test_tiers.py checks them).
+  const TIER_MODELS = [
+    { id: "toy7b", name: "Toy 7B (GQA, 65,536 B/token)", bpt: 65536, active: 7e9 },
+    { id: "llama2-7b", name: "Llama-2-7B (MHA)", bpt: 524288, active: 6.7e9 },
+    { id: "llama3-8b", name: "Llama-3-8B (GQA)", bpt: 131072, active: 8e9 },
+    { id: "llama3-70b", name: "Llama-3-70B (GQA)", bpt: 327680, active: 70.6e9 },
+    { id: "deepseek-v3", name: "DeepSeek-V3 (MLA, 37B active)", bpt: 70272, active: 37e9 },
+  ];
+  // K15. Bandwidths to the GPU, GB/s: the representative figures of tiers.TIERS.
+  const TIER_GBS = [
+    { g: "G1", name: "GPU HBM (H100)", gbs: 3350 },
+    { g: "G2", name: "CPU DRAM over PCIe Gen5 x16", gbs: 64 },
+    { g: "G3", name: "Local NVMe SSD", gbs: 7 },
+    { g: "G4", name: "Networked storage", gbs: 2 },
+  ];
+
+  // K15. Bring back the KV of `tokens` cached tokens: load it over a gbs GB/s link, or recompute it
+  // at peak (2 * active FLOPs per token, linear layers only). Mirrors tiers.load_s_per_token,
+  // recompute_s_per_token and crossover_gbs.
+  function tierChoice(bpt, active, peakTflops, tokens, gbs) {
+    const recPerTok = (2 * active) / (peakTflops * 1e12);          // s per token
+    const loadPerTok = bpt / (gbs * 1e9);
+    const crossoverGbs = bpt / recPerTok / 1e9;
+    const loadS = tokens * loadPerTok, recomputeS = tokens * recPerTok;
+    return { kvBytes: bpt * tokens, loadS, recomputeS, crossoverGbs, recPerTok, loadPerTok,
+      winner: gbs > crossoverGbs ? "load" : "recompute" };
+  }
+
+  // K15. KVPR (simplified): recompute the first r tokens while the other T - r stream in, with r
+  // chosen so both finish together: r = T b / (a + b). Mirrors tiers.kvpr_split and pipeline_s.
+  function kvprSplit(recPerTok, loadPerTok, tokens) {
+    const r = Math.round((tokens * loadPerTok) / (recPerTok + loadPerTok));
+    const pipe = (k) => Math.max(k * recPerTok, (tokens - k) * loadPerTok);
+    return { r, frac: r / tokens, timeS: pipe(r), loadOnlyS: pipe(0), recomputeOnlyS: pipe(tokens) };
+  }
+
   // K05. softmax of a list of numbers (max-subtracted, so large scores don't overflow).
   function softmax(xs) {
     const m = Math.max(...xs), e = xs.map((x) => Math.exp(x - m)), z = e.reduce((a, b) => a + b, 0);
@@ -101,5 +147,6 @@
     };
   }
 
-  return { naiveVsCached, roofline, latencyBudget, TIERS, softmax, gqaRows, kvBytes, pagedSlots, prefixShare };
+  return { naiveVsCached, roofline, latencyBudget, TIERS, TIERS_G, TIER_MODELS, TIER_GBS, tierChoice, kvprSplit,
+    softmax, gqaRows, kvBytes, pagedSlots, prefixShare };
 });

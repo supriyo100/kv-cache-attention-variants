@@ -21,7 +21,7 @@ reused across requests. The recurring trick is overlap. If the next layer's KV a
 while the GPU is still busy with this layer, the move costs nothing.
 
 The cost is bandwidth and complexity. The link between host and GPU is far slower than
-HBM (K15 works out by how much). Any byte that has to cross the link at the wrong moment stalls decode. So
+HBM ([K15](../study/kv/15-offloading-and-tiers.md) works out by how much). Any byte that has to cross the link at the wrong moment stalls decode. So
 these systems are only as good as their prediction of what is needed next (InfiniGen, CLO),
 their balance of transfer against compute (LayerKV, KVPR), or the reuse they find
 (Mooncake, LMCache). They also need hardware: lots of host memory, fast links, sometimes special
@@ -53,7 +53,7 @@ SSDs.
 
 **Breaks when:** the rehearsal misses a token the real query needs; accuracy then depends on how much you prefetch. Without spare host memory and PCIe bandwidth there is nothing to offload into.
 
-**Learn the base idea:** K15 · Offloading and memory tiers (coming soon)
+**Learn the base idea:** [K15 · Offloading and memory tiers](../study/kv/15-offloading-and-tiers.md)
 
 ### LayerKV: offload whole layers to cut queueing {#layerkv}
 
@@ -67,7 +67,7 @@ SSDs.
 
 **Breaks when:** the bottleneck is not queueing. If prefill is short or memory is plentiful, there's no wait to remove, and the transfers only add traffic.
 
-**Learn the base idea:** K15 · Offloading and memory tiers (coming soon)
+**Learn the base idea:** [K15 · Offloading and memory tiers](../study/kv/15-offloading-and-tiers.md)
 
 ### KVPR: recompute part, transfer the rest {#kvpr}
 
@@ -81,7 +81,7 @@ SSDs.
 
 **Breaks when:** the GPU has no spare compute (large batches already saturate it), or the link is fast enough that transfer alone keeps up.
 
-**Learn the base idea:** K15 · Offloading and memory tiers (coming soon)
+**Learn the base idea:** [K15 · Offloading and memory tiers](../study/kv/15-offloading-and-tiers.md)
 
 ### CLO (now LiteCache): reuse when the query hasn't moved {#clo}
 
@@ -95,7 +95,7 @@ SSDs.
 
 **Breaks when:** the query jumps (topic shifts, retrieval-heavy steps), so reuse misses and every step fetches. It relies on top-k attention being an acceptable approximation.
 
-**Learn the base idea:** K15 · Offloading and memory tiers (coming soon)
+**Learn the base idea:** [K15 · Offloading and memory tiers](../study/kv/15-offloading-and-tiers.md)
 
 ### Oneiros: lend weight memory to the cache {#oneiros}
 
@@ -109,7 +109,7 @@ SSDs.
 
 **Breaks when:** the CPU–GPU link is ordinary PCIe. Streaming weights back in time needs the very high bandwidth of a coherent superchip link.
 
-**Learn the base idea:** K15 · Offloading and memory tiers (coming soon)
+**Learn the base idea:** [K15 · Offloading and memory tiers](../study/kv/15-offloading-and-tiers.md)
 
 ### INF2 (now HILOS): attention next to the SSD {#inf2}
 
@@ -123,7 +123,7 @@ SSDs.
 
 **Breaks when:** you don't have computational SSDs, or you need low latency. It targets throughput for offline batches.
 
-**Learn the base idea:** K15 · Offloading and memory tiers (coming soon)
+**Learn the base idea:** [K15 · Offloading and memory tiers](../study/kv/15-offloading-and-tiers.md)
 
 ### Mooncake: a cache pool across the cluster {#mooncake}
 
@@ -137,7 +137,7 @@ SSDs.
 
 **Breaks when:** requests share little. A pool only pays when prefixes are reused, and the network must move KV faster than prefill would recompute it.
 
-**Learn the base idea:** K16 · KV across machines (coming soon)
+**Learn the base idea:** [K16 · KV across machines](../study/kv/16-kv-across-machines.md)
 
 ### LMCache: a KV layer outside the engine {#lmcache}
 
@@ -151,4 +151,4 @@ SSDs.
 
 **Breaks when:** prompts are rewritten between calls. Truncating or reordering context breaks prefix matches, and reuse disappears.
 
-**Learn the base idea:** K16 · KV across machines (coming soon)
+**Learn the base idea:** [K16 · KV across machines](../study/kv/16-kv-across-machines.md)
