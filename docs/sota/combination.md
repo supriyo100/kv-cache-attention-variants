@@ -25,6 +25,10 @@ tokens are then the only ones kept. Each method also brings its own tuning knobs
 interesting operating points are narrow. These designs pay off when one constraint is extreme:
 one consumer GPU, a 128K context on that same GPU, or a batch size far beyond what HBM holds.
 
+[K17 · Choosing a strategy](../study/kv/17-choosing-a-strategy.md#how-combinations-interact) works
+the two interactions that matter most in practice: stacked lossy methods compound their error, and
+quantizing before offloading multiplies what each byte over the link is worth.
+
 ### FlexGen: place everything, then compress it {#flexgen}
 
 **Paper:** Sheng et al., 2023 · [arXiv 2303.06865](https://arxiv.org/abs/2303.06865) · code [FMInference/FlexLLMGen](https://github.com/FMInference/FlexLLMGen)

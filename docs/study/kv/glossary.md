@@ -214,3 +214,39 @@ Context parallelism (also: CP; sometimes called sequence parallelism, as in Deep
 :   Splitting one sequence's tokens, and their KV, over several GPUs. Ring attention is one way
     to do it: prefill passes K/V blocks round a ring. Decode exchanges partial outputs instead.
     Not Megatron's sequence parallelism, which splits activations, not the KV. [K16](16-kv-across-machines.md#work-it-by-hand)
+
+## Running it in production
+
+Order of reach
+:   The order to try KV levers in: the architecture you have, then lossless memory management
+    (paging, prefix reuse, scheduling), then tiers, and only then lossy methods behind an eval
+    gate. [K17](17-choosing-a-strategy.md#the-order-of-reach)
+
+Tiers of cost (serving-only, uptraining, new architecture)
+:   What a lever costs to adopt: (a) an engine setting, (b) converting a checkpoint and briefly
+    retraining it (GQA, MLA), (c) a new model family (hybrids). Not the G1–G4 memory tiers.
+    [K17](17-choosing-a-strategy.md#three-tiers-of-cost)
+
+Lossless, lossy
+:   A lossless method changes where or when KV bytes live, never their values, so outputs are
+    unchanged (paging, prefix reuse, offload). A lossy one changes or drops bytes (quantization,
+    eviction, low rank) and can change an answer. [K17](17-choosing-a-strategy.md#intuition-first)
+
+Eval gate
+:   The check a lossy method must pass before users see it: perplexity, public benchmarks and your
+    own product evals, each against the unmodified baseline, at the context lengths you serve.
+    [K17](17-choosing-a-strategy.md#in-production)
+
+KV cache usage, prefix hit rate
+:   The fill level of the engine's KV pool, and the share of prompt tokens served from the prefix
+    cache. Usage near 100% is a problem only when the queue grows with it.
+    [K18](18-production-runbook.md#metrics)
+
+GPU utilization (nvidia-smi)
+:   The share of time any kernel was running, not the share of compute used. A memory-bound decode
+    can show low utilization at full HBM bandwidth and be perfectly healthy.
+    [K18](18-production-runbook.md#intuition-first)
+
+Goodput
+:   Requests (or tokens) per second that meet both the TTFT and the TPOT targets. The throughput
+    that counts. [K18](18-production-runbook.md#where-research-is-going)

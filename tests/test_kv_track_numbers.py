@@ -1081,3 +1081,110 @@ def test_k15_sota_map_card_llama3_8b_4k():
     assert K.kv_cache_bytes(m, t) == 512 * MiB
     assert round(t * tiers.load_s_per_token(m, 64.0) * 1e3, 1) == 8.4
     assert round(t * tiers.recompute_s_per_token(m, K.H100_SXM) * 1e3) == 66
+
+
+# K17 · Choosing a strategy
+def test_k17_doc_qa_llama3_70b_on_8_h100():
+    m, h = K.LLAMA3_70B, K.H100_SXM
+    assert K.weight_bytes(m) / 1e9 == 141.2 and round(K.weight_bytes(m) / 8 / 1e9, 2) == 17.65
+    assert K.kv_bytes_per_token(m) == 327_680 and K.kv_bytes_per_token(m, "fp8") == 163_840
+    assert round(K.kv_cache_bytes(m, 131_072) / 1e9, 2) == 42.95
+    assert round(0.9 * 640 - K.weight_bytes(m) / 1e9, 1) == 434.8              # K03's 10% reserve
+    bf16 = K.max_concurrent_tokens(m, h, n_gpus=8)
+    fp8 = K.max_concurrent_tokens(m, h, n_gpus=8, kv_dtype="fp8")
+    assert (bf16, fp8) == (1_326_904, 2_653_808)
+    assert (bf16 // 131_072, fp8 // 131_072) == (10, 20)
+    assert (16 - 1) * K.kv_bytes_per_token(m) == 4_915_200                      # worst-case tail, block 16
+    assert 131_072**2 * 2 == 34_359_738_368                                     # one head's T x T scores, BF16
+    for batch, dtype in ((10, "bf16"), (20, "fp8")):                            # TPOT floor, 8 x 3.35 TB/s
+        _, q = K.step_cost(m, batch, 1, 131_072, kv_dtype=dtype)
+        assert round(q / (8 * h.bandwidth_tbs * 1e12) * 1e3, 1) == 21.3
+    assert round(disagg.prefill_time(m, h, 131_072), 1) == 41.5
+    assert round(disagg.prefill_time(m, h, 131_072) / 8, 2) == 5.19              # ideal TP-8 split, at peak
+    # now you try: 40 documents
+    assert round(40 * K.kv_cache_bytes(m, 131_072) / 1e9) == 1_718
+    assert round(40 * K.kv_cache_bytes(m, 131_072, "fp8") / 1e9) == 859
+    assert (-(-40 // (bf16 // 131_072)), -(-40 // (fp8 // 131_072))) == (4, 2)   # nodes of 8 H100s
+
+
+def test_k17_support_bot_shared_system_prompt():
+    per = K.kv_bytes_per_token(K.LLAMA3_8B)
+    assert 2_000 * per == 262_144_000 and 2_000 * per / MiB == 250
+    assert round(1_000 * 2_000 * per / GiB, 1) == 244.1 and 3 * 80e9 < 1_000 * 2_000 * per < 4 * 80e9
+    assert round(K.linear_flops(K.LLAMA3_8B, 2_000) / (K.H100_SXM.bf16_tflops * 1e12) * 1e3, 1) == 32.4
+
+
+def test_k17_edge_8b_on_a_24gb_card():
+    m = K.LLAMA3_8B
+    assert K.weight_bytes(m) / 1e9 == 16.0
+    free = 0.9 * 24 - K.weight_bytes(m) / 1e9
+    assert round(free, 1) == 5.6
+    kivi = quant.bytes_per_elem(2, 32) * 2 * m.layers * m.kv_heads * m.head_dim   # 3 effective bits
+    assert kivi == 24_576
+    assert int(round(free, 1) * 1e9 // K.kv_bytes_per_token(m)) == 42_724
+    assert int(round(free, 1) * 1e9 // kivi) == 227_864
+    assert round(K.kv_cache_bytes(m, 131_072) / 1e9, 1) == 17.2 and round(131_072 * kivi / 1e9, 2) == 3.22
+    assert round(K.kv_bytes_windowed(m, 131_072, 4_096) / 1e9, 3) == 0.537
+    assert round(4_096 * kivi / 1e6, 1) == 100.7
+
+
+def test_k17_quantize_then_offload_moves_fewer_bytes():
+    ms = {d: round(100_000 * tiers.load_s_per_token(TOY7B, 64.0, d) * 1e3, 1) for d in ("fp16", "fp8", "int4")}
+    assert ms == {"fp16": 102.4, "fp8": 51.2, "int4": 25.6}
+
+
+# K18 · Production runbook
+def test_k18_capacity_check_a100_40gb():
+    w = K.weight_bytes(TOY7B, "fp16") / 1e9
+    one = K.kv_cache_bytes(TOY7B, 100_000, "fp16") / 1e9
+    work = 1.5 + 1.0 + 1.5                                                     # vram_budget_a100.svg
+    assert (w, round(one, 2), work) == (14.0, 6.55, 4.0)
+    assert round(w + one + work, 2) == 24.55 and w + one + work < 40
+    assert round(4 * one, 1) == 26.2 and round(w + 4 * one, 1) == 40.2 and round(w + 4 * one + work, 1) == 44.2
+    # fixes, batch 4 at 100K
+    fp8 = K.kv_cache_bytes(TOY7B, 100_000, "fp8") / 1e9
+    assert K.kv_bytes_per_token(TOY7B, "fp8") == 32_768
+    assert round(fp8, 2) == 3.28 and round(4 * fp8, 1) == 13.1 and round(w + 4 * fp8 + work, 1) == 31.1
+    gqa2 = K.kv_bytes_per_token_variant(TOY7B, "gqa", "fp16", groups=2) * 100_000 / 1e9
+    assert K.kv_bytes_per_token_variant(TOY7B, "gqa", "fp16", groups=2) == 16_384
+    assert round(gqa2, 2) == 1.64 and round(4 * gqa2, 2) == 6.55 and round(w + 4 * gqa2 + work, 1) == 24.6
+    room = 40 - w - work
+    assert room == 22.0 and int(room // one) == 3
+    assert round(w + 3 * one + work, 1) == 37.7 and round(3 * one, 1) == 19.7
+    assert round(w + one + work, 1) == 24.6 and round(40 - (w + one + work), 2) == 15.45
+    # now you try: 32K requests
+    k32 = K.kv_cache_bytes(TOY7B, 32_768, "fp16") / 1e9
+    assert round(k32, 2) == 2.15 and int(room // k32) == 10
+    k32f = K.kv_cache_bytes(TOY7B, 32_768, "fp8") / 1e9
+    assert round(k32f, 2) == 1.07 and int(room // k32f) == 20
+    assert round(100_000 * tiers.load_s_per_token(TOY7B, 32.0, "fp16") * 1e3, 1) == 204.8   # PCIe Gen4 x16
+
+
+def test_k18_gpu_util_35_hbm_90():
+    f, q = K.step_cost(K.LLAMA3_8B, 64, 1, 4096)
+    ai = f / q
+    assert round(ai, 1) == 23.1 and round(100 * ai / K.H100_SXM.ridge_bf16, 1) == 7.8
+    assert round(K.H100_SXM.ridge_bf16) == 295
+
+
+CAP_TOKENS = 32_768                                                            # capstone: average session
+
+
+def test_k18_capstone_reference_design():
+    m, h = K.LLAMA3_70B, K.H100_SXM
+    s = K.kv_cache_bytes(m, CAP_TOKENS)
+    assert s == 10_737_418_240 and round(s / 1e9, 2) == 10.74
+    per_node = {d: K.max_concurrent_tokens(m, h, n_gpus=8, kv_dtype=d) // CAP_TOKENS for d in ("bf16", "fp8")}
+    assert per_node == {"bf16": 40, "fp8": 80}
+    assert (2 * per_node["bf16"], 2 * per_node["fp8"]) == (80, 160)
+    assert round(200 * s / 1e12, 2) == 2.15 and round(200 * K.kv_cache_bytes(m, CAP_TOKENS, "fp8") / 1e12, 2) == 1.07
+    assert round((200 - 80) * s / 2 / 1e12, 2) == 0.64                          # parked in G2 per node, BF16
+    assert (200 - 80) * s / 2 / 1e9 < {t.name: t.capacity_gb for t in tiers.TIERS}["G2"]   # ~1 TB host
+    reload = s / 8 / 64e9                                                      # TP-8: each GPU reloads 1/8 over its own link
+    assert round(reload * 1e3, 1) == 21.0
+    assert round(disagg.prefill_time(m, h, CAP_TOKENS) / 8, 2) == 0.76           # a full miss, ideal TP-8, at peak
+    new = K.roofline_time(*K.step_cost(m, 1, 1_024, CAP_TOKENS), h)[0] / 8
+    assert round(new * 1e3, 1) == 29.4                                          # a hit: prefill only the new 1,024 tokens
+    assert round(tiers.crossover_gbs(m, h), 1) == 2.3
+    _, q = K.step_cost(m, 40, 1, CAP_TOKENS)
+    assert round(q / (8 * h.bandwidth_tbs * 1e12) * 1e3, 1) == 21.3              # TPOT floor, 40 sessions decoding

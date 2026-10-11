@@ -68,8 +68,8 @@ there.
 | **New attention** | — | Grouping and sharing: [MQA/GQA](new-attention.md#gqa) (K05), [MLA](new-attention.md#mla), [decoupled RoPE](new-attention.md#decoupled-rope), [partial RoPE](new-attention.md#partial-rope) (K06), [CLA](new-attention.md#cla), [YOCO](new-attention.md#yoco), [NoPE + RoPE](new-attention.md#nope-rope) (K07). Non-transformer: [linear](new-attention.md#linear-attention), [log-linear](new-attention.md#log-linear), [local linear](new-attention.md#local-linear), [Kimi Linear](new-attention.md#kimi-linear) (K08) | — |
 | **Combinations** | [Q-Hitter](combination.md#q-hitter) (selection + quantization, K12–K13); the token half of [ShadowKV](combination.md#shadowkv) (low rank, K14) and [TailorKV](combination.md#tailorkv) (quantization, K13) | — | [FlexGen](combination.md#flexgen) (placement + 4-bit, K15); the system half of ShadowKV and TailorKV (offloading, K15) |
 
-Choosing among the cells for a workload is the subject of K17 · Choosing a strategy (coming
-soon), and operating the result is K18 · Production runbook and capstone (coming soon). Both draw
+Choosing among the cells for a workload is the subject of [K17 · Choosing a strategy](../study/kv/17-choosing-a-strategy.md),
+and operating the result is [K18 · Production runbook and capstone](../study/kv/18-production-runbook.md). Both draw
 on [Which method for which workload](scenarios.md).
 
 **The two taxonomies disagree on PagedAttention.** The survey files it under hybrid memory, next

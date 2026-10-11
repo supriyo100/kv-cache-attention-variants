@@ -16,6 +16,9 @@ The recommendations follow §5 of the survey by Xu, Khaira and Singh
 ([arXiv 2603.20397](https://arxiv.org/abs/2603.20397)). The reasons are in our words, and each
 method links to its card, where the figures its paper reports are checked against its abstract.
 The flowchart at the end turns the eight sections into questions you can ask in order.
+[K17 · Choosing a strategy](../study/kv/17-choosing-a-strategy.md) walks three workloads through
+these boxes with numbers, and [K18 · Production runbook and capstone](../study/kv/18-production-runbook.md)
+covers the knobs, metrics and incidents once one is running.
 
 ## S1 · One very long request (over a million tokens) {#s1}
 
@@ -153,6 +156,8 @@ superchip link becomes transfer-bound over ordinary PCIe.
 
 Ask the questions top to bottom. A "yes" to retraining doesn't end the walk: the model you train
 still has to be served, so continue down the "no" path for serving.
+For the arithmetic behind each question (the 10-step triage, the order of reach and the three tiers
+of cost), see [K17](../study/kv/17-choosing-a-strategy.md#work-it-by-hand).
 
 ```mermaid
 flowchart TD

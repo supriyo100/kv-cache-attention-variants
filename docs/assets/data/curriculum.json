@@ -61,10 +61,10 @@
     {"id": "K16", "level": "L4", "kind": "module", "status": "published", "title": "KV across machines", "page": "study/kv/16-kv-across-machines.md", "minutes": 45, "prereqs": ["K15"],
      "objectives": ["Compare KV transfer time with prefill time for prefill/decode disaggregation", "Compare round-robin and cache-aware routing by hit rate", "Read a hit-rate-versus-capacity curve to size a cache budget"],
      "questions": ["Q43", "Q48", "Q62"], "sota": ["sota/hybrid-memory.md"]},
-    {"id": "K17", "level": "L5", "kind": "module", "status": "planned", "title": "Choosing a strategy", "page": "study/kv/17-choosing-a-strategy.md", "minutes": 40, "prereqs": ["K12", "K13", "K15"],
+    {"id": "K17", "level": "L5", "kind": "module", "status": "published", "title": "Choosing a strategy", "page": "study/kv/17-choosing-a-strategy.md", "minutes": 40, "prereqs": ["K12", "K13", "K15"],
      "objectives": ["Map a workload to one of the survey's eight scenarios", "Combine methods and predict how they interact", "Reject a lossy method for an accuracy-critical workload, with a reason"],
      "questions": ["Q47", "Q50", "Q62", "Q63"], "sota": ["sota/scenarios.md", "sota/combination.md"]},
-    {"id": "K18", "level": "L5", "kind": "module", "status": "planned", "title": "Production runbook and capstone", "page": "study/kv/18-production-runbook.md", "minutes": 60, "prereqs": ["K16", "K17"],
+    {"id": "K18", "level": "L5", "kind": "module", "status": "published", "title": "Production runbook and capstone", "page": "study/kv/18-production-runbook.md", "minutes": 60, "prereqs": ["K16", "K17"],
      "objectives": ["Set an engine's KV knobs: memory fraction, block size, KV dtype, prefix caching, chunked prefill", "Read the KV metrics that predict an incident", "Debug three incidents: long-context OOM, TTFT spikes after a deploy, quality drop after KV quantization", "Design and defend a KV strategy for the capstone workload"],
      "questions": ["Q27", "Q33", "Q34", "Q49", "Q51", "Q57", "Q61"], "sota": ["sota/scenarios.md"]}
   ]

@@ -135,6 +135,9 @@ nav:
       - "Level 4 · Beyond one GPU's memory":
           - "K15 · Offloading and memory tiers": study/kv/15-offloading-and-tiers.md
           - "K16 · KV across machines": study/kv/16-kv-across-machines.md
+      - "Level 5 · Run it in production":
+          - "K17 · Choosing a strategy": study/kv/17-choosing-a-strategy.md
+          - "K18 · Production runbook and capstone": study/kv/18-production-runbook.md
       - "Deep dives and practice":
           - "RoPE by hand": study/rope_by_hand.md
           - "MLA by hand": study/mla_by_hand.md
