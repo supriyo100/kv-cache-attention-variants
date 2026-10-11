@@ -119,3 +119,11 @@ def test_sota_direction_pages_use_the_paper_card_format():
             for f in CARD_FIELDS:
                 assert f in c, f"{name} / {title}: missing {f}"
             assert re.search(r"\{#[a-z0-9-]+\}", title), f"{name} / {title}: needs an explicit anchor"
+
+
+def test_hub_can_be_completed_on_its_own_page():
+    # The map's "Continue" and K00 tile point at the hub itself; without a checkpoint there,
+    # K00 can never be marked done and every other module stays "prerequisites open".
+    hub = next(m for m in MODULES if m["kind"] == "hub")
+    text = (DOCS / hub["page"]).read_text(encoding="utf-8")
+    assert f'data-widget="checkpoint" data-module="{hub["id"]}"' in text

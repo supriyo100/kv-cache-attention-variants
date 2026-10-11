@@ -22,7 +22,22 @@
     document.dispatchEvent(new CustomEvent("ie-progress"));
   }
   const today = () => new Date().toISOString().slice(0, 10);
-  const href = (page) => ROOT + page.replace(/\.md$/, ".html");
+  const url = (page) => ROOT + page.replace(/\.md$/, ".html");
+  const here = (u) => new URL(u, location.href).pathname.replace(/index\.html$/, "");
+  // A link to the page already open (K00 lives on the hub) would only reload it; jump to that
+  // module's checkpoint instead, which every module page mounts.
+  const samePage = (page) => here(url(page)) === here(location.href);
+  const href = (page, id) => (id && samePage(page) ? "#ie-check-" + id : url(page));
+  // The theme's instant navigation swallows same-page hash clicks, so scroll by hand.
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="#ie-check-"]');
+    const t = a && document.getElementById(a.getAttribute("href").slice(1));
+    if (!t) return;
+    e.preventDefault();
+    e.stopPropagation();
+    history.replaceState(null, "", a.getAttribute("href"));
+    t.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, true);
   const byId = (c, id) => c.modules.find((m) => m.id === id);
   function el(tag, attrs, kids) {
     const n = document.createElement(tag);
@@ -47,7 +62,7 @@
       el("span", { class: "ie-tile__s", text: STATE_LABEL[s] })];
     return s === "planned"
       ? el("span", { class: "ie-tile is-planned", "aria-disabled": "true" }, kids)
-      : el("a", { class: "ie-tile is-" + s, href: href(m.page) }, kids);
+      : el("a", { class: "ie-tile is-" + s, href: href(m.page, m.id) }, kids);
   }
 
   function curriculumMap(root, c) {
@@ -64,7 +79,7 @@
         el("div", { class: "ie-bar", role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100,
           "aria-label": "Part 1 progress" }, [el("span", { style: `width:${pct}%` })]),
         el("p", { class: "ie-prog__pct", text: `${pct}% of published modules complete` }),
-        next ? el("a", { class: "md-button md-button--primary", href: href(next.page), text: `Continue: ${next.id} · ${next.title}` }) : el("span"),
+        next ? el("a", { class: "md-button md-button--primary", href: href(next.page, next.id), text: `Continue: ${next.id} · ${next.title}` }) : el("span"),
         ...c.levels.map((lv) => el("section", { class: "ie-level" }, [
           el("h3", { text: `${lv.id.replace("L", "Level ")} · ${lv.title}` }),
           el("p", { class: "ie-level__blurb", text: lv.blurb }),
@@ -93,7 +108,7 @@
       const ticks = p.objectives[id] || [];
       const pre = m.prereqs.map((q) => {
         const pm = byId(c, q);
-        return el("a", { class: "ie-pre" + (p.done[q] ? " is-done" : ""), href: href(pm.page), text: `${q} ${pm.title}` });
+        return el("a", { class: "ie-pre" + (p.done[q] ? " is-done" : ""), href: href(pm.page, q), text: `${q} ${pm.title}` });
       });
       root.replaceChildren(el("aside", { class: "ie-prog ie-ui", "aria-label": "Module progress" }, [
         el("p", { class: "ie-prog__meta", text: `${m.id} · ${m.level.replace("L", "Level ")} · about ${m.minutes} min` + (p.done[id] ? ` · completed ${p.done[id]}` : "") }),
@@ -114,13 +129,14 @@
       const n = (p.objectives[id] || []).filter(Boolean).length;
       const done = Boolean(p.done[id]);
       const next = P.nextModule(c, p);
+      root.id = "ie-check-" + id;
       root.replaceChildren(el("div", { class: "ie-prog ie-ui ie-check" }, [
         el("p", { text: `${n} of ${m.objectives.length} objectives ticked.` }),
         el("button", { type: "button", class: "md-button" + (done ? "" : " md-button--primary"),
           text: done ? `Completed ${p.done[id]} · undo` : `Mark ${m.id} complete`,
           onclick: () => save(P.setDone(load(), id, !done, today())) }),
-        done && next ? el("a", { class: "md-button", href: href(next.page), text: `Next: ${next.id} · ${next.title}` }) : el("span"),
-        el("a", { class: "ie-check__map", href: href("study/kv/index.md"), text: "See the whole map" }),
+        done && next ? el("a", { class: "md-button", href: href(next.page, next.id), text: `Next: ${next.id} · ${next.title}` }) : el("span"),
+        samePage("study/kv/index.md") ? el("span") : el("a", { class: "ie-check__map", href: url("study/kv/index.md"), text: "See the whole map" }),
       ]));
     });
   }

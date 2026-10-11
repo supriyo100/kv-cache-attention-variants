@@ -96,3 +96,12 @@ All of it is paraphrased and cited, never copied.
 - [MLA by hand](../mla_by_hand.md): the latent cache worked through with small numbers.
 - [Deep-dive explanation](../explanation.md): from tokens to the KV cache in one long read.
 - [Interview questions](../interview_questions.md): practice, once a module is done.
+
+## Finish K00
+
+The hub is module K00. When you can do the three things below, mark it complete, and the map
+opens K01.
+
+<div data-widget="progress" data-module="K00"></div>
+
+<div data-widget="checkpoint" data-module="K00"></div>
