@@ -114,6 +114,7 @@ nav:
   - "Part 1 · KV cache":
       - study/kv/index.md
       - "Glossary": study/kv/glossary.md
+      - "Foundations · How attention and the transformer work": study/kv/00-attention-and-transformers.md
       - "Level 0 · Why a cache exists":
           - "K01 · Decoding without a cache": study/kv/01-decoding-without-a-cache.md
           - "K02 · Build a KV cache": study/kv/02-build-a-kv-cache.md

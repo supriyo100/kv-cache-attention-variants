@@ -479,6 +479,19 @@ body {
 .ie-widget .gd-note { margin: 0.4rem 0 0; font-size: 0.85em; color: var(--ie-ink-2); }
 .ie-widget .gd-cell { display: block; width: 3rem; height: 0.7rem; margin: 0.15rem 0; background: var(--ie-free); border: 1px solid var(--ie-rule); }
 .ie-widget .gd-cell span { display: block; height: 100%; background: var(--ie-compute); }
+/* attention lab (foundations page) */
+.ie-widget .al-grid { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: 0.9rem; align-items: start; margin-top: 0.8rem; }
+@media screen and (max-width: 40em) { .ie-widget .al-grid { grid-template-columns: minmax(0, 1fr); } }
+.al-svg { display: block; width: 100%; max-width: 18rem; height: auto; margin: 0 auto; background: var(--ie-paper); border: 1px solid var(--ie-rule); }
+.al-svg text { font-family: var(--ie-font-ui); font-size: 12px; fill: var(--ie-ink); }
+.al-svg .al-axis { stroke: var(--ie-rule); stroke-width: 1; }
+.al-svg .al-k line { stroke: var(--ie-memory); stroke-width: 2.2; }
+.al-svg .al-k polygon { fill: var(--ie-memory); }
+.al-svg .al-q line { stroke: var(--ie-compute); stroke-width: 3; }
+.al-svg .al-q polygon { fill: var(--ie-compute); }
+.al-svg .al-ghost { opacity: 0.35; }
+.al-svg .al-ghost line { stroke-dasharray: 4 3; }
+.ie-widget tr.al-masked td { color: var(--ie-ink-2); }
 .ie-widget .gd-tbl td { white-space: nowrap; }
 
 /* ---- MLA explorer, cache race and 4 -> 2 toy (widgets.js) ----------------------------- */

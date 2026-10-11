@@ -145,3 +145,23 @@ test("K15 tier list: K04's six rows unchanged, G1-G4 marked, networked storage a
   assert.equal(C.TIERS.some((t) => "g" in t), false);
   assert.deepEqual(C.TIER_GBS.map((t) => t.gbs), [3350, 64, 7, 2]);
 });
+
+test("Foundations: attendRow matches the worked example and the attention lab", () => {
+  const K = [[2, 0, 0, 0], [2, 2, 0, 0], [0, 2, 2, 0]];
+  const r3 = (xs) => xs.map((x) => Math.round(x * 1000) / 1000);
+  let r = C.attendRow([0, 2, 0, 2], K, { scale: true, visible: 2 });
+  assert.deepEqual(r.scores, [0, 2, -Infinity]);
+  assert.deepEqual(r3(r.weights), [0.119, 0.881, 0]);
+  r = C.attendRow([2, 2, 0, 0], K, { scale: true });
+  assert.deepEqual(r3(r.weights), [0.107, 0.787, 0.107]);
+  r = C.attendRow([2, 0, 0, 0], K, { scale: true });                 // no mask: "Time" reads ahead
+  assert.deepEqual(r3(r.weights), [0.468, 0.468, 0.063]);
+  assert.deepEqual(r3(C.softmax([2, 10, 3])), [0, 0.999, 0.001]);    // why divide by sqrt(d_k)
+  assert.deepEqual(r3(C.softmax([2 / 8, 10 / 8, 3 / 8])), [0.206, 0.56, 0.234]);
+  // temperature 2 halves every score; a huge temperature flattens toward uniform
+  r = C.attendRow([2, 2, 0, 0], K, { scale: true, temp: 2 });
+  assert.deepEqual(r.scores, [1, 2, 1]);
+  const flat = C.attendRow([2, 2, 0, 0], K, { scale: true, temp: 1e6 }).weights;
+  flat.forEach((w) => assert.ok(Math.abs(w - 1 / 3) < 1e-5));
+  assert.throws(() => C.attendRow([1], [[1]], { temp: 0 }));
+});

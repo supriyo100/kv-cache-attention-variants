@@ -1363,9 +1363,87 @@
     root.appendChild(w);
   }
 
+  // Foundations page: one query against four cached keys in 2-D. Turn the query, stretch it, change
+  // the temperature, mask the future. Maths: kv-core.js attendRow (tests/js/kv-core.test.cjs).
+  function attnlab(root) {
+    const C = needCore();
+    const w = frame("Attention lab: one query, four keys",
+      "Each token's key is an arrow (amber). The asking token's query is the teal arrow. The score is the dot product q · k: large when the arrows point the same way and are long. Softmax turns the scores into weights that sum to 1.");
+    const TOK = ["The", "cat", "sat", "down"], KEYS = [[1.6, 0.2], [0.3, 1.7], [-1.2, 1.0], [1.1, -1.1]];
+    const ang = el("input", { type: "range", min: 0, max: 359, step: 1, value: 60, "aria-label": "Query direction in degrees" });
+    const len = el("input", { type: "range", min: 0, max: 4, step: 0.1, value: 1.5, "aria-label": "Query length" });
+    const tmp = el("input", { type: "range", min: 0.25, max: 4, step: 0.25, value: 1, "aria-label": "Temperature" });
+    const who = select(TOK.map((t, i) => [String(i), `${i} · "${t}"`]), "3");
+    const causal = el("input", { type: "checkbox", checked: "" }), scale = el("input", { type: "checkbox", checked: "" });
+    const ao = el("output"), lo = el("output"), to = el("output");
+    w.appendChild(el("div", { class: "row" }, [
+      el("label", {}, [el("span", {}, ["Query direction ", ao]), ang]),
+      el("label", {}, [el("span", {}, ["Query length ", lo]), len]),
+      el("label", {}, [el("span", {}, ["Temperature τ ", to]), tmp]),
+      field("Asking token (position)", who),
+    ]));
+    w.appendChild(el("div", { class: "row", style: "margin-top:.5rem" }, [
+      el("label", { style: "flex-direction:row;align-items:center;gap:.4rem" }, [causal, "Causal mask (hide later tokens)"]),
+      el("label", { style: "flex-direction:row;align-items:center;gap:.4rem" }, [scale, "Divide by √d_k (d_k = 2)"]),
+    ]));
+    const s = svg("svg", { viewBox: "0 0 300 300", class: "al-svg", role: "img" });
+    const tbl = el("table", { class: "tbl gd-tbl" });
+    w.appendChild(el("div", { class: "al-grid" }, [s, el("div", { class: "lv-tblwrap" }, [tbl])]));
+    const [f1, o1] = stat("Most attended token"), [f2, o2] = stat("Its weight"), [f3, o3] = stat("Effective tokens read (1 / Σw²)");
+    w.appendChild(el("div", { class: "out" }, [f1, f2, f3]));
+    const note = el("p", { class: "log", "aria-live": "polite" });
+    w.appendChild(note);
+    const U = 34, O = 150, P = (x, y) => [O + U * x, O - U * y];   // |q| ≤ 4 stays inside the 300 × 300 plane
+    function arrow(x, y, cls, label, ghost) {
+      const [x2, y2] = P(x, y), g = svg("g", { class: cls + (ghost ? " al-ghost" : "") });
+      g.appendChild(svg("line", { x1: O, y1: O, x2, y2 }));
+      const a = Math.atan2(y2 - O, x2 - O), h = 9;
+      g.appendChild(svg("polygon", { points: [[x2, y2], [x2 - h * Math.cos(a - 0.4), y2 - h * Math.sin(a - 0.4)],
+        [x2 - h * Math.cos(a + 0.4), y2 - h * Math.sin(a + 0.4)]].map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ") }));
+      if (label) {
+        const t = svg("text", { x: (x2 + 12 * Math.cos(a)).toFixed(1), y: (y2 + 12 * Math.sin(a) + 4).toFixed(1), "text-anchor": "middle" });
+        t.textContent = label; g.appendChild(t);
+      }
+      return g;
+    }
+    function update() {
+      const th = (+ang.value * Math.PI) / 180, L = +len.value, T = +tmp.value, i = +who.value;
+      ao.textContent = `${ang.value}°`; lo.textContent = L.toFixed(1); to.textContent = T.toFixed(2);
+      const q = [L * Math.cos(th), L * Math.sin(th)];
+      const vis = causal.checked ? i + 1 : TOK.length;
+      const r = C.attendRow(q, KEYS, { scale: scale.checked, temp: T, visible: vis });
+      s.replaceChildren();
+      s.appendChild(svg("line", { x1: 10, y1: O, x2: 290, y2: O, class: "al-axis" }));
+      s.appendChild(svg("line", { x1: O, y1: 10, x2: O, y2: 290, class: "al-axis" }));
+      KEYS.forEach((k, j) => s.appendChild(arrow(k[0], k[1], "al-k", `k ${TOK[j]}`, j >= vis)));
+      if (L > 0) s.appendChild(arrow(q[0], q[1], "al-q", `q ${TOK[i]}`, false));
+      const raw = KEYS.map((k) => k[0] * q[0] + k[1] * q[1]);
+      tbl.innerHTML = "<tr><th>Key</th><th>q · k</th><th>Score</th><th>Weight</th></tr>" + KEYS.map((_, j) => {
+        const m = j >= vis, wgt = r.weights[j];
+        return `<tr${m ? ' class="al-masked"' : ""}><td>${j} · ${TOK[j]}</td><td>${raw[j].toFixed(2)}</td>` +
+          `<td>${m ? "−∞ (masked)" : r.scores[j].toFixed(2)}</td>` +
+          `<td><span class="gd-cell"><span style="width:${(100 * wgt).toFixed(1)}%"></span></span>${wgt.toFixed(3)}</td></tr>`;
+      }).join("");
+      let top = 0; r.weights.forEach((x, j) => { if (x > r.weights[top]) top = j; });
+      const eff = 1 / r.weights.reduce((a, x) => a + x * x, 0);
+      o1.textContent = `${top} · ${TOK[top]}`; o2.textContent = r.weights[top].toFixed(3); o3.textContent = `${eff.toFixed(2)} of ${vis}`;
+      note.textContent = vis === 1 ? `"${TOK[i]}" is first, so with the causal mask it can only read itself: weight 1, whatever the query.`
+        : L === 0 ? "A zero query scores every key 0, so attention is a plain average of the visible tokens."
+        : eff > vis - 0.3 ? "Nearly uniform: the scores are close together. A longer query or a lower temperature would sharpen it."
+        : r.weights[top] > 0.95 ? "Nearly one-hot: one key wins. Softmax is saturated here, so in training this row would barely learn."
+        : `Mostly "${TOK[top]}", with some weight on the others. That blend of their values is what the token carries forward.`;
+      s.setAttribute("aria-label", `Query of ${TOK[i]} at ${ang.value} degrees, length ${L.toFixed(1)}. Weights: ` +
+        r.weights.map((x, j) => `${TOK[j]} ${x.toFixed(2)}`).join(", "));
+    }
+    [ang, len, tmp].forEach((n) => n.addEventListener("input", update));
+    [who, causal, scale].forEach((n) => n.addEventListener("change", update));
+    update();
+    root.appendChild(w);
+  }
+
   const WIDGETS = { kvcalc, allocator, prefix: prefixsim, batching, specdec, memmap, mlacalc, mlatape, mlarace, mlatoy, ropedial,
     "naive-vs-cached": naivecached, "roofline-play": rooflineplay, "latency-budget": latency, memhier,
-    "gqa-diversity": gqadiversity, tierchoice };
+    "gqa-diversity": gqadiversity, tierchoice, attnlab };
   function mount() {
     document.querySelectorAll("[data-widget]").forEach((n) => {
       if (n.dataset.mounted) return;
