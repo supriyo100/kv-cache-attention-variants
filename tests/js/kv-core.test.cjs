@@ -60,3 +60,47 @@ test("memory tiers are listed fastest first", () => {
   assert.equal(C.TIERS.length, 6);
   assert.equal(C.TIERS[2].name.startsWith("HBM"), true);
 });
+
+// ---- K05-K10 (Task 8c). Python mirror: tests/test_kv_track_numbers.py test_k05_* .. test_k10_*
+const GQA_Q = [[1, 0], [0, 1], [1, 1], [-1, 0.5]];
+const GQA_K = [
+  [[1, 0], [0, 1], [0.5, 0.5]],
+  [[0, 1], [1, 0], [-1, 1]],
+  [[1, 1], [1, -1], [0, 1]],
+  [[-1, 0], [0, -1], [1, 0]],
+];
+
+test("K05 gqa-diversity: four heads sharing one K give four different rows", () => {
+  const rows = C.gqaRows(GQA_Q, GQA_K, 4);            // MQA: g = H_q = 4
+  assert.deepEqual(rows.map((r) => r.kv), [0, 0, 0, 0]);
+  for (const r of rows) assert.ok(Math.abs(r.row.reduce((a, b) => a + b, 0) - 1) < 1e-12);
+  const key = rows.map((r) => r.row.map((v) => v.toFixed(3)).join(","));
+  assert.equal(new Set(key).size, 4);
+  assert.deepEqual(rows[0].row.map((v) => +v.toFixed(3)), [0.456, 0.225, 0.32]);
+  assert.deepEqual(rows[2].row.map((v) => +v.toFixed(3)), [0.333, 0.333, 0.333]);
+  assert.deepEqual(C.gqaRows(GQA_Q, GQA_K, 2).map((r) => r.kv), [0, 0, 1, 1]);
+  assert.deepEqual(C.gqaRows(GQA_Q, GQA_K, 1).map((r) => r.kv), [0, 1, 2, 3]);
+  assert.throws(() => C.gqaRows(GQA_Q, GQA_K, 3));
+});
+
+test("K05 sharing ratio r on the toy 7B at 100K: 26.2 / 13.1 / 6.55 / 3.28 / 0.82 GB", () => {
+  const gb = [1, 2, 4, 8, 32].map((r) => +(C.kvBytes(32, 32 / r, 64, 2, 100000) / 1e9).toFixed(2));
+  assert.deepEqual(gb, [26.21, 13.11, 6.55, 3.28, 0.82]);
+});
+
+test("K09 allocator preset: B = 16, 18 tokens -> 2 blocks, 32 slots, 14 empty", () => {
+  assert.deepEqual(C.pagedSlots(18, 16), { blocks: 2, slots: 32, waste: 14 });
+  assert.equal(C.pagedSlots(17, 16).waste, 15);
+  assert.equal(C.pagedSlots(32, 16).waste, 0);
+});
+
+test("K10 prefix preset: 3 users x (100 shared + 50 own) -> 450 vs 250 slots", () => {
+  const r = C.prefixShare(100, 3, 50, 10);
+  assert.equal(r.slotsNo, 450);
+  assert.equal(r.slotsShare, 250);
+  assert.equal(r.slotsNo - r.slotsShare, 200);
+  assert.deepEqual([3, 2, 1, 0].map((k) => C.prefixShare(100, 3, 50, 10, k).heldNow), [25, 20, 15, 0]);
+  // the page's 50-user case is unchanged: 6,900 vs 775 blocks of 16
+  const big = C.prefixShare(2000, 50, 200, 16);
+  assert.deepEqual([big.blocksNo, big.blocksShare], [6900, 775]);
+});

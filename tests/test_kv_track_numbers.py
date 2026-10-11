@@ -775,3 +775,128 @@ def test_k14_now_you_try_llama3_70b_128k():
     assert round(160 / 131_072, 5) == 0.00122 and round(r, 5) == 0.15747
     keys = 80 * 131_072 * 1_024 * 2
     assert keys == 20 * GiB and keys * r / MiB == 3_225 and round(3_225 / 1024, 2) == 3.15
+
+
+# ---- Task 8c: the learning-thread additions to K05-K14 (mirrors kv-core.js where a widget prints them)
+def _softmax(xs):
+    import math
+
+    m = max(xs)
+    e = [math.exp(x - m) for x in xs]
+    return [x / sum(e) for x in e]
+
+
+GQA_Q = [[1, 0], [0, 1], [1, 1], [-1, 0.5]]
+GQA_K0 = [[1, 0], [0, 1], [0.5, 0.5]]
+
+
+def test_k05_gqa_diversity_widget_default():
+    # MQA: four query heads read the same K0, yet every softmax row differs (kv-core.js gqaRows)
+    import math
+
+    rows = [_softmax([sum(a * b for a, b in zip(q, k)) / math.sqrt(2) for k in GQA_K0]) for q in GQA_Q]
+    assert [round(x, 3) for x in rows[0]] == [0.456, 0.225, 0.32]
+    assert [round(x, 3) for x in rows[2]] == [0.333, 0.333, 0.333]
+    assert len({tuple(round(x, 3) for x in r) for r in rows}) == 4
+    assert [i // 2 for i in range(4)] == [0, 0, 1, 1]               # g = 2: head i reads KV head i // g
+
+
+def test_k05_sharing_ratio_table_toy_7b():
+    gb = {r: 2 * 32 * (32 // r) * 64 * 2 * 100_000 / 1e9 for r in (1, 2, 4, 8, 32)}
+    assert [2 * 32 * (32 // r) * 64 * 2 for r in (1, 2, 4, 8, 32)] == [262_144, 131_072, 65_536, 32_768, 8_192]
+    assert [round(gb[1], 1), round(gb[2], 1), round(gb[4], 2), round(gb[8], 2), round(gb[32], 2)] == [26.2, 13.1, 6.55, 3.28, 0.82]
+    assert K.kv_cache_bytes(TOY7B, 100_000, "fp16") / 1e9 == gb[4]
+    assert (K.LLAMA3_8B.q_heads // K.LLAMA3_8B.kv_heads, K.LLAMA3_70B.q_heads // K.LLAMA3_70B.kv_heads) == (4, 8)
+
+
+def test_k05_weight_shapes_to_scale():
+    d_model, heads, d_h = 2048, 32, 64
+    assert heads * d_h == d_model                                    # W_Q is square
+    assert 2 * d_model * d_model == 8_388_608 and 2 * d_model * d_h == 262_144
+    assert 8_388_608 // 262_144 == 32
+    assert (2 * heads * d_h, 2 * 1 * d_h) == (4_096, 128)
+    assert 100 * d_h / d_model == 3.125                               # px width of the MQA strips
+
+
+def test_k06_four_way_per_token_table():
+    H, d_h, d_c, d_r = 32, 128, 512, 64
+    nums = {"mha": 2 * H * d_h, "gqa8": 2 * 8 * d_h, "mqa": 2 * 1 * d_h, "mla": d_c + d_r}
+    assert nums == {"mha": 8_192, "gqa8": 2_048, "mqa": 256, "mla": 576}
+    assert [2 * v for v in nums.values()] == [16_384, 4_096, 512, 1_152]
+    assert round(8_192 / 576, 1) == 14.2
+    assert 520 * 576 / 8_192 == 36.5625 and 520 * 2_048 / 8_192 == 130
+
+
+def test_k06_owner_toy_row_convention_is_not_an_inverse():
+    import torch
+
+    x = torch.tensor([[1.0, 2.0, 3.0, 4.0]])                         # a row vector
+    w_dkv = torch.tensor([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, -1.0]])   # 4 x 2, rows (1,0;0,1;1,1;1,-1)
+    w_uk = torch.tensor([[1.0, 0.0, 1.0, 0.0], [0.0, 1.0, 1.0, -1.0]])        # 2 x 4, re-derived from x_hat
+    c = x @ w_dkv
+    assert c.tolist() == [[8.0, 1.0]]
+    x_hat = c @ w_uk
+    assert x_hat.tolist() == [[8.0, 1.0, 9.0, -1.0]] and not torch.equal(x_hat, x)
+    assert torch.linalg.matrix_rank(w_dkv @ w_uk) == 2               # rank <= d_c, the identity has 4
+    assert (torch.tensor([[2.0, 3.0, 2.0, 4.0]]) @ w_dkv).tolist() == [[8.0, 1.0]]   # same c, other x
+    # the site's column convention is the transpose: same as mlatoy's W^D and W^U
+    assert torch.equal(w_dkv.T, torch.tensor([[1.0, 0, 1, 1], [0, 1, 1, -1]]))
+    assert torch.equal(w_uk.T, torch.tensor([[1.0, 0], [0, 1], [1, 1], [0, -1]]))
+
+
+def test_k07_complexity_table_and_flat_window():
+    n, w = 100_000, 4_096
+    assert round(n / w, 1) == 24.4
+    full = n * (n + 1) // 2
+    win = w * (w + 1) // 2 + (n - w) * w
+    assert (full, win) == (5_000_050_000, 401_213_440) and round(full / win, 1) == 12.5
+    assert w * 32 == 131_072                                          # receptive field W x layers
+    per_tok = K.kv_bytes_per_token(K.LLAMA3_8B)
+    assert w * per_tok == 512 * MiB                                   # 4,096 x 128 KiB
+    for t in (32_768, 100_000, 1_048_576):
+        assert K.kv_bytes_windowed(K.LLAMA3_8B, t, w) == 512 * MiB
+    assert K.kv_bytes_windowed(K.LLAMA3_8B, 131_072, w, global_every=4) / GiB == 4.375
+    assert K.kv_cache_bytes(K.LLAMA3_8B, 131_072) / GiB == 16
+
+
+def test_k09_owner_block_example():
+    # the allocator preset (kv-core.js pagedSlots): 2 blocks, 32 slots, 14 empty, 2 tokens in block 1
+    cache = paged.PagedKVCache(8, 16)
+    cache.add(0, 18)
+    assert len(cache.seqs[0].table) == 2
+    assert fragmentation.internal_waste(18, 16) == 14
+    blocks = -(-18 // 16)
+    assert (blocks, blocks * 16, blocks * 16 - 18, 18 - 16) == (2, 32, 14, 2)
+
+
+def test_k10_three_users_one_prefix():
+    s, u, q = 100, 3, 50
+    assert u * (s + q) == 450 and s + u * q == 250 and 450 - 250 == 200
+    b = 10                                                            # the widget's preset block size
+    full, priv = s // b, -(-(s - (s // b) * b + q) // b)
+    assert (u * -(-(s + q) // b), full + u * priv) == (45, 25)
+    assert [full + r * priv if r else 0 for r in (3, 2, 1, 0)] == [25, 20, 15, 0]
+    assert s // 16 * 16 == 96                                         # with B = 16, 4 prefix tokens stay private
+
+
+def test_k11_static_vs_continuous_timeline():
+    lengths = {"A": 20, "B": 500, "C": 50, "D": 1000}
+    longest = max(lengths.values())
+    idle = sum(longest - v for v in lengths.values())
+    assert idle == 980 + 500 + 950 == 2_430 and 4 * longest == 4_000
+    assert round(100 * idle / 4_000) == 61
+    assert lengths["A"] + 1 == 21                                     # E takes A's slot at iteration 21
+
+
+def test_k13_fp_bit_layouts_and_intensity():
+    import torch
+
+    assert torch.finfo(torch.float16).max == (2 - 2**-10) * 2**15 == 65_504
+    assert torch.finfo(torch.bfloat16).bits == torch.finfo(torch.float16).bits == 16
+    assert torch.finfo(torch.float8_e5m2).max == (2 - 2**-2) * 2**15 == 57_344
+    assert torch.finfo(torch.float8_e4m3fn).max == 1.75 * 2**8 == 448
+    assert torch.finfo(torch.bfloat16).max > 1e38                       # FP32's range
+    assert [1 + 5 + 10, 1 + 8 + 7, 1 + 4 + 3, 1 + 5 + 2] == [16, 16, 8, 8]
+    flops, bf16_bytes = 10e9, 1e9
+    assert flops / bf16_bytes == 10 and flops / (bf16_bytes / 2) == 20
+    assert round(K.kv_cache_bytes(TOY7B, 100_000, "fp8") / 1e9, 2) == 3.28

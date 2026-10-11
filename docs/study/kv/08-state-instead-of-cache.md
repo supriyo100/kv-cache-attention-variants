@@ -36,6 +36,11 @@ channel. That is the core of Kimi Delta Attention (KDA).
 
 Production models hedge: Kimi Linear interleaves three KDA layers with one full-attention (MLA)
 layer, so a minority of layers still keeps an exact cache for recall.
+Call that minority the model's **attention budget**, the fraction of layers that keep exact
+retrieval: Qwen3-Next spends it the same way, three Gated DeltaNet layers to one gated attention
+layer (3:1, reported in the [Qwen3-Next model card](https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct)),
+and Jamba ([arXiv 2403.19887](https://arxiv.org/abs/2403.19887)) interleaves Mamba layers with a
+smaller share of attention layers.
 
 ## Work it by hand
 

@@ -459,6 +459,14 @@ body {
 .ie-widget .lv-tblwrap { overflow-x: auto; }
 .ie-widget .lv-plot { margin-top: 0.8rem; background: var(--ie-paper); border: 1px solid var(--ie-rule); }
 .ie-widget .lv-plot svg { display: block; width: 100%; height: auto; }
+/* K05 gqa-diversity */
+.ie-widget .gd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.8rem 1.4rem; margin-top: 0.8rem; }
+.ie-widget .gd-vec { display: grid; grid-template-columns: 2rem minmax(0, 5rem) minmax(0, 5rem); gap: 0.4rem; align-items: center; margin-top: 0.35rem; }
+.ie-widget .gd-vec input { width: 100%; }
+.ie-widget .gd-note { margin: 0.4rem 0 0; font-size: 0.85em; color: var(--ie-ink-2); }
+.ie-widget .gd-cell { display: block; width: 3rem; height: 0.7rem; margin: 0.15rem 0; background: var(--ie-free); border: 1px solid var(--ie-rule); }
+.ie-widget .gd-cell span { display: block; height: 100%; background: var(--ie-compute); }
+.ie-widget .gd-tbl td { white-space: nowrap; }
 
 /* ---- MLA explorer, cache race and 4 -> 2 toy (widgets.js) ----------------------------- */
 .md-typeset .ie-widget h5 { margin: 0 0 0.5rem; font-size: 0.8rem; font-weight: 700; color: var(--ie-ink); text-transform: none; letter-spacing: 0; }

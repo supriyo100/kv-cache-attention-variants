@@ -69,6 +69,12 @@ You have met trained-in low rank already: [MLA (K06)](06-mla.md) caches a 512-nu
 instead of full keys and values. This module is the after-the-fact version, applied to a model
 that was trained with ordinary attention.
 
+If rank is new to you, do the four-number version first:
+[MLA by hand § 2](../mla_by_hand.md#the-same-toy-with-row-vectors-not-an-inverse) compresses
+[1, 2, 3, 4] to two numbers, [8, 1], and rebuilds [8, 1, 9, −1]. Any rebuild through *d*<sub>c</sub>
+numbers has rank at most *d*<sub>c</sub>, so it keeps a subspace and drops the rest. Everything on
+this page is that idea with *d*<sub>c</sub> = *r* and real keys.
+
 ## Work it by hand
 
 **The storage ratio.** One head's keys for 4,096 tokens, $d_h$ = 128, rank 32. Dense:

@@ -65,6 +65,49 @@ own key and value view.
 Both bytes-per-token figures are pinned in `tests/test_kv_track_numbers.py`
 (`test_k03_mla_and_gqa_per_token`), and the ratios in `test_k06_mla_vs_gqa`.
 
+### Four ways to store one token in one layer
+
+Put the four variants side by side on one shape: H = 32 query heads of d<sub>h</sub> = 128, and
+for MLA a latent of d<sub>c</sub> = 512 plus a RoPE key of d<sub>R</sub> = 64. Count the numbers
+one layer caches for one token:
+
+| | MHA | GQA-8 | MQA | MLA |
+|---|---|---|---|---|
+| Query heads | 32 | 32 | 32 | 32 |
+| KV heads | 32 | 8 | 1 | none: one latent, read by all heads |
+| What is cached | K and V per head | K and V per group | one K, one V | latent c<sup>KV</sup> + k<sup>R</sup> |
+| Positional component | RoPE inside every cached K head | same, per KV head | same, one head | separate k<sup>R</sup> (64 wide, shared); the latent carries no position |
+| Numbers per token per layer | 2 × 32 × 128 = **8,192** | 2 × 8 × 128 = **2,048** | 2 × 1 × 128 = **256** | 512 + 64 = **576** |
+| Bytes in BF16 | 16,384 | 4,096 | 512 | 1,152 |
+| Smaller than MHA by | 1× | 4× | 32× | 8,192 / 576 ≈ **14.2×** |
+
+<figure class="ie-fig">
+<svg viewBox="0 0 720 200" role="img" aria-label="Numbers cached per token per layer, drawn to scale, for 32 heads of 128: MHA 8,192, GQA-8 2,048, MQA 256, MLA 576 (a 512 latent plus a 64 RoPE key).">
+<text x="10" y="20" class="t-b">Numbers cached per token per layer (H = 32, d_h = 128, d_c = 512, d_R = 64), to scale</text>
+<text x="150" y="54" text-anchor="end" class="t-b">MHA</text>
+<rect x="160" y="40" width="520" height="22" class="memory"/><text x="672" y="56" text-anchor="end" class="t-mono">8,192</text>
+<text x="150" y="92" text-anchor="end" class="t-b">GQA-8</text>
+<rect x="160" y="78" width="130" height="22" class="memory"/><text x="298" y="94" class="t-mono">2,048</text>
+<text x="150" y="130" text-anchor="end" class="t-b">MQA</text>
+<rect x="160" y="116" width="16.25" height="22" class="memory"/><text x="186" y="132" class="t-mono">256</text>
+<text x="150" y="168" text-anchor="end" class="t-b">MLA</text>
+<rect x="160" y="154" width="32.50" height="22" class="shared"/>
+<rect x="192.50" y="154" width="4.06" height="22" class="compute"/>
+<text x="208" y="170" class="t-mono">576 = 512 latent + 64 RoPE key</text>
+<text x="10" y="194" class="t-sm">Bytes are these numbers × 2 in BF16. MLA caches more than MQA, but every head keeps its own key and value view.</text>
+</svg>
+<figcaption><b>The cache per token, one layer.</b> GQA and MQA shrink the <span class="k-memory">K/V
+heads</span>; MLA stores a <span class="k-shared">latent</span> plus a small
+<span class="k-compute">rotated key</span>, 576 numbers, between GQA-8 and MQA.</figcaption>
+</figure>
+
+**Compression is not an inverse.** The smallest example is in
+[MLA by hand § 2](../mla_by_hand.md#the-same-toy-with-row-vectors-not-an-inverse): the token
+x = [1, 2, 3, 4] goes down to c = [8, 1] and back up to x̂ = [8, 1, 9, −1], which is not x.
+With d<sub>c</sub> = 2, the down- and up-projections together have rank at most 2, so they cannot
+return every 4-number input. MLA never asks them to: training makes the latent good for
+attention, not for rebuilding the hidden state.
+
 ### Calculate it: how many 128K-token DeepSeek-V3 requests fit in a 64 GB KV budget?
 
 Use DeepSeek-V3 from `kv_math.MODELS` (L = 61, d<sub>c</sub> = 512, d<sub>R</sub> = 64, BF16) and

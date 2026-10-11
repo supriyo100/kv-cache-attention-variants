@@ -19,6 +19,11 @@ pause, and how to bring a paused one back, without stalling the requests that ar
 decoding? You meet it as symptoms: a rising preemption counter, time-to-first-token (TTFT) that
 climbs with load, and inter-token latency (ITL) spikes whenever a long prompt arrives.
 
+Not sure the problem is here? Read TTFT and TPOT together first: the
+[diagnosis table in K04](04-why-decode-is-memory-bound.md#diagnose-ttft-tpot) says which one points
+at the scheduler and which at the bytes per step. The definitions of TTFT, TPOT and ITL are in
+[K04](04-why-decode-is-memory-bound.md#the-question) and the [glossary](glossary.md).
+
 ## Intuition first
 
 Think of the block pool as seats in a restaurant where every party keeps growing. Seating a party
@@ -98,6 +103,47 @@ leave and waiting requests join:
 $$
 \mathcal{R}_{t+1} = (\mathcal{R}_t \setminus \mathcal{F}_t) \cup \mathcal{A}_t .
 $$
+
+Take four requests in four slots that finish after 20, 500, 50 and 1,000 tokens:
+
+<figure class="ie-fig">
+<svg viewBox="0 0 720 294" role="img" aria-label="Four requests A, B, C and D finish after 20, 500, 50 and 1,000 tokens. With static batching their slots sit idle until D finishes at iteration 1,000: 2,430 of 4,000 slot-iterations are idle. With continuous batching request E takes A's slot at iteration 21, F takes C's at 51 and G takes B's at 501, so no slot waits for D.">
+<text x="10" y="22" class="t-b">Static batching: the batch ends when its longest request ends</text>
+<text x="80" y="46" text-anchor="end" class="t-mono">A · 20</text>
+<rect x="90" y="34" width="12.0" height="16" class="memory"/>
+<rect x="102.0" y="34" width="588.0" height="16" class="waste"/>
+<text x="80" y="68" text-anchor="end" class="t-mono">B · 500</text>
+<rect x="90" y="56" width="300.0" height="16" class="memory"/>
+<rect x="390.0" y="56" width="300.0" height="16" class="waste"/>
+<text x="80" y="90" text-anchor="end" class="t-mono">C · 50</text>
+<rect x="90" y="78" width="30.0" height="16" class="memory"/>
+<rect x="120.0" y="78" width="570.0" height="16" class="waste"/>
+<text x="80" y="112" text-anchor="end" class="t-mono">D · 1000</text>
+<rect x="90" y="100" width="600.0" height="16" class="memory"/>
+<text x="690" y="132" text-anchor="end" class="t-sm">idle slot-iterations: 980 + 500 + 950 = 2,430 of 4,000 (61%)</text>
+<text x="10" y="156" class="t-b">Continuous batching: a freed slot refills at the next iteration</text>
+<text x="80" y="180" text-anchor="end" class="t-mono">A · 20</text>
+<rect x="90" y="168" width="12.0" height="16" class="memory"/>
+<rect x="102.0" y="168" width="588.0" height="16" class="shared"/>
+<text x="110.0" y="180" class="t-sm">E takes A's slot at iteration 21</text>
+<text x="80" y="202" text-anchor="end" class="t-mono">B · 500</text>
+<rect x="90" y="190" width="300.0" height="16" class="memory"/>
+<rect x="390.0" y="190" width="300.0" height="16" class="shared"/>
+<text x="398.0" y="202" class="t-sm">G joins at iteration 501</text>
+<text x="80" y="224" text-anchor="end" class="t-mono">C · 50</text>
+<rect x="90" y="212" width="30.0" height="16" class="memory"/>
+<rect x="120.0" y="212" width="570.0" height="16" class="shared"/>
+<text x="128.0" y="224" class="t-sm">F joins at iteration 51</text>
+<text x="80" y="246" text-anchor="end" class="t-mono">D · 1000</text>
+<rect x="90" y="234" width="600.0" height="16" class="memory"/>
+<path d="M90,252 L690,252" class="ln"/><path d="M90,252 L90,257" class="ln"/><text x="90" y="270" text-anchor="middle" class="t-sm">0</text><path d="M240,252 L240,257" class="ln"/><text x="240" y="270" text-anchor="middle" class="t-sm">250</text><path d="M390,252 L390,257" class="ln"/><text x="390" y="270" text-anchor="middle" class="t-sm">500</text><path d="M540,252 L540,257" class="ln"/><text x="540" y="270" text-anchor="middle" class="t-sm">750</text><path d="M690,252 L690,257" class="ln"/><text x="690" y="270" text-anchor="middle" class="t-sm">1000</text>
+<text x="390" y="286" text-anchor="middle" class="t-sm">decode iterations (one token per running request per iteration)</text>
+</svg>
+<figcaption><b>Static against continuous, four slots.</b> Under static batching the
+<span class="k-waste">finished slots wait</span> for the longest request. Under iteration-level
+scheduling (Orca) each freed slot takes a <span class="k-shared">new request</span> at the next
+iteration, so the batch stays full and the KV blocks of finished requests go straight back to work.</figcaption>
+</figure>
 
 **Admission by free blocks.** Admit request *r* only if its prompt fits with a watermark *W* of
 blocks kept free for growth, in arrival order (FCFS), so a big request at the head of the queue is

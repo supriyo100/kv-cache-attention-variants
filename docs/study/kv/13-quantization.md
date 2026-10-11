@@ -137,6 +137,86 @@ RoPE and reapplies the rotation after dequantizing (K06 and
 per-tensor (or per-head) scale is enough at 8 bits. E4M3 has more mantissa (precision), E5M2 more
 exponent (range).
 
+"FP16" and "BF16" are both 2-byte formats, so they cost the same in the cache; they are not the same
+format. Largest values follow from the bits: FP16 (2 − 2<sup>−10</sup>) × 2<sup>15</sup> = 65,504;
+E5M2 (2 − 2<sup>−2</sup>) × 2<sup>15</sup> = 57,344; E4M3 1.75 × 2<sup>8</sup> = 448, because the
+OCP variant used for KV gives up infinities to keep one more exponent value.
+
+<figure class="ie-fig">
+<svg viewBox="0 0 470 274" style="max-width:620px" role="img" aria-label="Bit layouts. FP16: 1 sign, 5 exponent, 10 mantissa bits, 2 bytes, largest value 65,504. BF16: 1, 8, 7, 2 bytes, the range of FP32 with less precision. FP8 E4M3: 1, 4, 3, 1 byte, largest 448. FP8 E5M2: 1, 5, 2, 1 byte, largest 57,344.">
+<text x="10" y="20" class="t-b">Bit layouts: sign · exponent · mantissa (one box = one bit)</text>
+<text x="10" y="49" class="t-b">FP16</text><text x="10" y="65" class="t-sm">1-5-10, 2 bytes</text>
+<rect x="110" y="34" width="20" height="22" class="box"/>
+<rect x="132" y="34" width="20" height="22" class="memory"/>
+<rect x="154" y="34" width="20" height="22" class="memory"/>
+<rect x="176" y="34" width="20" height="22" class="memory"/>
+<rect x="198" y="34" width="20" height="22" class="memory"/>
+<rect x="220" y="34" width="20" height="22" class="memory"/>
+<rect x="242" y="34" width="20" height="22" class="shared"/>
+<rect x="264" y="34" width="20" height="22" class="shared"/>
+<rect x="286" y="34" width="20" height="22" class="shared"/>
+<rect x="308" y="34" width="20" height="22" class="shared"/>
+<rect x="330" y="34" width="20" height="22" class="shared"/>
+<rect x="352" y="34" width="20" height="22" class="shared"/>
+<rect x="374" y="34" width="20" height="22" class="shared"/>
+<rect x="396" y="34" width="20" height="22" class="shared"/>
+<rect x="418" y="34" width="20" height="22" class="shared"/>
+<rect x="440" y="34" width="20" height="22" class="shared"/>
+<text x="110" y="72" class="t-sm">5 exponent bits: largest 65,504</text>
+<text x="10" y="103" class="t-b">BF16</text><text x="10" y="119" class="t-sm">1-8-7, 2 bytes</text>
+<rect x="110" y="88" width="20" height="22" class="box"/>
+<rect x="132" y="88" width="20" height="22" class="memory"/>
+<rect x="154" y="88" width="20" height="22" class="memory"/>
+<rect x="176" y="88" width="20" height="22" class="memory"/>
+<rect x="198" y="88" width="20" height="22" class="memory"/>
+<rect x="220" y="88" width="20" height="22" class="memory"/>
+<rect x="242" y="88" width="20" height="22" class="memory"/>
+<rect x="264" y="88" width="20" height="22" class="memory"/>
+<rect x="286" y="88" width="20" height="22" class="memory"/>
+<rect x="308" y="88" width="20" height="22" class="shared"/>
+<rect x="330" y="88" width="20" height="22" class="shared"/>
+<rect x="352" y="88" width="20" height="22" class="shared"/>
+<rect x="374" y="88" width="20" height="22" class="shared"/>
+<rect x="396" y="88" width="20" height="22" class="shared"/>
+<rect x="418" y="88" width="20" height="22" class="shared"/>
+<rect x="440" y="88" width="20" height="22" class="shared"/>
+<text x="110" y="126" class="t-sm">8 exponent bits, FP32's range; less precision</text>
+<text x="10" y="157" class="t-b">FP8 E4M3</text><text x="10" y="173" class="t-sm">1-4-3, 1 byte</text>
+<rect x="110" y="142" width="20" height="22" class="box"/>
+<rect x="132" y="142" width="20" height="22" class="memory"/>
+<rect x="154" y="142" width="20" height="22" class="memory"/>
+<rect x="176" y="142" width="20" height="22" class="memory"/>
+<rect x="198" y="142" width="20" height="22" class="memory"/>
+<rect x="220" y="142" width="20" height="22" class="shared"/>
+<rect x="242" y="142" width="20" height="22" class="shared"/>
+<rect x="264" y="142" width="20" height="22" class="shared"/>
+<text x="110" y="180" class="t-sm">more precision: largest 448</text>
+<text x="10" y="211" class="t-b">FP8 E5M2</text><text x="10" y="227" class="t-sm">1-5-2, 1 byte</text>
+<rect x="110" y="196" width="20" height="22" class="box"/>
+<rect x="132" y="196" width="20" height="22" class="memory"/>
+<rect x="154" y="196" width="20" height="22" class="memory"/>
+<rect x="176" y="196" width="20" height="22" class="memory"/>
+<rect x="198" y="196" width="20" height="22" class="memory"/>
+<rect x="220" y="196" width="20" height="22" class="memory"/>
+<rect x="242" y="196" width="20" height="22" class="shared"/>
+<rect x="264" y="196" width="20" height="22" class="shared"/>
+<text x="110" y="234" class="t-sm">more range: largest 57,344</text>
+<rect x="110" y="254" width="14" height="12" class="box"/><text x="130" y="264" class="t-sm">sign</text><rect x="174" y="254" width="14" height="12" class="memory"/><text x="194" y="264" class="t-sm">exponent (range)</text><rect x="304" y="254" width="14" height="12" class="shared"/><text x="324" y="264" class="t-sm">mantissa (precision)</text>
+</svg>
+<figcaption><b>Same size, different trade.</b> FP16 and BF16 are both 2 bytes: FP16 spends its bits
+on <span class="k-shared">precision</span>, BF16 on <span class="k-memory">range</span>. The two
+FP8 formats make the same choice at 1 byte. For the KV cache what matters first is the byte count:
+FP8 halves it.</figcaption>
+</figure>
+
+**Half the bytes, twice the intensity.** Decode reads every cached byte once per step (K04), so
+its arithmetic intensity is FLOPs over bytes read. FP8 KV halves the bytes and leaves the FLOPs
+alone: a step that does 10 GFLOP of attention while reading 1 GB of BF16 KV runs at
+10 / 1 = **10 FLOP/byte**; the same step on FP8 KV reads 0.5 GB, so 10 / 0.5 = **20 FLOP/byte**.
+That is still far below the H100's ridge of 295, so the step is still memory-bound. It just
+finishes in about half the time, because the bound is the bytes. (The toy 7B from K03 drops from
+6.55 GB to 3.28 GB at 100K tokens.)
+
 **Where the time goes.** Decode reads every cached byte (K04), so fewer bytes is a direct speedup
 *if* dequantization happens inside the attention kernel, in registers. An unfused path that writes
 dequantized BF16 back to memory reads the cache twice and can be slower than no quantization.

@@ -311,6 +311,11 @@ Eviction is rarely on by default in serving engines, and for a good reason: it c
 The engines expose fixed windows that the *model* was trained with (K07), and lately a few
 prototype or architecture-specific paths. Research-grade policies live in libraries.
 
+**VRAM utilization is not throughput.** A pool that is 95% full is not serving more than one that
+is 85% full if the extra blocks hold idle or soon-evicted tokens; tokens per second come from the
+scheduler and the bytes read per step, so judge an eviction policy by throughput and quality, not
+by how full memory looks ([K11](11-cache-pressure.md)).
+
 **Use it.** As of 2026-10 (checked 2026-10-11 against each project's latest docs and `main`):
 
 | Engine | Knob | Default | What it changes in the KV cache |

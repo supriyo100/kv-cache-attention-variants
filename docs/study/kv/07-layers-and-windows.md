@@ -61,6 +61,27 @@ groups of 3.
 - Context shorter than the window (1,000 tokens): every layer keeps all 1,000 tokens, and the
   window changes nothing.
 
+Read the windowed number another way: a full stack of 32 local layers holds 4,096 tokens ×
+128 KiB per token = **512 MiB**, and it stays at 512 MiB at 32K, 100K or 1M tokens. Only the
+slots get overwritten.
+
+<figure class="ie-fig">
+<svg viewBox="0 0 720 240" role="img" aria-label="KV cache for one sequence against context length, Llama-3-8B shape in BF16. Full attention grows in a straight line to 16 GiB at 128K tokens. With every layer windowed at 4,096 tokens the cache reaches 512 MiB when the window fills and stays flat. A hybrid with one global layer in four grows at a quarter of the slope and reaches 4.375 GiB at 128K.">
+<path d="M70.0,200 L70.0,30" class="rule"/><text x="70.0" y="216" text-anchor="middle" class="t-sm">0</text><path d="M225.0,200 L225.0,30" class="rule"/><text x="225.0" y="216" text-anchor="middle" class="t-sm">32K</text><path d="M380.0,200 L380.0,30" class="rule"/><text x="380.0" y="216" text-anchor="middle" class="t-sm">64K</text><path d="M535.0,200 L535.0,30" class="rule"/><text x="535.0" y="216" text-anchor="middle" class="t-sm">96K</text><path d="M690.0,200 L690.0,30" class="rule"/><text x="690.0" y="216" text-anchor="middle" class="t-sm">128K</text><text x="62" y="204.0" text-anchor="end" class="t-sm">0 GiB</text><text x="62" y="161.5" text-anchor="end" class="t-sm">4 GiB</text><text x="62" y="119.0" text-anchor="end" class="t-sm">8 GiB</text><text x="62" y="76.5" text-anchor="end" class="t-sm">12 GiB</text><text x="62" y="34.0" text-anchor="end" class="t-sm">16 GiB</text>
+<polyline points="70.0,200.0 690.0,30.0" class="ln s-waste" style="stroke-width:2.2"/>
+<polyline points="70.0,200.0 89.4,194.69 690.0,153.52" class="ln s-shared" style="stroke-width:2.2"/>
+<polyline points="70.0,200.0 89.4,194.69 690.0,194.69" class="ln s-memory" style="stroke-width:2.6"/>
+<text x="535.0" y="64.5" text-anchor="end" class="t-b">full attention: 128 KiB × T</text>
+<text x="684" y="145.5" text-anchor="end" class="t-b">1 global layer in 4: 4.375 GiB at 128K</text>
+<text x="684" y="186.7" text-anchor="end" class="t-b">all layers windowed: flat at 512 MiB once T &gt; 4,096</text>
+<text x="380" y="234" text-anchor="middle" class="t-sm">context T, tokens (one sequence, Llama-3-8B shape, BF16, window 4,096)</text>
+</svg>
+<figcaption><b>A windowed cache stops growing.</b> The <span class="k-memory">windowed</span> stack
+holds 4,096 × 128 KiB = 512 MiB from the moment the window fills. A
+<span class="k-shared">hybrid</span> still grows, a quarter as fast, because its global layers keep
+every token. <span class="k-waste">Full attention</span> grows the whole way.</figcaption>
+</figure>
+
 **Mistral 7B** has this exact cache shape (32 layers, 8 KV heads, d<sub>h</sub> = 128) and a
 window of W = 4,096 in every layer, reported by Jiang et al. ([arXiv 2310.06825](https://arxiv.org/abs/2310.06825)).
 Its paper reports that at 32K tokens the rolling buffer cuts cache memory 8×, which is the
@@ -100,6 +121,26 @@ $$
 A windowed layer's cache is a ring buffer of *w* slots: token *i* goes to slot *i* mod *w*,
 overwriting the token that just left the window. Its attention costs O(*w*) per decode step
 instead of O(T). Global layers still cost O(T) and dominate the cache once T ≫ *w*.
+
+**Three ways to decode, side by side.** For the token at position *t*, and in total over
+*n* generated tokens:
+
+| | Naive (no cache) | KV cache | Sliding window *W* |
+|---|---|---|---|
+| K/V rows computed per token | all *t* again: O(*t*) | one: O(1) | one: O(1) |
+| Keys the newest query reads | every query reruns: O(*t*<sup>2</sup>) scores | *t*: O(*t*) | min(*t*, *W*): O(*W*) |
+| KV memory kept | none between steps (rebuilt every time) | O(*t*), grows | O(*W*), flat once *t* > *W* |
+| Total over *n* tokens | O(*n*<sup>2</sup>) rows, O(*n*<sup>3</sup>) scores ([K01](01-decoding-without-a-cache.md)) | O(*n*) rows, O(*n*<sup>2</sup>) reads | O(*n*) rows, O(*nW*) reads |
+
+At *n* = 100,000 and *W* = 4,096 the newest token reads 4,096 keys instead of 100,000:
+100,000 / 4,096 ≈ **24.4× fewer**. Over the whole run the saving is smaller, because early
+tokens are inside the window anyway: 100,000 × 100,001 / 2 = 5,000,050,000 reads with a full
+cache against 4,096 × 4,097 / 2 + 95,904 × 4,096 = 401,213,440 with the window, about **12.5×**.
+
+The window caps what one layer sees, not what the model can know. Each layer passes information
+back one window, so the **receptive field is about *W* × layers**: 4,096 × 32 = 131,072 tokens for
+Mistral 7B. That reach is a relay, not a lookup; an exact fact from outside the window only
+survives if the layers in between carried it forward.
 
 **Sinks.** StreamingLLM keeps the KV of the first few tokens (its experiments use four) plus a
 rolling window, and assigns RoPE positions by *slot in the cache*, not by position in the

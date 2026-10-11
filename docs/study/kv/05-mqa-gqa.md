@@ -28,6 +28,15 @@ Multi-query attention (MQA) keeps all the questions but gives every head the *sa
 answers. Grouped-query attention (GQA) sits in between: heads come in groups, and each group shares
 one key head and one value head. The questions stay diverse; only what is stored is shared.
 
+**See it with numbers.** Below, four query heads read the same three cached keys (MQA). Each head
+computes softmax(q K<sup>T</sup> / √d), and because each head brings its own q, each gets its own
+attention row. Change a query and only that head's row moves. Change a shared key and every row
+moves together: that is the diversity MQA gives up. So GQA and MQA are not lossless. They keep
+query-side diversity and lose key/value diversity, and how much that costs is an empirical
+question (the Quality note under The mechanism).
+
+<div data-widget="gqa-diversity"></div>
+
 ![MQA: every query head reads one shared K/V head](../../assets/excalidraw/mqa.svg){ .excalidraw }
 
 ![GQA: g query heads share each K/V head (H_kv = H_Q / g)](../../assets/excalidraw/gqa.svg){ .excalidraw }
@@ -60,6 +69,27 @@ d<sub>h</sub> · T · s bytes of cache. With s = 2 the ratio is H<sub>q</sub> / 
 1 FLOP/byte for MHA, 4 for GQA-8, 32 for MQA. The H100's ridge is 295 (K04). All three stay far
 on the memory-bound side. GQA makes each step read fewer bytes; it does not change what the step is
 limited by.
+
+### The sharing ratio: r = 4 is common, not a rule
+
+Some notes call g the **sharing ratio** r = H<sub>q</sub> / H<sub>kv</sub>, and call r = 4 a
+"golden rule" ([glossary](glossary.md#shrinking-the-cache)). It is a common choice, not a law.
+Llama-3-8B uses r = 4 (32 / 8), Llama-3-70B uses r = 8 (64 / 8), and MQA is r = H<sub>q</sub>.
+Take the toy 7B from [K03](03-kv-memory-math.md#calculate-it-a-toy-7b-at-100k-tokens-every-unit-written-out): L = 32,
+H<sub>q</sub> = 32, d<sub>h</sub> = 64, FP16 (s = 2), one 100K-token sequence. Then
+H<sub>kv</sub> = 32 / r, and the cache is 2 · L · H<sub>kv</sub> · d<sub>h</sub> · s · 100,000:
+
+| r = H<sub>q</sub> / H<sub>kv</sub> | H<sub>kv</sub> | Bytes per token | KV at 100K tokens | What it is |
+|---|---|---|---|---|
+| 1 | 32 | 2 × 32 × 32 × 64 × 2 = 262,144 | **26.2 GB** | MHA |
+| 2 | 16 | 131,072 | **13.1 GB** | GQA |
+| 4 | 8 | 65,536 | **6.55 GB** | GQA, the toy's own shape |
+| 8 | 4 | 32,768 | **3.28 GB** | GQA, Llama-3-70B's ratio |
+| 32 | 1 | 8,192 | **0.82 GB** | MQA |
+
+Each doubling of r halves the cache. Quality does not fall on a straight line: the GQA paper's
+result is that a handful of KV heads keeps most of MHA's quality, while one head (MQA) loses more.
+So choose r by measuring quality, not by the rule.
 
 ### Calculate it: Llama-3-70B, 32 chats of 8K tokens
 
@@ -102,10 +132,48 @@ Two facts follow. The cache is set by H<sub>kv</sub> alone, so MHA → GQA-8 →
 line on the K03 formula. And the projection weights for K and V shrink by the same factor, so the
 model gets slightly smaller too.
 
+Here are the shapes drawn to scale for a small model with d<sub>model</sub> = 2048 and 32 heads of
+64. Only W<sub>K</sub> and W<sub>V</sub> change; W<sub>Q</sub> keeps all 32 heads.
+
+<figure class="ie-fig">
+<svg viewBox="0 0 720 300" role="img" aria-label="Projection weights drawn to scale for d_model 2048 and 32 heads of 64. MHA: W_Q, W_K and W_V are each 2048 by 2048 squares. MQA: W_Q is still 2048 by 2048, but W_K and W_V are 2048 by 64, thin strips one thirty-second as wide. K and V weights fall from 8,388,608 to 262,144, and the cache per token per layer from 4,096 numbers to 128.">
+<text x="10" y="20" class="t-b">Same scale: 2,048 = 100 px. Each matrix maps x (1 × 2,048) to the heads it serves.</text>
+<text x="10" y="96" class="t-b">MHA</text><text x="10" y="112" class="t-sm">H<tspan baseline-shift="sub" font-size="8">kv</tspan> = 32</text>
+<rect x="90" y="46" width="100" height="100" class="compute"/><text x="140" y="100" text-anchor="middle" class="t-mono">W_Q</text>
+<rect x="220" y="46" width="100" height="100" class="memory"/><text x="270" y="100" text-anchor="middle" class="t-mono">W_K</text>
+<rect x="350" y="46" width="100" height="100" class="memory"/><text x="400" y="100" text-anchor="middle" class="t-mono">W_V</text>
+<text x="140" y="162" text-anchor="middle" class="t-sm">2,048 × 2,048</text>
+<text x="270" y="162" text-anchor="middle" class="t-sm">2,048 × 2,048</text>
+<text x="400" y="162" text-anchor="middle" class="t-sm">2,048 × 2,048</text>
+<text x="480" y="78" class="t-sm">K and V weights: 2 × 2,048 × 2,048</text>
+<text x="480" y="94" class="t-b">= 8,388,608</text>
+<text x="480" y="116" class="t-sm">cache per token per layer:</text>
+<text x="480" y="132" class="t-b">2 × 32 × 64 = 4,096 numbers</text>
+<path d="M10,182 L710,182" class="rule"/>
+<text x="10" y="242" class="t-b">MQA</text><text x="10" y="258" class="t-sm">H<tspan baseline-shift="sub" font-size="8">kv</tspan> = 1</text>
+<rect x="90" y="194" width="100" height="100" class="compute"/><text x="140" y="248" text-anchor="middle" class="t-mono">W_Q</text>
+<rect x="220" y="194" width="3.125" height="100" class="memory"/><text x="230" y="248" class="t-mono">W_K</text>
+<rect x="350" y="194" width="3.125" height="100" class="memory"/><text x="360" y="248" class="t-mono">W_V</text>
+<text x="230" y="266" class="t-sm">2,048 × 64</text>
+<text x="360" y="266" class="t-sm">2,048 × 64</text>
+<text x="480" y="226" class="t-sm">K and V weights: 2 × 2,048 × 64</text>
+<text x="480" y="242" class="t-b">= 262,144 (32× fewer)</text>
+<text x="480" y="264" class="t-sm">cache per token per layer:</text>
+<text x="480" y="280" class="t-b">2 × 1 × 64 = 128 numbers</text>
+</svg>
+<figcaption><b>MQA shrinks W<sub>K</sub> and W<sub>V</sub>, not W<sub>Q</sub>.</b> The
+<span class="k-compute">query</span> projection keeps all 32 heads, so the questions stay diverse.
+The <span class="k-memory">key and value</span> projections, and with them the cache, shrink 32×.
+(Some notes use d<sub>model</sub> = 512 with 32 heads of 64; then W<sub>Q</sub> is 512 × 2,048,
+which is not square. 2,048 keeps the picture honest.)</figcaption>
+</figure>
+
 **Quality.** The GQA paper (Ainslie et al., [arXiv 2305.13245](https://arxiv.org/abs/2305.13245))
 reports that an MHA checkpoint can be uptrained into GQA with about 5% of the original
 pre-training compute, and that GQA then gets close to MHA quality at a speed close to MQA. MQA
 saves the most and loses the most; most open models since Llama 2 70B use GQA with 8 KV heads.
+Sharing is not free: every head in a group reads the same keys and values, so the model loses
+key/value diversity even though it keeps every query head.
 
 ## Build it
 

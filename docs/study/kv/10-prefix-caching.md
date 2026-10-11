@@ -86,6 +86,23 @@ The "Weather in" prompts are shorter than one block of 16, so a hash-chained cac
 nothing between them. A token-granular radix tree shares the **2** tokens of "Weather in", and
 **0** when the city comes first.
 
+### Start small: three users, one prefix
+
+Three users send the same 100-token system prompt plus 50 tokens of their own. Count token slots.
+
+- **Without sharing.** Each user stores 100 + 50 = 150 slots: 3 × 150 = **450** slots.
+- **With sharing.** The prefix is stored once and each user keeps only their own part:
+  100 + 3 × 50 = **250** slots. **200** saved, which is the two duplicate copies of the prefix.
+- **Reference counts.** Each shared block starts with refcount **3**, one per user. When the
+  first user finishes, its 50 private slots are freed and the count drops to **2**; then **1**;
+  when the last user finishes it reaches **0**. Only at 0 may the engine free the prefix blocks,
+  or keep them cached for the next user who sends the same prompt.
+
+The count works in blocks too, if the prefix fills whole blocks. With *B* = 10, the prefix is 10
+shared blocks and each user has 5 private ones: 45 blocks without sharing, 25 with, the same 450
+and 250 slots. With *B* = 16 the last 4 prefix tokens fall in a partial block, which stays private
+(the hash rule above), so slightly less is shared. The widget under Build it starts on this example.
+
 ### Calculate it: 50 users, one system prompt
 
 Llama-3-8B shape (from `kv_math.MODELS`), BF16, *B* = 16. Fifty users each send the same
@@ -183,7 +200,8 @@ $ uv run python -c "from inference_lab import prefix as P; c = P.HashBlockCache(
 Every number on this page is pinned in `tests/test_kv_track_numbers.py` (`test_k10_*`). The
 notebook `sota_01_radix_prefix_cache` ([S01](../../sota/techniques.md), [notebooks](../../lab/notebooks.md))
 runs both caches on shared-prompt and multi-turn traces. Try it: change the number of users and
-the block size, and switch sharing off to see the duplication come back.
+the block size, and switch sharing off to see the duplication come back. Press "Finish one user"
+to step the refcount 3 → 2 → 1 → 0, then pick the 50-user preset for the case above.
 
 <div data-widget="prefix"></div>
 

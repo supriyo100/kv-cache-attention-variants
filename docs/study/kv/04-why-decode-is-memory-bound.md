@@ -245,6 +245,7 @@ targets are written in milliseconds.
 
 <div data-widget="latency-budget"></div>
 
+<a id="diagnose-ttft-tpot"></a>
 **Read the two numbers together.** Which one is high tells you where to look:
 
 | You see | Suspect first | Go to |

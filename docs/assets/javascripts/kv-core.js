@@ -1,7 +1,8 @@
 /* Pure maths behind the Level 0 widgets (K01 naive-vs-cached, K04 roofline-play and
-   latency-budget, the memory-hierarchy figure). No DOM.
+   latency-budget, the memory-hierarchy figure) and the K05-K10 additions (gqa-diversity, the
+   allocator and prefix presets). No DOM.
    Browser: window.IEKv. Node: require() (tests/js/kv-core.test.cjs).
-   Python mirror: tests/test_kv_track_numbers.py (K01, K04 sections); keep them in sync. */
+   Python mirror: tests/test_kv_track_numbers.py (K01, K04, K05, K09, K10 sections); keep them in sync. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -55,5 +56,50 @@
     { name: "NVMe SSD", where: "local disk", cap: "~TBs", bw: "a few GB/s" },
   ];
 
-  return { naiveVsCached, roofline, latencyBudget, TIERS };
+  // K05. softmax of a list of numbers (max-subtracted, so large scores don't overflow).
+  function softmax(xs) {
+    const m = Math.max(...xs), e = xs.map((x) => Math.exp(x - m)), z = e.reduce((a, b) => a + b, 0);
+    return e.map((x) => x / z);
+  }
+
+  // K05. Grouped-query attention rows. Q: H_q query vectors (one per head, d numbers each).
+  // kvHeads: key matrices, one per KV head, each T rows of d numbers. Query head i reads KV head
+  // floor(i / g). Returns, per query head, the KV head it read and softmax(q K^T / sqrt(d)).
+  function gqaRows(Q, kvHeads, g) {
+    if (!(g >= 1) || Q.length % g) throw new Error("group size must divide the number of query heads");
+    if (kvHeads.length < Q.length / g) throw new Error("need H_q / g key heads");
+    return Q.map((q, i) => {
+      const kv = Math.floor(i / g), K = kvHeads[kv], sc = 1 / Math.sqrt(q.length);
+      return { kv, row: softmax(K.map((k) => sc * k.reduce((a, kj, j) => a + kj * q[j], 0))) };
+    });
+  }
+
+  // K03/K05. KV bytes = 2 * L * H_kv * d_h * s * tokens.
+  function kvBytes(L, Hkv, dh, s, tokens) { return 2 * L * Hkv * dh * s * tokens; }
+
+  // K09. One sequence of T tokens in blocks of B: blocks held, slots reserved, empty slots in the
+  // last block (internal fragmentation, always < B).
+  function pagedSlots(T, B) {
+    const blocks = Math.ceil(T / B);
+    return { blocks, slots: blocks * B, waste: blocks * B - T };
+  }
+
+  // K10. u users send the same s-token prefix plus q tokens of their own, blocks of B.
+  // Only full prefix blocks can be shared; the prefix's partial tail is private (K10 hash rule).
+  // running: users still decoding (default all); a shared block's refcount equals running.
+  function prefixShare(s, u, q, B, running) {
+    const r = running === undefined ? u : running;
+    const full = Math.floor(s / B);
+    const perUserNo = Math.ceil((s + q) / B);
+    const privPerUser = Math.ceil((s - full * B + q) / B);
+    const blocksNo = u * perUserNo, blocksShare = full + u * privPerUser;
+    return {
+      full, perUserNo, privPerUser, blocksNo, blocksShare,
+      slotsNo: blocksNo * B, slotsShare: blocksShare * B,
+      savedBlocks: blocksNo - blocksShare, refcount: r,
+      heldNow: r > 0 ? full + r * privPerUser : 0,     // blocks still pinned by running users
+    };
+  }
+
+  return { naiveVsCached, roofline, latencyBudget, TIERS, softmax, gqaRows, kvBytes, pagedSlots, prefixShare };
 });

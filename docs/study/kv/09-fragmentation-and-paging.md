@@ -40,6 +40,34 @@ Every allocation is the same size, so every free block is as good as any other: 
 fragmentation disappears, reservation disappears with on-demand growth, and only the partial last
 block is left.
 
+So paging does not end fragmentation. It **removes external fragmentation and leaves internal
+fragmentation**, fewer than *B* empty slots per sequence. And it does not make the cache smaller.
+It is one of three separate decisions about the KV cache, and the other two belong to other
+modules:
+
+<figure class="ie-fig">
+<svg viewBox="0 0 720 250" role="img" aria-label="Three layers of decisions about the KV cache. The model decides how much KV there is: GQA and MQA, MLA, windows, KV precision, modules K05 to K07 and K13. The pager decides where it lives: PagedAttention's block table and free list, and prefix sharing, modules K09 and K10. The kernel decides how it is read: FlashAttention tiles the scores in on-chip SRAM, and paged kernels gather blocks through the table. They compose; none replaces another.">
+<rect x="10" y="12" width="700" height="62" rx="6" class="memory"/>
+<text x="24" y="36" class="t-b">1 · The model decides how much KV</text>
+<text x="24" y="56" class="t-sm">bytes per token: GQA/MQA (K05), MLA latent (K06), windows and CLA (K07), KV precision (K13)</text>
+<text x="696" y="36" text-anchor="end" class="t-mono">2 · L · H_kv · d_h · s</text>
+<rect x="10" y="86" width="700" height="62" rx="6" class="shared"/>
+<text x="24" y="110" class="t-b">2 · The pager decides where it lives</text>
+<text x="24" y="130" class="t-sm">PagedAttention: fixed blocks, a block table per sequence, one free list (K09); prefix sharing by refcount (K10)</text>
+<text x="696" y="110" text-anchor="end" class="t-mono">table[p / B] · B + p mod B</text>
+<rect x="10" y="160" width="700" height="62" rx="6" class="compute"/>
+<text x="24" y="184" class="t-b">3 · The kernel decides how it is read</text>
+<text x="24" y="204" class="t-sm">FlashAttention: tiles of Q·Kᵀ in on-chip SRAM, the T × T scores never reach HBM; paged kernels gather blocks</text>
+<text x="696" y="184" text-anchor="end" class="t-mono">HBM bytes per step</text>
+<text x="360" y="242" text-anchor="middle" class="t-sm">They compose. Paging does not shrink the cache, GQA does not place it, FlashAttention does neither.</text>
+</svg>
+<figcaption><b>Three layers, three questions.</b> The <span class="k-memory">model</span> sets how
+many bytes each token costs, the <span class="k-shared">pager</span> sets where those bytes sit, and
+the <span class="k-compute">kernel</span> sets how many times they cross the memory bus. This
+module is the middle layer. FlashAttention is in
+<a href="../../path/10-flashattention.html">Step 10</a>.</figcaption>
+</figure>
+
 ![Contiguous max_len reservation against paged blocks, the OS analogy, the block table, block-size math and the gather kernel](../../assets/excalidraw/paged_attention.svg){ .excalidraw }
 
 ![Three KV memory problems and their fixes: external and internal fragmentation, duplication; growth without copying; the block pool](../../assets/excalidraw/kv_memory_management.svg){ .excalidraw }
@@ -54,7 +82,8 @@ follows it into engine settings.
 *w* = (−*T*) mod *B* empty slots. With *B* = 16:
 
 - *T* = 17: two blocks, 32 slots, **15** empty. That is the worst case, *B* − 1.
-- *T* = 18: **14** empty.
+- *T* = 18: **14** empty. Two blocks, 32 slots for 18 tokens; the second block holds 2 tokens and
+  14 empty slots. The allocator widget under Build it has this as a preset.
 - *T* = 32: two full blocks, **0** empty.
 
 If lengths are spread evenly modulo *B*, the mean waste is (*B* − 1)/2 = 7.5 slots per sequence.
@@ -191,7 +220,8 @@ Every number on this page is pinned in `tests/test_kv_track_numbers.py` (`test_k
 notebooks [07 · External and internal fragmentation](https://github.com/supriyo100/kv-cache-attention-variants/blob/main/notebooks/07_external_internal_fragmentation.ipynb)
 and [08 · Paged KV allocator simulation](https://github.com/supriyo100/kv-cache-attention-variants/blob/main/notebooks/08_paged_kv_allocator_simulation.ipynb)
 plot the same experiments. Or drive the allocator yourself: admit requests, run decode steps,
-finish some, and watch the free blocks scatter while every request still fits.
+finish some, and watch the free blocks scatter while every request still fits. The button
+"Example: B = 16, one 18-token request" replays the hand example: 2 blocks, 32 slots, 14 empty.
 
 <div data-widget="allocator"></div>
 

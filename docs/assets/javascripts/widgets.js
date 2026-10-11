@@ -6,6 +6,7 @@
 
   const REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const SVGNS = "http://www.w3.org/2000/svg";
+  const KV = (typeof window !== "undefined" && window.IEKv) || null;  // kv-core.js (pure maths, tested)
 
   // ---------------------------------------------------------------- helpers
   function el(tag, attrs, children) {
@@ -173,8 +174,8 @@
       for (let i = free.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [free[i], free[j]] = [free[j], free[i]]; }
       seqs = []; nextId = 0; log.textContent = "Pool empty. Admit a request."; draw();
     }
-    function admit() {
-      const prompt = 3 + Math.floor(Math.random() * (B * 3));
+    function admit(fixed) {
+      const prompt = typeof fixed === "number" ? fixed : 3 + Math.floor(Math.random() * (B * 3));
       const need = Math.ceil(prompt / B);
       if (need > free.length) { log.textContent = `Cannot admit: needs ${need} blocks, ${free.length} free. A scheduler would queue it.`; return; }
       const id = String.fromCharCode(65 + (nextId++ % 26));
@@ -214,9 +215,16 @@
       timer = setInterval(() => { const r = Math.random(); if (r < 0.12) admit(); else if (r < 0.18) finish(); else step(); }, REDUCED ? 900 : 350);
     }
     const autoBtn = el("button", { text: "Auto-run", onclick: auto });
-    controls.append(field("Block size", bsSel), el("button", { class: "primary", text: "Admit request", onclick: admit }),
+    controls.append(field("Block size", bsSel), el("button", { class: "primary", text: "Admit request", onclick: () => admit() }),
       el("button", { text: "Decode step", onclick: step }), el("button", { text: "Finish oldest", onclick: finish }), autoBtn,
-      el("button", { text: "Reset", onclick: () => { if (timer) auto(); reset(); } }));
+      el("button", { text: "Reset", onclick: () => { if (timer) auto(); reset(); } }),
+      // K09 hand example (kv-core.js pagedSlots, pinned in tests/js/kv-core.test.cjs): 2 blocks, 32 slots, 14 empty
+      el("button", { text: "Example: B = 16, one 18-token request", onclick: () => {
+        if (timer) auto(); bsSel.value = "16"; reset(); admit(18);
+        const p = KV ? KV.pagedSlots(18, 16) : { blocks: 2, slots: 32, waste: 14 };
+        log.textContent = `One 18-token request in blocks of 16: ${p.blocks} blocks, ${p.slots} slots, ${p.waste} empty in its last block. ` +
+          "That is internal fragmentation, always fewer than B slots per sequence. No other request can use those slots; any free block anywhere can serve the next one, so there is no external fragmentation.";
+      } }));
     bsSel.addEventListener("change", reset);
     function draw() {
       const owner = {};
@@ -252,42 +260,70 @@
   // ---------------------------------------------------------------- Prefix sharing (prefix.py)
   function prefixsim(root) {
     const w = frame("Prefix sharing and reference counts",
-      "Users send the same system prompt plus their own question. Only full blocks of the shared prefix can be shared (the hash of a block covers its whole prefix); the partial tail is private.");
-    const S = num(200, 1, 4000), U = num(4, 1, 32), Q = num(40, 1, 2000), Bs = select([["16", "16"], ["32", "32"]], "16");
+      "Users send the same system prompt plus their own question. Only full blocks of the shared prefix can be shared (the hash of a block covers its whole prefix); the partial tail is private. Press “Finish one user” to watch the refcount fall.");
+    // presets: [system prompt, users, own tokens, block size]. Maths: kv-core.js prefixShare (tests/js/kv-core.test.cjs).
+    const PRESETS = { small: [100, 3, 50, "10"], big: [2000, 50, 200, "16"], play: [200, 4, 40, "16"] };
+    const preset = select([["small", "3 users, 100 shared + 50 own (blocks of 10)"], ["big", "50 users, 2,000 shared + 200 own"],
+      ["play", "4 users, 200 + 40"], ["custom", "Custom"]], "small");
+    const S = num(100, 1, 4000), U = num(3, 1, 64), Q = num(50, 1, 2000), Bs = select([["10", "10"], ["16", "16"], ["32", "32"]], "10");
     const share = el("input", { type: "checkbox", checked: "" });
-    w.appendChild(el("div", { class: "row" }, [field("System prompt tokens", S), field("Users", U), field("Tokens per question", Q),
+    w.appendChild(el("div", { class: "row" }, [field("Preset", preset), field("System prompt tokens", S), field("Users", U), field("Tokens per question", Q),
       field("Block size", Bs), el("label", { style: "flex-direction:row;align-items:center;gap:.4rem" }, [share, "Share prefix blocks"])]));
-    const [s1, o1] = stat("Blocks without sharing"), [s2, o2] = stat("Blocks with sharing"), [s3, o3] = stat("Saved"), [s4, o4] = stat("Refcount of a shared block");
+    const finishBtn = el("button", { type: "button", text: "Finish one user" });
+    const againBtn = el("button", { type: "button", text: "Restart all users" });
+    w.appendChild(el("div", { class: "controls" }, [finishBtn, againBtn]));
+    const [s1, o1] = stat("Blocks (slots) without sharing"), [s2, o2] = stat("Blocks (slots) with sharing"), [s3, o3] = stat("Saved"), [s4, o4] = stat("Refcount of a shared block");
     const grid = el("div", { class: "grid" });
-    const log = el("p", { class: "log" });
+    const log = el("p", { class: "log", "aria-live": "polite" });
     w.append(el("div", { class: "out" }, [s1, s2, s3, s4]), grid, el("div", { class: "legend", html:
-      '<span><i style="background:var(--ie-shared)"></i>shared prefix block (refcount = users)</span><span><i style="background:var(--ie-memory)"></i>private block</span><span><i style="background:var(--ie-waste-bg)"></i>duplicated prefix (no sharing)</span>' }), log);
-    function update() {
+      '<span><i style="background:var(--ie-shared)"></i>shared prefix block (refcount = users still running)</span><span><i style="background:var(--ie-memory)"></i>private block</span><span><i style="background:var(--ie-waste-bg)"></i>duplicated prefix (no sharing)</span><span><i></i>freed</span>' }), log);
+    let running = 3, trail = [3];
+    function calc(r) {
       const B = +Bs.value, s = +S.value, u = +U.value, q = +Q.value;
-      const full = Math.floor(s / B);
-      const perUserNo = Math.ceil((s + q) / B);
-      const noShare = u * perUserNo;
-      const privPerUser = Math.ceil((s - full * B + q) / B);
-      const withShare = full + u * privPerUser;
-      const on = share.checked;
-      o1.textContent = fmt(noShare); o2.textContent = fmt(withShare);
-      o3.textContent = fmt(noShare - withShare) + " blocks (" + fmt(100 * (noShare - withShare) / noShare, 1) + " %)";
-      o4.textContent = on ? String(u) : "1";
+      if (KV) return KV.prefixShare(s, u, q, B, r);
+      const full = Math.floor(s / B), perUserNo = Math.ceil((s + q) / B), privPerUser = Math.ceil((s - full * B + q) / B);
+      return { full, perUserNo, privPerUser, blocksNo: u * perUserNo, blocksShare: full + u * privPerUser,
+        slotsNo: u * perUserNo * B, slotsShare: (full + u * privPerUser) * B, refcount: r, heldNow: r > 0 ? full + r * privPerUser : 0 };
+    }
+    function restart() { running = Math.max(1, Math.round(+U.value) || 1); trail = [running]; update(); }
+    function update() {
+      const B = +Bs.value, u = +U.value, on = share.checked, r = calc(running);
+      o1.textContent = `${fmt(r.blocksNo)} (${fmt(r.slotsNo)})`; o2.textContent = `${fmt(r.blocksShare)} (${fmt(r.slotsShare)})`;
+      o3.textContent = `${fmt(r.blocksNo - r.blocksShare)} blocks, ${fmt(r.slotsNo - r.slotsShare)} slots (${fmt(100 * (r.blocksNo - r.blocksShare) / r.blocksNo, 1)} %)`;
+      o4.textContent = on ? trail.join(" → ") : "1 (no sharing)";
+      finishBtn.disabled = running === 0; finishBtn.setAttribute("aria-disabled", String(running === 0));
       grid.innerHTML = "";
       const cap = 192; let drawn = 0;
-      const add = (cls, label, title) => { if (drawn++ >= cap) return; const c = el("div", { class: "cell", title }); c.appendChild(el("div", { class: "fill", style: `height:100%;background:${cls}` })); c.appendChild(el("span", { text: label })); grid.appendChild(c); };
+      const add = (bg, label, title) => {
+        if (drawn++ >= cap) return;
+        const c = el("div", { class: "cell", title });
+        if (bg) c.appendChild(el("div", { class: "fill", style: `height:100%;background:${bg}` }));
+        c.appendChild(el("span", { text: label })); grid.appendChild(c);
+      };
+      const done = u - running;   // users 1..done have finished
       if (on) {
-        for (let i = 0; i < full; i++) add("var(--ie-shared)", "×" + u, `shared prefix block ${i}, refcount ${u}`);
-        for (let k = 0; k < u; k++) for (let i = 0; i < privPerUser; i++) add("var(--ie-memory)", "U" + (k + 1), `user ${k + 1} private block`);
+        for (let i = 0; i < r.full; i++) add(running ? "var(--ie-shared)" : "", running ? "×" + running : "0", running ? `shared prefix block ${i}, refcount ${running}` : `prefix block ${i}: refcount 0, freed (or kept cached for the next user)`);
+        for (let k = 0; k < u; k++) for (let i = 0; i < r.privPerUser; i++) add(k < done ? "" : "var(--ie-memory)", "U" + (k + 1), k < done ? `user ${k + 1} finished: block freed` : `user ${k + 1} private block`);
       } else {
-        for (let k = 0; k < u; k++) for (let i = 0; i < perUserNo; i++) add(i < full ? "var(--ie-waste-bg)" : "var(--ie-memory)", "U" + (k + 1), i < full ? `user ${k + 1}: duplicate of prefix block ${i}` : `user ${k + 1} private block`);
+        for (let k = 0; k < u; k++) for (let i = 0; i < r.perUserNo; i++) add(k < done ? "" : i < r.full ? "var(--ie-waste-bg)" : "var(--ie-memory)", "U" + (k + 1), k < done ? `user ${k + 1} finished: block freed` : i < r.full ? `user ${k + 1}: duplicate of prefix block ${i}` : `user ${k + 1} private block`);
       }
+      const held = on ? r.heldNow : running * r.perUserNo;
       log.textContent = (drawn > cap ? `Showing the first ${cap} blocks. ` : "") +
-        (on ? `When a user finishes, each shared block's refcount drops by 1; a block returns to the pool (or stays cached for the next user) only at 0.`
-            : `Without sharing, the same ${full} prefix blocks are stored ${u} times. This is duplication, not fragmentation: every slot is used, just redundantly.`);
+        (running < u ? `${u - running} of ${u} users finished; ${fmt(held)} blocks (${fmt(held * B)} slots) still held. ` : "") +
+        (on ? (running === 0
+          ? "Refcount 0: the shared blocks are no longer pinned. The engine frees them, or keeps them in the prefix cache so the next user with the same prompt still hits."
+          : `Each finished user drops every shared block's refcount by 1 and frees its own private blocks; a shared block is released only at 0.`)
+            : `Without sharing, the same ${r.full} prefix blocks are stored ${u} times. This is duplication, not fragmentation: every slot is used, just redundantly.`) +
+        (r.full * B < +S.value ? ` The last ${+S.value - r.full * B} prefix tokens do not fill a block, so each user keeps them privately.` : "");
     }
-    w.querySelectorAll("input,select").forEach((i) => i.addEventListener("input", update));
-    update();
+    function load(k) { const v = PRESETS[k]; if (!v) return; [S.value, U.value, Q.value, Bs.value] = v; }
+    preset.addEventListener("change", () => { load(preset.value); restart(); });
+    [S, U, Q].forEach((i) => i.addEventListener("input", () => { preset.value = "custom"; restart(); }));
+    Bs.addEventListener("change", () => { preset.value = "custom"; restart(); });
+    share.addEventListener("change", update);
+    finishBtn.addEventListener("click", () => { if (running > 0) { running--; trail.push(running); update(); } });
+    againBtn.addEventListener("click", restart);
+    restart();
     root.appendChild(w);
   }
 
@@ -1043,7 +1079,6 @@
   }
 
   // ---------------------------------------------------------------- Level 0 widgets (kv-core.js, tests/js/kv-core.test.cjs)
-  const KV = (typeof window !== "undefined" && window.IEKv) || null;
   function needCore() { if (!KV) throw new Error("kv-core.js is not loaded"); return KV; }
   function hbar(label, value, max, color) {  // one labelled horizontal bar, width proportional to value
     const pct = max > 0 ? Math.max(0.4, (100 * value) / max) : 0;
@@ -1227,8 +1262,61 @@
     root.appendChild(el("div", { class: "ie-fig" }, [s]));
   }
 
+  // K05: GQA keeps query diversity. 4 query heads, d = 2, 3 cached keys. Group size g decides which
+  // KV head each query reads (head i -> floor(i / g)). Maths: kv-core.js gqaRows (tests/js/kv-core.test.cjs).
+  function gqadiversity(root) {
+    const C = needCore();
+    const w = frame("Shared keys, different questions",
+      "Four query heads, two numbers each, and three cached tokens. With MQA all four heads read the same keys K₀, yet each head's softmax row differs, because its query differs. Edit any number.");
+    const HQ = 4, T = 3, D = 2;
+    const Q0 = [[1, 0], [0, 1], [1, 1], [-1, 0.5]];
+    const KX = [[[1, 0], [0, 1], [0.5, 0.5]], [[0, 1], [1, 0], [-1, 1]], [[1, 1], [1, -1], [0, 1]], [[-1, 0], [0, -1], [1, 0]]];
+    const qIn = Q0.map((q) => q.map((v) => el("input", { type: "number", value: v, step: 0.5, min: -9, max: 9, inputmode: "decimal", "aria-label": "query value" })));
+    const kIn = KX[0].map((k) => k.map((v) => el("input", { type: "number", value: v, step: 0.5, min: -9, max: 9, inputmode: "decimal", "aria-label": "shared key value" })));
+    const gSel = select([["1", "g = 1 (MHA: 4 KV heads)"], ["2", "g = 2 (GQA: 2 KV heads)"], ["4", "g = 4 (MQA: 1 KV head)"]], "4");
+    const mqa = el("input", { type: "checkbox", checked: "" });
+    const vecRow = (label, ins) => el("div", { class: "gd-vec" }, [el("span", { text: label }), ...ins]);
+    w.appendChild(el("div", { class: "row" }, [field("Group size g (query heads per KV head)", gSel),
+      el("label", { style: "flex-direction:row;align-items:center;gap:.4rem" }, [mqa, "MQA (all heads share one K/V head)"])]));
+    w.appendChild(el("div", { class: "gd-grid" }, [
+      el("div", {}, [el("b", { text: "Queries (one per head)" }), ...qIn.map((ins, i) => vecRow(`q${"₀₁₂₃"[i]}`, ins))]),
+      el("div", {}, [el("b", { text: "Shared keys K₀ (one per token)" }), ...kIn.map((ins, j) => vecRow(`k${"₀₁₂"[j]}`, ins)),
+        el("p", { class: "gd-note", text: "With g = 1 or 2, the other KV heads use fixed keys K₁–K₃ (hover a row to see them)." })]),
+    ]));
+    const [s1, o1] = stat("KV heads cached"), [s2, o2] = stat("Cache vs MHA"), [s3, o3] = stat("Distinct attention rows");
+    w.appendChild(el("div", { class: "out" }, [s1, s2, s3]));
+    const tbl = el("table", { class: "tbl gd-tbl" });
+    w.appendChild(el("div", { class: "lv-tblwrap" }, [tbl]));
+    const note = el("p", { class: "log", "aria-live": "polite" });
+    w.appendChild(note);
+    const v = (n) => { const x = +n.value; return Number.isFinite(x) ? x : 0; };
+    function update() {
+      const g = mqa.checked ? HQ : +gSel.value;
+      gSel.value = String(g); gSel.disabled = mqa.checked;
+      const Q = qIn.map((ins) => ins.map(v)), K0 = kIn.map((ins) => ins.map(v));
+      const rows = C.gqaRows(Q, [K0, KX[1], KX[2], KX[3]], g);
+      const distinct = new Set(rows.map((r) => r.row.map((x) => x.toFixed(3)).join(","))).size;
+      o1.textContent = `${HQ / g} of ${HQ}`; o2.textContent = `1/${g}`; o3.textContent = `${distinct} of ${HQ}`;
+      tbl.innerHTML = `<tr><th>Head → K/V</th>${Array.from({ length: T }, (_, j) => `<th>token ${j}</th>`).join("")}</tr>` +
+        rows.map((r, i) => {
+          const keys = (r.kv === 0 ? K0 : KX[r.kv]).map((k) => `[${k.join(", ")}]`).join(" ");
+          return `<tr title="K${r.kv} = ${keys}"><td style="white-space:nowrap">q${i} → ${r.kv}</td>` +
+            r.row.map((x) => `<td><span class="gd-cell"><span style="width:${(100 * x).toFixed(1)}%"></span></span>${x.toFixed(3)}</td>`).join("") + "</tr>";
+        }).join("");
+      note.textContent = g === HQ
+        ? `MQA: all ${HQ} heads read K₀, and ${distinct} of the rows still differ. Query diversity survives. What is lost is key/value diversity: no head can have keys of its own, which is why GQA is not lossless.`
+        : `g = ${g}: ${HQ / g} KV heads, each read by ${g} query heads. The cache holds 1/${g} of MHA's keys and values; every head keeps its own query.`;
+      tbl.setAttribute("aria-label", "Attention weights per head: " + rows.map((r, i) => `head ${i}: ${r.row.map((x) => x.toFixed(2)).join(", ")}`).join("; "));
+    }
+    [...qIn.flat(), ...kIn.flat()].forEach((n) => n.addEventListener("input", update));
+    gSel.addEventListener("change", update); mqa.addEventListener("change", update);
+    update();
+    root.appendChild(w);
+  }
+
   const WIDGETS = { kvcalc, allocator, prefix: prefixsim, batching, specdec, memmap, mlacalc, mlatape, mlarace, mlatoy, ropedial,
-    "naive-vs-cached": naivecached, "roofline-play": rooflineplay, "latency-budget": latency, memhier };
+    "naive-vs-cached": naivecached, "roofline-play": rooflineplay, "latency-budget": latency, memhier,
+    "gqa-diversity": gqadiversity };
   function mount() {
     document.querySelectorAll("[data-widget]").forEach((n) => {
       if (n.dataset.mounted) return;
