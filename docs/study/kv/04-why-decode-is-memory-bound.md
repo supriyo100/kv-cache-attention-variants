@@ -17,6 +17,27 @@ Why does a decode step leave the GPU's compute mostly idle, and why does batchin
 stop helping? The answer sets your time per output token (TPOT), and it is why almost every
 technique in Part 1 is about moving fewer bytes.
 
+!!! info "Words this page uses"
+    **Latency.** *TTFT*, time to first token: queue wait, prefill and the first decode step.
+    *TPOT*, time per output token: the gap between tokens after the first. *ITL*, inter-token
+    latency: the same gap, measured token by token and usually reported as a percentile. *TPS*,
+    tokens per second for one stream: 1000 ÷ TPOT in ms, so 25 ms gives 40 tokens/s. *E2E*
+    latency for N output tokens: queue + TTFT + (N − 1) × TPOT.
+
+    **Work and speed.** *FLOPs* (lower-case s) counts operations; *FLOPS* or FLOP/s is a rate.
+    1 TFLOPS = 1,000 GFLOPS. 1 TFLOP of work at 100 TFLOPS takes 10 ms.
+
+    **Arithmetic intensity** is FLOPs done per byte moved. Some notes call it "AI", or
+    "attention intensity" when the operation is attention; this site writes it out, because AI
+    also means artificial intelligence. The intensity at which a GPU is equally limited by
+    compute and memory is the *ridge point* (some notes say "balanced AI").
+
+    **Memory.** *VRAM* is the GPU's own memory; on datacenter GPUs it is *HBM*, stacked beside the
+    chip. *SRAM* is the small on-chip memory that kernels tile into, far faster than HBM. The
+    *memory wall* is the gap that has opened between them: compute has grown much faster than
+    memory bandwidth, so more and more work waits on bytes. The [Glossary](glossary.md) has the
+    rest.
+
 ## Intuition first
 
 Think of a chef (the compute) and a narrow pantry door (the memory bus). For every dish, the
@@ -27,6 +48,18 @@ Batching lets one trip with the recipe book serve many dishes. That helps a lot 
 each customer's notes still need their own trip, and those notes grow with every word of the
 conversation. Past some batch size the door is busy almost entirely with notes, and adding
 customers adds trips one for one.
+
+The pantry door is one level of a ladder. Every step down holds more and moves less per second:
+
+<figure class="ie-fig">
+<div data-widget="memhier"></div>
+<figcaption><b>The memory hierarchy, fastest first.</b> Decode streams the weights and the KV
+cache from <span class="k-memory">HBM</span> every step; kernels such as FlashAttention work in the
+<span class="k-compute">on-chip SRAM</span> to avoid extra HBM trips. Below HBM, every tier is
+slower by roughly an order of magnitude, which is the price K15 weighs when it moves cache off
+the GPU. Values are orders of magnitude, not a datasheet: an H100 SXM, for example, has 80 GB of
+HBM at 3.35 TB/s.</figcaption>
+</figure>
 
 A GPU has a balance point between the two, called the *ridge*. Below it, a step is limited by
 bytes. Above it, by arithmetic. For an H100 in BF16 the ridge is 989 TFLOP/s ÷ 3.35 TB/s ≈
@@ -52,7 +85,7 @@ gives, for intensity = FLOPs ÷ bytes:
 | Batch B | Intensity (FLOP/byte) | Bound | KV share of bytes | TPOT lower bound | Tokens/s |
 |---|---|---|---|---|---|
 | 1 | 1.1 | memory | 3% | 4.94 ms | 203 |
-| 8 | 7.2 | memory | | | |
+| 8 | 7.2 | memory | 21% | 6.06 ms | 1,320 |
 | 64 | 23.1 | memory | 68% | 15.0 ms | 4,257 |
 | 256 | 30.3 | memory | 90% | 45.8 ms | 5,588 |
 
@@ -63,6 +96,33 @@ are 90% of the bytes and intensity has almost stopped moving: each new sequence 
 
 Going from 64 to 256 sequences multiplies the batch by 4. Throughput rises from 4,257 to 5,588
 tokens per second, about 1.31×. Every user's step time triples, from 15.0 to 45.8 ms.
+
+### Calculate it: a roofline on two made-up GPUs
+
+The roofline needs only two numbers per GPU. Take a GPU with 1,000 TFLOPS and 500 GB/s.
+
+1. Ridge = 1,000 × 10<sup>12</sup> FLOP/s ÷ 500 × 10<sup>9</sup> B/s = **2,000 FLOP per byte**.
+2. At intensity 10, the bus allows 10 × 500 GB/s = 5,000 GFLOPS = **5 TFLOPS**. At 100 it
+   allows 50 TFLOPS, at 500 it allows 250. All three are below the ridge, so all three are
+   memory-bound: 0.5%, 5% and 25% of peak.
+
+Now cut the compute tenfold: 100 TFLOPS, same 500 GB/s.
+
+1. Ridge = 100 × 10<sup>12</sup> ÷ 500 × 10<sup>9</sup> = **200 FLOP per byte**.
+2. At intensity 10 the bus still allows **5 TFLOPS**, now 5% of peak. The tenfold faster chip
+   bought nothing at intensity 10. Doubling the intensity to 20 does: 10 TFLOPS.
+3. A kernel measured at 4.5 TFLOPS is **4.5% of peak** but **90% of the roof** (4.5 ÷ 5). It is
+   a good kernel on a memory-bound workload. Judge a kernel against the roof, and the workload
+   against the ridge.
+
+Raising intensity is the lever. Storing the KV in FP8 instead of BF16, for example, halves the bytes
+attention reads per FLOP, which doubles its intensity and the roof with it.
+
+<div data-widget="roofline-play"></div>
+
+??? success "Now you try: an H100 (989 TFLOPS, 3,350 GB/s) at the B = 1 intensity of 1.1 from the table. What does the roof allow?"
+    Ridge = 989,000 ÷ 3,350 ≈ **295** FLOP per byte. Roof = 1.1 × 3,350 GB/s = 3,685 GFLOPS ≈
+    **3.69 TFLOPS**, about 0.37% of peak. Pick the H100 preset in the playground to check.
 
 ## The mechanism
 
@@ -97,6 +157,40 @@ $$
 
 At B = 1, that is about 16.5 GB ÷ 3.35 TB/s = 4.94 ms. Real kernels reach part of peak
 bandwidth, so measured TPOT is higher; the bound tells you which bytes to cut.
+
+Prefill is the opposite case, and the shapes show why. Look at the score step of one head:
+
+<figure class="ie-fig">
+<svg viewBox="0 0 720 260" role="img" aria-label="Score step of one head. Prefill: T queries times T keys gives a T by T tile; FLOPs 2 T squared d_h, bytes about 2 times T d_h times 2 for Q and K in BF16, intensity about T over 2, which is 2,048 FLOP per byte at T 4096, above the H100 ridge. Decode: one query times T keys gives a 1 by T row; FLOPs 2 T d_h, bytes T d_h times 2 for K, intensity about 1, far below the ridge.">
+<text x="180" y="22" text-anchor="middle" class="t-b">Prefill: T queries at once</text>
+<text x="540" y="22" text-anchor="middle" class="t-b">Decode: one query</text>
+<rect x="40" y="70" width="30" height="130" class="compute"/><text x="55" y="215" text-anchor="middle" class="t-sm">Q: T × d_h</text>
+<text x="85" y="140" text-anchor="middle">×</text>
+<rect x="100" y="40" width="130" height="24" class="memory"/><text x="165" y="56" text-anchor="middle" class="t-sm">Kᵀ: d_h × T</text>
+<rect x="100" y="70" width="130" height="130" class="compute"/><text x="165" y="140" text-anchor="middle" class="t-b">T × T</text>
+<text x="165" y="215" text-anchor="middle" class="t-sm">scores</text>
+<text x="250" y="100" class="t-sm">FLOPs ≈ 2 · T² · d_h</text>
+<text x="250" y="118" class="t-sm">bytes ≈ 2 · T · d_h · 2</text>
+<text x="250" y="136" class="t-sm">(read Q and K, BF16)</text>
+<text x="250" y="160" class="t-b">≈ T / 2 FLOP/byte</text>
+<text x="250" y="178" class="t-sm">T = 4,096: 2,048, above 295</text>
+<line x1="360" y1="36" x2="360" y2="240" class="rule"/>
+<rect x="400" y="120" width="30" height="8" class="compute"/><text x="415" y="145" text-anchor="middle" class="t-sm">q: 1 × d_h</text>
+<text x="445" y="128" text-anchor="middle">×</text>
+<rect x="460" y="90" width="130" height="24" class="memory"/><text x="525" y="106" text-anchor="middle" class="t-sm">Kᵀ: d_h × T</text>
+<rect x="460" y="120" width="130" height="8" class="memory"/><text x="525" y="145" text-anchor="middle" class="t-sm">scores: 1 × T</text>
+<text x="600" y="170" class="t-sm">FLOPs ≈ 2 · T · d_h</text>
+<text x="600" y="188" class="t-sm">bytes ≈ T · d_h · 2</text>
+<text x="600" y="206" class="t-b">≈ 1 FLOP/byte</text>
+<text x="600" y="224" class="t-sm">for any T</text>
+<text x="360" y="254" text-anchor="middle" class="t-sm">Same keys, same bytes per key. Prefill reuses each key for T queries; decode uses it once.</text>
+</svg>
+<figcaption><b>The tile versus the row.</b> In prefill every key loaded from HBM meets T
+queries, so the work per byte grows with T and the step is <span class="k-compute">compute-bound</span>.
+In decode it meets one query, so attention stays near 1 FLOP per byte and is <span
+class="k-memory">memory-bound</span> at any length. Score step only, for one query head reading its own keys; GQA lets g query heads share each key, which multiplies the decode figure by g (K05). The softmax and
+the value step behave the same way.</figcaption>
+</figure>
 
 [Step 2 · Prefill and decode](../../path/02-prefill-and-decode.md) runs the same model at a
 2,048-token context and adds prefill to the roofline. [Step 3 · What attention costs](../../path/03-attention-cost.md)
@@ -139,7 +233,23 @@ directly:
 - **Weight quantization** shrinks the sP term, which matters most at small batch (Part 2).
 
 And Level 2 attacks the other side: fitting more sequences into memory, so the batch your TPOT
-allows is actually reachable. Metrics to watch: TPOT (or inter-token latency) as batch grows, and
+allows is actually reachable.
+
+**Turn TPOT into what a user waits for.** A reply of N tokens arrives after
+queue + TTFT + (N − 1) × TPOT. With a 500 ms TTFT and a 25 ms TPOT, 200 tokens take
+500 + 199 × 25 = **5,475 ms** and 100 tokens take 500 + 99 × 25 = **2,975 ms**; the stream runs
+at 1000 ÷ 25 = **40 tokens/s**. At 30 ms per token, 100 more tokens cost 3 s, which is why TPOT
+targets are written in milliseconds.
+
+<div data-widget="latency-budget"></div>
+
+**Read the two numbers together.** Which one is high tells you where to look:
+
+| You see | Suspect first | Go to |
+|---|---|---|
+| TTFT 4 s, TPOT 20 ms | Prefill or the queue: long prompts recomputed every time, or requests waiting behind a full cache | [K10](10-prefix-caching.md) to reuse prefixes, [K11](11-cache-pressure.md) for admission and chunked prefill |
+| TTFT 300 ms, TPOT 100 ms | Decode reads too many bytes per step: a large KV per token, long contexts or a batch too big for the bandwidth | this page for the bound, [K05](05-mqa-gqa.md) and [K06](06-mla.md) for a smaller KV, [K13](13-quantization.md) for fewer bytes per value |
+| Both high | Memory pressure: too little room for KV, so the scheduler queues and preempts | [K03](03-kv-memory-math.md) to size it, [K11](11-cache-pressure.md) | Metrics to watch: TPOT (or inter-token latency) as batch grows, and
 achieved HBM bandwidth against peak. If bandwidth is near peak and TPOT is too high, only fewer
 bytes will help.
 

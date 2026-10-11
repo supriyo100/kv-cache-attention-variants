@@ -59,6 +59,44 @@ of the 80 GB for activations and workspace. What remains is 0.9 × 80 − 16 = 5
 GB of memory, 100 GB taken by weights and buffers, and the engine told to give 80% of the rest to
 KV. That is 0.8 × (180 − 100) = **64 GB** of KV cache.
 
+### Calculate it: a toy 7B at 100K tokens, every unit written out
+
+A common teaching shape: L = 32 layers, H<sub>q</sub> = 32 query heads, H<sub>kv</sub> = 8 KV
+heads, d<sub>h</sub> = 64, FP16 (s = 2), one 100K-token request (100,000 tokens).
+
+1. One layer, one token: 2 (K and V) × 8 heads × 64 = **1,024 values**, × 2 bytes =
+   **2,048 B**. (Not 512 + 512 = "1,012": it is 512 + 512 = 1,024.)
+2. All layers: 2,048 × 32 = **65,536 B per token**. That is exactly **64 KiB**, but 65.5 KB.
+3. The request: 65,536 × 100,000 = **6,553,600,000 B = 6.55 GB = 6.10 GiB**.
+
+!!! warning "The KB-versus-KiB trap"
+    "64 KB per token × 100K tokens = 6.4 GB" mixes two units. 64 is the count in KiB (1,024
+    bytes), and 6.4 GB treats it as KB (1,000 bytes). Do the sum in bytes and convert once at the
+    end: 6.55 GB, or 6.10 GiB. The 2.4% gap between KiB and KB grows to 7.4% between GiB and GB,
+    which is enough to turn "fits" into an out-of-memory error.
+
+Change one factor at a time and the size moves with it, as K05 will explain:
+
+| Attention | H<sub>kv</sub> | Bytes per token | 100K tokens |
+|---|---|---|---|
+| MHA | 32 | 262,144 | 26.2 GB |
+| GQA (this model) | 8 | 65,536 | 6.55 GB |
+| MQA | 1 | 8,192 | 0.82 GB |
+
+And the batch multiplies it. Every sequence keeps its own cache:
+
+| Sequences at 100K | 1 | 4 | 8 | 16 |
+|---|---|---|---|---|
+| KV cache | 6.55 GB | 26.2 GB | 52.4 GB | 104.9 GB |
+
+Pick "Toy 7B" in the calculator below to check each line; it also adds 14 GB of FP16 weights on
+an A100 40GB, which is where [In production](#in-production) picks the example up.
+
+??? success "Now you try: same model, batch 4, on an A100 40GB. Does it fit?"
+    No. The weights are 7 × 10<sup>9</sup> × 2 = 14 GB, and four 100K caches are 4 × 6.55 =
+    26.2 GB. Together that is 40.2 GB, more than the 40 GB card before any activations,
+    workspace or runtime. Batch 2 (14 + 13.1 = 27.1 GB) leaves room for them.
+
 ## The mechanism
 
 $$
@@ -80,6 +118,41 @@ $$
 $$
 
 Every factor in the first equation is a lever, and the rest of Part 1 pulls them one at a time.
+
+### What limits a prefill
+
+The cache is not the only thing a long prompt needs. A prefill of T tokens must pass three checks,
+and the first one that fails is your limit.
+
+<figure class="ie-fig">
+<svg viewBox="0 0 720 230" role="img" aria-label="Three limits a prefill must pass in turn. One, context: T must not exceed the model's maximum length. Two, memory: weights plus KV for T tokens plus activations, including a T by T score tile per head if attention is not fused; at T 4096 in BF16 that tile is 33.6 MB, or 32 MiB, per head. Three, compute: attention FLOPs grow with T squared, so long prompts take long to prefill.">
+<rect x="10" y="40" width="212" height="150" rx="6" class="box"/>
+<text x="116" y="64" text-anchor="middle" class="t-b">1 · Context limit</text>
+<text x="116" y="90" text-anchor="middle">T ≤ T_max</text>
+<text x="116" y="114" text-anchor="middle" class="t-sm">the model's max_position_embeddings,</text>
+<text x="116" y="130" text-anchor="middle" class="t-sm">or the engine's max_model_len</text>
+<text x="116" y="160" text-anchor="middle" class="t-sm">fails: request rejected</text>
+<line x1="226" y1="115" x2="244" y2="115" class="ln"/><polygon points="244,110 253,115 244,120" class="f-ink2"/>
+<rect x="256" y="40" width="212" height="150" rx="6" class="memory"/>
+<text x="362" y="64" text-anchor="middle" class="t-b">2 · Memory</text>
+<text x="362" y="90" text-anchor="middle">weights + KV(T) + activations</text>
+<text x="362" y="114" text-anchor="middle" class="t-sm">KV: 4,096 × 128 KiB = 512 MiB (Llama-3-8B)</text>
+<text x="362" y="130" text-anchor="middle" class="t-sm">unfused T × T scores: 4,096² × 2 B</text>
+<text x="362" y="146" text-anchor="middle" class="t-sm">= 33.6 MB (32 MiB) per head, per layer</text>
+<text x="362" y="172" text-anchor="middle" class="t-sm">fails: out of memory</text>
+<line x1="472" y1="115" x2="490" y2="115" class="ln"/><polygon points="490,110 499,115 490,120" class="f-ink2"/>
+<rect x="502" y="40" width="208" height="150" rx="6" class="compute"/>
+<text x="606" y="64" text-anchor="middle" class="t-b">3 · Compute</text>
+<text x="606" y="90" text-anchor="middle">attention FLOPs ∝ T²</text>
+<text x="606" y="114" text-anchor="middle" class="t-sm">Q Kᵀ alone is 2 · T² · d_h per head;</text>
+<text x="606" y="130" text-anchor="middle" class="t-sm">the linear layers grow only with T</text>
+<text x="606" y="160" text-anchor="middle" class="t-sm">fails: slow time to first token</text>
+<text x="360" y="220" text-anchor="middle" class="t-sm">A fused kernel such as FlashAttention never stores the T × T tile, which is why limit 2 is usually the KV and not the scores.</text>
+</svg>
+<figcaption><b>Three limits on a long prompt.</b> Context length is a rule, memory is a
+<span class="k-memory">capacity</span> question, and compute is a <span class="k-compute">time</span>
+question: prefill is compute-bound, decode (K04) is not.</figcaption>
+</figure>
 
 <figure class="ie-fig">
 <svg viewBox="0 0 760 210" role="img" aria-label="The KV size formula split into six factors, each pointing to the module that shrinks it: layers K07, KV heads K05, two times head dim K06, bytes per value K13, tokens kept K12 and K07, where the bytes live K15">
@@ -168,6 +241,34 @@ TensorRT-LLM latest docs, *KV cache*, built from commit c76f4a8, latest PyPI rel
 the vLLM latest engine-arguments page, latest PyPI release 0.31.0; and the SGLang server-arguments
 page, latest PyPI release 0.5.21. None of the three pages printed a version, so the release
 numbers are from PyPI on the same day.)
+
+**Where 40 GB goes.** Take the toy 7B from [Work it by hand](#work-it-by-hand) on an A100 40GB at
+100K tokens. The weights are 14 GB and the cache is 6.55 GB. The rest of the card is not all
+free for KV: activations, the CUDA workspace that attention and GEMM kernels need, and the
+runtime and allocator take their share, roughly 4 GB in this drawing. That leaves about 15 GB
+for more context or more sequences, not the 26 GB that "40 − 14" suggests.
+
+![A100 40 GB budget: 14 GB weights, 6.55 GB KV, about 4 GB for activations, workspace and runtime](../../assets/excalidraw/vram_budget_a100.svg){ .excalidraw }
+
+**Full memory is not a busy GPU.** An engine reserves its KV pool at startup, so `nvidia-smi`
+shows 90 to 95% of memory in use whether one request is running or a hundred. That is headroom
+by design, not a sign of load. Memory, bandwidth and compute are three separate gauges:
+
+<figure class="ie-fig">
+<svg viewBox="0 0 720 190" role="img" aria-label="Three gauges for one workload, Llama-3-8B decoding 64 sequences of 4,096 tokens on an H100 with the engine reserving 90 percent of memory. Memory in use: 90 percent. HBM bandwidth: at the bound, near 100 percent in the first-order model. Tensor-core compute: 7.8 percent.">
+<text x="360" y="20" text-anchor="middle" class="t-sm">One workload: Llama-3-8B, 64 sequences × 4,096 tokens, H100, engine reserving 90% of memory</text>
+<text x="12" y="58" class="t-b">VRAM in use</text><rect x="200" y="42" width="420" height="22" class="free"/><rect x="200" y="42" width="378" height="22" class="memory"/><text x="630" y="58">90%</text>
+<text x="12" y="76" class="t-sm">capacity: can it stay resident?</text>
+<text x="12" y="108" class="t-b">HBM bandwidth</text><rect x="200" y="92" width="420" height="22" class="free"/><rect x="200" y="92" width="420" height="22" class="memory"/><text x="630" y="108">≈ 100%</text>
+<text x="12" y="126" class="t-sm">bytes per second: the bound</text>
+<text x="12" y="158" class="t-b">Tensor-core compute</text><rect x="200" y="142" width="420" height="22" class="free"/><rect x="200" y="142" width="33" height="22" class="compute"/><text x="630" y="158">7.8%</text>
+<text x="12" y="176" class="t-sm">FLOPs per second</text>
+</svg>
+<figcaption><b>Three gauges, three questions.</b> VRAM answers "does it fit?", bandwidth "how
+fast can I read it?", compute "how fast can I do the maths?". In K04's first-order model this
+step is memory-bound, so bandwidth sits at the bound while compute reaches 23.1 FLOP per byte ×
+3.35 TB/s ÷ 989 TFLOPS ≈ 7.8% of peak. Real kernels reach less than peak bandwidth, so measure.</figcaption>
+</figure>
 
 What to watch: the engine logs its KV capacity at startup, in blocks or tokens. That number,
 divided by your typical context length, is how many requests can be in flight before the

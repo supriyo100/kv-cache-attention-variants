@@ -33,6 +33,42 @@ At the top of each module you tick the objectives. That is self-assessment, noth
 Your progress stays in this browser. Nothing is sent anywhere. To move it to another browser or
 machine, export it from the map above and import it there.
 
+New words are defined where they first appear, and all of them are collected in the
+[Glossary](glossary.md), with the other names you may have met for them (such as "attention
+intensity" for arithmetic intensity).
+
+## Which module answers your problem?
+
+If you came here with a symptom rather than a syllabus, start from the row that matches it.
+
+<figure class="ie-fig">
+<svg viewBox="0 0 720 340" role="img" aria-label="Problem-to-module map. Capacity: the cache does not fit, go to K03, then K05 to K08. Bandwidth: decode is slow while compute sits idle, go to K04. Fragmentation: memory is free but unusable, go to K09. Duplication: the same prompt is stored once per user, go to K10. Scheduling: blocks run out in the middle of generation, go to K11. Long context: the context outgrows one GPU, go to K12 to K14, with K15 and K16 coming.">
+<text x="12" y="22" class="t-b">Problem</text><text x="178" y="22" class="t-b">What you see</text><text x="505" y="22" class="t-b">Go to</text>
+<line x1="10" y1="32" x2="710" y2="32" class="rule"/>
+<rect x="10" y="42" width="152" height="40" rx="5" class="memory"/><text x="86" y="67" text-anchor="middle" class="t-b">Capacity</text>
+<text x="178" y="60">The cache does not fit; out of memory</text><text x="178" y="76" class="t-sm">at long context or large batch</text>
+<a href="03-kv-memory-math.html"><text x="505" y="60">K03 size it</text></a><a href="05-mqa-gqa.html"><text x="505" y="76" class="t-sm">K05–K08 shrink it</text></a>
+<rect x="10" y="90" width="152" height="40" rx="5" class="compute"/><text x="86" y="115" text-anchor="middle" class="t-b">Bandwidth</text>
+<text x="178" y="108">Decode is slow while compute sits idle</text><text x="178" y="124" class="t-sm">high TPOT, low tensor-core use</text>
+<a href="04-why-decode-is-memory-bound.html"><text x="505" y="115">K04 memory-bound decode</text></a>
+<rect x="10" y="138" width="152" height="40" rx="5" class="waste"/><text x="86" y="163" text-anchor="middle" class="t-b">Fragmentation</text>
+<text x="178" y="156">Memory is free but cannot be used</text><text x="178" y="172" class="t-sm">reserved tails, scattered holes</text>
+<a href="09-fragmentation-and-paging.html"><text x="505" y="163">K09 paged KV</text></a>
+<rect x="10" y="186" width="152" height="40" rx="5" class="shared"/><text x="86" y="211" text-anchor="middle" class="t-b">Duplication</text>
+<text x="178" y="204">The same prompt is stored per user</text><text x="178" y="220" class="t-sm">system prompts, few-shot examples</text>
+<a href="10-prefix-caching.html"><text x="505" y="211">K10 prefix caching</text></a>
+<rect x="10" y="234" width="152" height="40" rx="5" class="box"/><text x="86" y="259" text-anchor="middle" class="t-b">Scheduling</text>
+<text x="178" y="252">Blocks run out in mid-generation</text><text x="178" y="268" class="t-sm">preemption, queueing, TTFT spikes</text>
+<a href="11-cache-pressure.html"><text x="505" y="259">K11 cache pressure</text></a>
+<rect x="10" y="282" width="152" height="40" rx="5" class="box"/><text x="86" y="307" text-anchor="middle" class="t-b">Long context</text>
+<text x="178" y="300">The context outgrows one GPU</text><text x="178" y="316" class="t-sm">100K+ tokens, many long chats</text>
+<a href="12-eviction.html"><text x="505" y="300">K12–K14 evict, compress</text></a><text x="505" y="316" class="t-sm">K15–K16 tiers (coming)</text>
+</svg>
+<figcaption><b>Six problems, one cache.</b> Each row names a symptom you can observe and the
+module that explains it. Capacity is about how many bytes exist; bandwidth is about how fast you
+read them; the next four are about how those bytes are placed, shared, scheduled and kept.</figcaption>
+</figure>
+
 ## The ladder
 
 The order is the argument.

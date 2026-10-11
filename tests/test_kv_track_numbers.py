@@ -24,6 +24,15 @@ def test_k01_check_yourself_rows():
     assert rows_with_cache(10, 5) == 14
 
 
+@pytest.mark.parametrize("n,rows", [(8, 36), (32, 528), (128, 8256), (256, 32896)])
+def test_k01_naive_vs_cached_widget_points(n, rows):
+    # P = 1: N*P + N(N-1)/2 = N(N+1)/2 rows without a cache, N with one; the newest query still
+    # reads sum(P + i) = N(N+1)/2 keys with the cache. Mirrors kv-core.js naiveVsCached.
+    assert rows_without_cache(1, n) == rows == n * (n + 1) // 2
+    assert rows_with_cache(1, n) == n
+    assert sum(1 + i for i in range(n)) == rows
+
+
 # K02 · Build a KV cache
 def test_k02_pointer_after_a_run_and_the_overflow_message():
     import torch
@@ -100,6 +109,56 @@ def test_k03_check_yourself():
     assert one_m / 80e9 > 6
 
 
+# K03 toy 7B (L32, H_q 32, H_kv 8, d_h 64, FP16), 100K tokens, A100 40GB
+TOY7B = K.ModelShape("Toy 7B", 32, 2048, 32, 8, 64, 7e9, attention="gqa")
+
+
+def test_k03_toy_7b_every_unit():
+    assert 2 * 8 * 64 == 1_024 and 2 * 8 * 64 * 2 == 2_048           # per layer per token
+    per = K.kv_bytes_per_token(TOY7B, "fp16")
+    assert per == 65_536 == 64 * 1024                                 # 64 KiB, not 64 KB
+    kv = K.kv_cache_bytes(TOY7B, 100_000, "fp16")
+    assert kv == 6_553_600_000
+    assert round(kv / 1e9, 2) == 6.55 and round(kv / GiB, 2) == 6.10
+    assert 64 * 1000 * 100_000 / 1e9 == 6.4                           # the KB-for-KiB slip
+    assert round(per / 64_000 - 1, 3) == 0.024 and round(GiB / 1e9 - 1, 3) == 0.074
+
+
+def test_k03_toy_7b_variants_and_batch():
+    gb = {v: K.kv_bytes_per_token_variant(TOY7B, v, "fp16") * 100_000 / 1e9 for v in ("mha", "mqa")}
+    assert K.kv_bytes_per_token_variant(TOY7B, "mha", "fp16") == 262_144
+    assert K.kv_bytes_per_token_variant(TOY7B, "mqa", "fp16") == 8_192
+    assert round(gb["mha"], 1) == 26.2 and round(gb["mqa"], 2) == 0.82
+    one = K.kv_cache_bytes(TOY7B, 100_000, "fp16") / 1e9
+    assert [round(one * b, 1 if b > 1 else 2) for b in (1, 4, 8, 16)] == [6.55, 26.2, 52.4, 104.9]
+
+
+def test_k03_toy_7b_on_an_a100_40gb():
+    w = K.weight_bytes(TOY7B, "fp16") / 1e9
+    one = K.kv_cache_bytes(TOY7B, 100_000, "fp16") / 1e9
+    assert w == 14.0
+    other = 1.5 + 1.0 + 1.5                                            # vram_budget_a100.svg
+    assert round(w + one + other, 2) == 24.55 and round(40 - (w + one + other), 2) == 15.45
+    assert round(w + 4 * one, 1) == 40.2 and w + 4 * one > 40         # now you try: batch 4
+    assert round(w + 2 * one, 1) == 27.1
+
+
+def test_k03_prefill_limits():
+    assert 4096 * K.kv_bytes_per_token(K.LLAMA3_8B) == 512 * MiB      # 4,096 x 128 KiB
+    assert K.kv_bytes_per_token(K.LLAMA3_8B) == 128 * 1024
+    tile = 4096 * 4096 * 2                                            # BF16 T x T scores, one head
+    assert tile == 33_554_432 and round(tile / 1e6, 1) == 33.6 and tile == 32 * MiB   # brief said 33.5 (truncated)
+
+
+def test_k03_three_gauges():
+    f, q = K.step_cost(K.LLAMA3_8B, 64, 1, 4096)
+    t, bound = K.roofline_time(f, q, K.H100_SXM)
+    assert bound == "memory"
+    compute_share = f / t / (K.H100_SXM.bf16_tflops * 1e12)
+    assert round(100 * compute_share, 1) == 7.8
+    assert round(23.1 * 3.35 / 989 * 100, 1) == 7.8                  # the caption's arithmetic
+
+
 # K04 · Why decode is memory-bound
 @pytest.mark.parametrize("batch,ai", [(1, 1.1), (8, 7.2), (64, 23.1), (256, 30.3)])
 def test_k04_decode_intensity_saturates_below_the_ridge(batch, ai):
@@ -117,13 +176,13 @@ def test_k04_intensity_ceiling_at_4k_context():
     assert ceiling < K.H100_SXM.ridge_bf16
 
 
-@pytest.mark.parametrize("batch,ms,tps,kv_share", [(1, 4.94, 203, 0.03), (64, 15.0, 4257, 0.68),
-                                                   (256, 45.8, 5588, 0.90)])
+@pytest.mark.parametrize("batch,ms,tps,kv_share", [(1, 4.94, 203, 0.03), (8, 6.06, 1320, 0.21),
+                                                   (64, 15.0, 4257, 0.68), (256, 45.8, 5588, 0.90)])
 def test_k04_tpot_lower_bound_from_bytes(batch, ms, tps, kv_share):
     f, b = K.step_cost(K.LLAMA3_8B, batch, 1, 4096)
     t = b / (K.H100_SXM.bandwidth_tbs * 1e12)
     assert K.roofline_time(f, b, K.H100_SXM)[0] == t
-    assert round(t * 1e3, 2 if batch == 1 else 1) == ms
+    assert round(t * 1e3, 2 if batch <= 8 else 1) == ms
     assert round(batch / t) == tps
     assert round(batch * 4096 * K.kv_bytes_per_token(K.LLAMA3_8B) / b, 2) == kv_share
 
@@ -139,6 +198,42 @@ def test_k04_build_it_output_and_extras():
     f, q = K.step_cost(K.LLAMA3_8B, 1, 1, 4096)
     assert round(K.weight_bytes(K.LLAMA3_8B) / q, 2) == 0.97 and round(q / 1e9, 1) == 16.5
     assert 4096 * K.kv_bytes_per_token(K.LLAMA3_8B) == 536_870_912 == GiB // 2
+
+
+def _roof(peak_tflops, bw_gbs, intensity):
+    """(ridge FLOP/B, attainable TFLOPS); mirrors kv-core.js roofline."""
+    return peak_tflops * 1000 / bw_gbs, min(peak_tflops, intensity * bw_gbs / 1000)
+
+
+def test_k04_calculate_it_two_made_up_gpus():
+    assert _roof(1000, 500, 10) == (2000, 5)
+    assert [_roof(1000, 500, i)[1] for i in (10, 100, 500)] == [5, 50, 250]
+    assert [100 * _roof(1000, 500, i)[1] / 1000 for i in (10, 100, 500)] == [0.5, 5, 25]
+    ridge, roof = _roof(100, 500, 10)
+    assert (ridge, roof) == (200, 5) and 100 * roof / 100 == 5
+    assert _roof(100, 500, 20)[1] == 10
+    assert round(100 * 4.5 / 100, 2) == 4.5 and round(100 * 4.5 / roof) == 90
+    ridge, roof = _roof(989, 3350, 1.1)
+    assert round(ridge) == 295 and round(roof, 3) == 3.685 and round(100 * roof / 989, 2) == 0.37
+
+
+def test_k04_prefill_vs_decode_shapes():
+    t, dh, s = 4096, 128, 2
+    prefill = (2 * t * t * dh) / (2 * t * dh * s)                     # T / 2
+    decode = (2 * t * dh) / (t * dh * s)
+    assert prefill == t / 2 == 2048 and prefill > K.H100_SXM.ridge_bf16
+    assert decode == 1
+
+
+def test_k04_latency_budget():
+    def e2e(queue, ttft, tpot, n):
+        return queue + ttft + (n - 1) * tpot
+
+    assert e2e(0, 500, 25, 200) == 5475
+    assert e2e(0, 500, 25, 100) == 2975
+    assert 1000 / 25 == 40
+    assert e2e(0, 0, 30, 101) == 3000                                 # 30 ms/token, 100 more = 3 s
+    assert 1e12 / 100e12 * 1e3 == 10                                  # 1 TFLOP at 100 TFLOPS = 10 ms
 
 
 def test_k04_ceiling_falls_with_longer_context():

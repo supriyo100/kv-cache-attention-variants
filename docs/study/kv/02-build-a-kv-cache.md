@@ -47,6 +47,102 @@ query 3       1  1  1  1
 
 Afterwards `cache.pos` = 4.
 
+<figure class="ie-fig">
+<svg viewBox="0 0 720 300" role="img" aria-label="Two 5 by 5 boolean masks. Left: torch.triu with diagonal 1 is True above the diagonal, the future keys; it is used with masked_fill, where True means hide. Right: torch.tril is True on and below the diagonal, the keys a query may see; it is passed to scaled_dot_product_attention as attn_mask, where True means allow.">
+<text x="145" y="22" text-anchor="middle" class="t-b">triu(ones(5, 5), diagonal=1)</text>
+<text x="145" y="42" text-anchor="middle" class="t-sm">True = a future key: HIDE it</text>
+<text x="505" y="22" text-anchor="middle" class="t-b">tril(ones(5, 5))   (diagonal=0)</text>
+<text x="505" y="42" text-anchor="middle" class="t-sm">True = a key this query may see: ALLOW it</text>
+<text x="85" y="62" text-anchor="middle" class="t-sm">k0</text>
+<text x="115" y="62" text-anchor="middle" class="t-sm">k1</text>
+<text x="145" y="62" text-anchor="middle" class="t-sm">k2</text>
+<text x="175" y="62" text-anchor="middle" class="t-sm">k3</text>
+<text x="205" y="62" text-anchor="middle" class="t-sm">k4</text>
+<text x="62" y="90" text-anchor="end" class="t-sm">q0</text>
+<rect x="70" y="70" width="30" height="30" class="free"/><text x="85" y="90" text-anchor="middle" class="t-mono">F</text>
+<rect x="100" y="70" width="30" height="30" class="waste"/><text x="115" y="90" text-anchor="middle" class="t-mono">T</text>
+<rect x="130" y="70" width="30" height="30" class="waste"/><text x="145" y="90" text-anchor="middle" class="t-mono">T</text>
+<rect x="160" y="70" width="30" height="30" class="waste"/><text x="175" y="90" text-anchor="middle" class="t-mono">T</text>
+<rect x="190" y="70" width="30" height="30" class="waste"/><text x="205" y="90" text-anchor="middle" class="t-mono">T</text>
+<text x="62" y="120" text-anchor="end" class="t-sm">q1</text>
+<rect x="70" y="100" width="30" height="30" class="free"/><text x="85" y="120" text-anchor="middle" class="t-mono">F</text>
+<rect x="100" y="100" width="30" height="30" class="free"/><text x="115" y="120" text-anchor="middle" class="t-mono">F</text>
+<rect x="130" y="100" width="30" height="30" class="waste"/><text x="145" y="120" text-anchor="middle" class="t-mono">T</text>
+<rect x="160" y="100" width="30" height="30" class="waste"/><text x="175" y="120" text-anchor="middle" class="t-mono">T</text>
+<rect x="190" y="100" width="30" height="30" class="waste"/><text x="205" y="120" text-anchor="middle" class="t-mono">T</text>
+<text x="62" y="150" text-anchor="end" class="t-sm">q2</text>
+<rect x="70" y="130" width="30" height="30" class="free"/><text x="85" y="150" text-anchor="middle" class="t-mono">F</text>
+<rect x="100" y="130" width="30" height="30" class="free"/><text x="115" y="150" text-anchor="middle" class="t-mono">F</text>
+<rect x="130" y="130" width="30" height="30" class="free"/><text x="145" y="150" text-anchor="middle" class="t-mono">F</text>
+<rect x="160" y="130" width="30" height="30" class="waste"/><text x="175" y="150" text-anchor="middle" class="t-mono">T</text>
+<rect x="190" y="130" width="30" height="30" class="waste"/><text x="205" y="150" text-anchor="middle" class="t-mono">T</text>
+<text x="62" y="180" text-anchor="end" class="t-sm">q3</text>
+<rect x="70" y="160" width="30" height="30" class="free"/><text x="85" y="180" text-anchor="middle" class="t-mono">F</text>
+<rect x="100" y="160" width="30" height="30" class="free"/><text x="115" y="180" text-anchor="middle" class="t-mono">F</text>
+<rect x="130" y="160" width="30" height="30" class="free"/><text x="145" y="180" text-anchor="middle" class="t-mono">F</text>
+<rect x="160" y="160" width="30" height="30" class="free"/><text x="175" y="180" text-anchor="middle" class="t-mono">F</text>
+<rect x="190" y="160" width="30" height="30" class="waste"/><text x="205" y="180" text-anchor="middle" class="t-mono">T</text>
+<text x="62" y="210" text-anchor="end" class="t-sm">q4</text>
+<rect x="70" y="190" width="30" height="30" class="free"/><text x="85" y="210" text-anchor="middle" class="t-mono">F</text>
+<rect x="100" y="190" width="30" height="30" class="free"/><text x="115" y="210" text-anchor="middle" class="t-mono">F</text>
+<rect x="130" y="190" width="30" height="30" class="free"/><text x="145" y="210" text-anchor="middle" class="t-mono">F</text>
+<rect x="160" y="190" width="30" height="30" class="free"/><text x="175" y="210" text-anchor="middle" class="t-mono">F</text>
+<rect x="190" y="190" width="30" height="30" class="free"/><text x="205" y="210" text-anchor="middle" class="t-mono">F</text>
+<text x="445" y="62" text-anchor="middle" class="t-sm">k0</text>
+<text x="475" y="62" text-anchor="middle" class="t-sm">k1</text>
+<text x="505" y="62" text-anchor="middle" class="t-sm">k2</text>
+<text x="535" y="62" text-anchor="middle" class="t-sm">k3</text>
+<text x="565" y="62" text-anchor="middle" class="t-sm">k4</text>
+<text x="422" y="90" text-anchor="end" class="t-sm">q0</text>
+<rect x="430" y="70" width="30" height="30" class="compute"/><text x="445" y="90" text-anchor="middle" class="t-mono">T</text>
+<rect x="460" y="70" width="30" height="30" class="free"/><text x="475" y="90" text-anchor="middle" class="t-mono">F</text>
+<rect x="490" y="70" width="30" height="30" class="free"/><text x="505" y="90" text-anchor="middle" class="t-mono">F</text>
+<rect x="520" y="70" width="30" height="30" class="free"/><text x="535" y="90" text-anchor="middle" class="t-mono">F</text>
+<rect x="550" y="70" width="30" height="30" class="free"/><text x="565" y="90" text-anchor="middle" class="t-mono">F</text>
+<text x="422" y="120" text-anchor="end" class="t-sm">q1</text>
+<rect x="430" y="100" width="30" height="30" class="compute"/><text x="445" y="120" text-anchor="middle" class="t-mono">T</text>
+<rect x="460" y="100" width="30" height="30" class="compute"/><text x="475" y="120" text-anchor="middle" class="t-mono">T</text>
+<rect x="490" y="100" width="30" height="30" class="free"/><text x="505" y="120" text-anchor="middle" class="t-mono">F</text>
+<rect x="520" y="100" width="30" height="30" class="free"/><text x="535" y="120" text-anchor="middle" class="t-mono">F</text>
+<rect x="550" y="100" width="30" height="30" class="free"/><text x="565" y="120" text-anchor="middle" class="t-mono">F</text>
+<text x="422" y="150" text-anchor="end" class="t-sm">q2</text>
+<rect x="430" y="130" width="30" height="30" class="compute"/><text x="445" y="150" text-anchor="middle" class="t-mono">T</text>
+<rect x="460" y="130" width="30" height="30" class="compute"/><text x="475" y="150" text-anchor="middle" class="t-mono">T</text>
+<rect x="490" y="130" width="30" height="30" class="compute"/><text x="505" y="150" text-anchor="middle" class="t-mono">T</text>
+<rect x="520" y="130" width="30" height="30" class="free"/><text x="535" y="150" text-anchor="middle" class="t-mono">F</text>
+<rect x="550" y="130" width="30" height="30" class="free"/><text x="565" y="150" text-anchor="middle" class="t-mono">F</text>
+<text x="422" y="180" text-anchor="end" class="t-sm">q3</text>
+<rect x="430" y="160" width="30" height="30" class="compute"/><text x="445" y="180" text-anchor="middle" class="t-mono">T</text>
+<rect x="460" y="160" width="30" height="30" class="compute"/><text x="475" y="180" text-anchor="middle" class="t-mono">T</text>
+<rect x="490" y="160" width="30" height="30" class="compute"/><text x="505" y="180" text-anchor="middle" class="t-mono">T</text>
+<rect x="520" y="160" width="30" height="30" class="compute"/><text x="535" y="180" text-anchor="middle" class="t-mono">T</text>
+<rect x="550" y="160" width="30" height="30" class="free"/><text x="565" y="180" text-anchor="middle" class="t-mono">F</text>
+<text x="422" y="210" text-anchor="end" class="t-sm">q4</text>
+<rect x="430" y="190" width="30" height="30" class="compute"/><text x="445" y="210" text-anchor="middle" class="t-mono">T</text>
+<rect x="460" y="190" width="30" height="30" class="compute"/><text x="475" y="210" text-anchor="middle" class="t-mono">T</text>
+<rect x="490" y="190" width="30" height="30" class="compute"/><text x="505" y="210" text-anchor="middle" class="t-mono">T</text>
+<rect x="520" y="190" width="30" height="30" class="compute"/><text x="535" y="210" text-anchor="middle" class="t-mono">T</text>
+<rect x="550" y="190" width="30" height="30" class="compute"/><text x="565" y="210" text-anchor="middle" class="t-mono">T</text>
+<text x="145" y="246" text-anchor="middle" class="t-mono">scores.masked_fill(mask, -inf)</text>
+<text x="145" y="264" text-anchor="middle" class="t-sm">True cells become −inf, softmax gives them 0</text>
+<text x="505" y="246" text-anchor="middle" class="t-mono">sdpa(q, k, v, attn_mask=mask)</text>
+<text x="505" y="264" text-anchor="middle" class="t-sm">True cells take part in attention</text>
+<text x="360" y="292" text-anchor="middle" class="t-sm">Same causal rule, opposite polarity: one mask is the logical NOT of the other.</text>
+</svg>
+<figcaption><b>Two masks, one rule.</b> <code>triu(diagonal=1)</code> marks the <span
+class="k-waste">hidden</span> future; <code>tril()</code> marks the <span
+class="k-compute">allowed</span> past and present. Each cell T or F is one query-key pair.</figcaption>
+</figure>
+
+!!! warning "Mask polarity: True means opposite things in the two APIs"
+    With `scores.masked_fill(mask, float("-inf"))`, a **True** cell is **hidden**, so you pass
+    `triu(diagonal=1)`. With `F.scaled_dot_product_attention(q, k, v, attn_mask=mask)` and a
+    boolean mask, a **True** cell is **allowed**, so you pass `tril()`, as this module's code does.
+    Hand one API the other's mask and the model attends only to the future, with no error.
+    `is_causal=True` avoids the question on a square prefill, but on a decode step (one query,
+    many keys) PyTorch aligns it to the top-left corner and hides almost every key; that is why
+    this cache builds the shifted `tril` explicitly.
+
 **First decode step.** You feed t = 1 token. The cache now holds s = 5 keys. The position is
 `arange(4, 5)` = 4. The mask is `ones(1, 5).tril(diagonal = 4)`, which is all ones: the newest
 token may see every cached key.
@@ -67,7 +163,10 @@ see keys 0 to s − t + *i*. Shifting the diagonal by s − t says exactly that.
 A cached decoder makes two kinds of call.
 
 1. **Prefill**: feed the whole prompt once. Every layer writes P keys and values and attends
-   causally among them. The logits of the last position give the first new token.
+   causally among them. The logits of the last position give the first new token. This code
+   picks it greedily (`argmax`); temperature, top-k and top-p sample from the same logits instead
+   ([the sampling table](../explanation.md#a5-autoregressive-generation)). None of them changes
+   what is cached.
 2. **Decode**: feed one token. Every layer writes one key and value at `pos`, then the single
    query attends over all `pos + 1` keys.
 
@@ -89,6 +188,46 @@ For the missing reset, the tokens of the stale run may or may not differ from th
 positions prove the bug. A 4-token prompt with 4 new tokens leaves `cache.pos` at 4 + 3 = 7.
 Run it again without `reset()` and the pointer ends at 7 + 7 = 14: the second request was
 written after the first one.
+
+!!! note "Sidebar: batching prompts of different lengths (left padding)"
+    A batch is a rectangle, so shorter prompts are padded. For generation you pad on the
+    **left**: then the last column holds a real token in every row, and `logits[:, -1]` is the
+    next-token prediction for every row. Pad on the right and a short row's last column is a PAD.
+    Two more things must follow the padding: an `attention_mask` that is 0 on the PADs, so no
+    query attends to them, and position ids that start at 0 on the first *real* token,
+    `position_ids = attention_mask.cumsum(-1) - 1`. The PADs get a dummy position; they are masked
+    anyway. This repository's tests use one sequence at a time, so they need neither.
+
+<figure class="ie-fig">
+<svg viewBox="0 0 720 250" role="img" aria-label="Two prompts in one batch. Row A, three tokens, is left-padded with two PADs; its attention mask is 0 0 1 1 1 and its position ids from the cumulative sum minus one are dummy, dummy, 0, 1, 2. Row B has five real tokens, mask all ones, positions 0 to 4. The last column, which the next-token logits are read from, is a real token in both rows.">
+<text x="12" y="59" class="t-b">row A</text>
+<text x="12" y="88" class="t-sm">attention_mask</text>
+<text x="12" y="106" class="t-sm">cumsum − 1</text>
+<text x="12" y="149" class="t-b">row B</text>
+<text x="12" y="178" class="t-sm">attention_mask</text>
+<text x="12" y="196" class="t-sm">cumsum − 1</text>
+<rect x="150" y="40" width="86" height="28" rx="3" class="waste"/><text x="193" y="59" text-anchor="middle">PAD</text>
+<rect x="240" y="40" width="86" height="28" rx="3" class="waste"/><text x="283" y="59" text-anchor="middle">PAD</text>
+<rect x="330" y="40" width="86" height="28" rx="3" class="box"/><text x="373" y="59" text-anchor="middle">The</text>
+<rect x="420" y="40" width="86" height="28" rx="3" class="box"/><text x="463" y="59" text-anchor="middle">cat</text>
+<rect x="510" y="40" width="86" height="28" rx="3" class="box"/><text x="553" y="59" text-anchor="middle">sat</text>
+<text x="193" y="88" text-anchor="middle" class="t-mono">0</text><text x="283" y="88" text-anchor="middle" class="t-mono">0</text><text x="373" y="88" text-anchor="middle" class="t-mono">1</text><text x="463" y="88" text-anchor="middle" class="t-mono">1</text><text x="553" y="88" text-anchor="middle" class="t-mono">1</text>
+<text x="193" y="106" text-anchor="middle" class="t-mono">−1*</text><text x="283" y="106" text-anchor="middle" class="t-mono">−1*</text><text x="373" y="106" text-anchor="middle" class="t-mono">0</text><text x="463" y="106" text-anchor="middle" class="t-mono">1</text><text x="553" y="106" text-anchor="middle" class="t-mono">2</text>
+<rect x="150" y="130" width="86" height="28" rx="3" class="box"/><text x="193" y="149" text-anchor="middle">A</text>
+<rect x="240" y="130" width="86" height="28" rx="3" class="box"/><text x="283" y="149" text-anchor="middle">dog</text>
+<rect x="330" y="130" width="86" height="28" rx="3" class="box"/><text x="373" y="149" text-anchor="middle">ran</text>
+<rect x="420" y="130" width="86" height="28" rx="3" class="box"/><text x="463" y="149" text-anchor="middle">very</text>
+<rect x="510" y="130" width="86" height="28" rx="3" class="box"/><text x="553" y="149" text-anchor="middle">fast</text>
+<text x="193" y="178" text-anchor="middle" class="t-mono">1</text><text x="283" y="178" text-anchor="middle" class="t-mono">1</text><text x="373" y="178" text-anchor="middle" class="t-mono">1</text><text x="463" y="178" text-anchor="middle" class="t-mono">1</text><text x="553" y="178" text-anchor="middle" class="t-mono">1</text>
+<text x="193" y="196" text-anchor="middle" class="t-mono">0</text><text x="283" y="196" text-anchor="middle" class="t-mono">1</text><text x="373" y="196" text-anchor="middle" class="t-mono">2</text><text x="463" y="196" text-anchor="middle" class="t-mono">3</text><text x="553" y="196" text-anchor="middle" class="t-mono">4</text>
+<rect x="504" y="32" width="98" height="174" rx="5" class="ln-d"/>
+<text x="610" y="59" class="t-sm">logits[:, -1]</text><text x="610" y="75" class="t-sm">read here: a</text><text x="610" y="91" class="t-sm">real token in</text><text x="610" y="107" class="t-sm">both rows</text>
+<text x="360" y="236" text-anchor="middle" class="t-sm">* dummy positions on PADs; they are masked, so any value works (Hugging Face fills them with 1).</text>
+</svg>
+<figcaption><b>Left padding keeps the last column real.</b> Row A's first real token gets
+position 0, exactly as if it had been sent alone, because positions come from the running count
+of real tokens, not from the column index.</figcaption>
+</figure>
 
 ## Build it
 
@@ -134,6 +273,13 @@ a = F.scaled_dot_product_attention(q, k, v, attn_mask=mask)
 
 The model advances the pointer once per forward pass, after all layers have written, and offsets
 the position embedding by it: `self.pos(torch.arange(start, start + t))` with `start = cache.pos`.
+
+TinyGPT adds a learned position embedding to x. Most current models use RoPE instead, which
+rotates each query and key by its position inside attention. The cache then stores keys *after*
+the rotation: a key rotated once for position n stays valid for every later query, so nothing in
+the cache is re-rotated as decoding moves on. The pointer matters just as much, because it sets
+the angle of each new key. [RoPE by hand](../rope_by_hand.md#what-this-means-for-the-kv-cache)
+works through why.
 
 **How to prove a cache is correct.** `tests/test_kvcache.py` is the proof, in four parts:
 

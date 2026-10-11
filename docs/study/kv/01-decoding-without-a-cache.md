@@ -11,11 +11,86 @@ description: >-
 
 <div data-widget="progress" data-module="K01"></div>
 
+<span id="before-you-start"></span>
+
+!!! info "Before you start: tokens, embeddings, and what Q, K and V do"
+    Skip this box if the words are familiar. Every term is also in the [Glossary](glossary.md).
+
+    **Token, id, embedding.** The tokenizer cuts text into tokens and replaces each one with its
+    integer id in the vocabulary. The id picks one row of the embedding table E, which has one
+    row per vocabulary entry and d<sub>model</sub> columns. Stack the rows for a prompt and you
+    get x, of shape (tokens × d<sub>model</sub>); with a batch, (batch × tokens × d<sub>model</sub>).
+    The figure below does it for 3 tokens with d<sub>model</sub> = 4.
+
+    **Query, key, value.** In every layer each token's hidden state is projected three ways. The
+    *query* is what this token is looking for. The *key* is the label it offers to others. The
+    *value* is the content it hands over when another token's query matches its key.
+
+    **Scaled dot-product attention.** Each query is compared with every key it may see, the
+    scores are scaled and masked, softmax turns them into weights, and the weights mix the values:
+
+    $$
+    \text{Attention}(Q, K, V) = \operatorname{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_h}} + M\right) V .
+    $$
+
+    The mask M is added *before* the softmax (−∞ hides a key). V multiplies *after* it: writing
+    the V inside the softmax is a common slip. The keys and values are what a KV cache stores.
+
+    **Special tokens.** A few ids are not text:
+
+    | Token | What it does |
+    |---|---|
+    | BOS (begin of sequence) | Starts the sequence. Every query can attend to it, which gives attention a stable first anchor (the "sink" of [K07](07-layers-and-windows.md)). |
+    | EOS (end of sequence) | Generating it stops the loop, as does a token limit. |
+    | PAD (padding) | Fills short rows of a batch. It is masked out, so no query attends to it ([K02](02-build-a-kv-cache.md#work-it-by-hand) shows left padding). |
+
+    The long version is [Deep dive A1 to A3](../explanation.md#a1-tokens-and-embeddings).
+
+<figure class="ie-fig">
+<svg viewBox="0 0 720 220" role="img" aria-label="Three tokens, Time, flies and fast, become ids 412, 1097 and 3051. Each id selects one row of the embedding table E. The three rows, each of 4 numbers, stack into x, a 3 by 4 matrix.">
+<text x="60" y="22" text-anchor="middle" class="t-b">text</text>
+<text x="190" y="22" text-anchor="middle" class="t-b">token ids</text>
+<text x="382" y="22" text-anchor="middle" class="t-b">embedding table E (V × 4)</text>
+<text x="610" y="22" text-anchor="middle" class="t-b">x (3 × 4)</text>
+<rect x="15" y="52" width="90" height="30" rx="4" class="box"/><text x="60" y="72" text-anchor="middle">"Time"</text>
+<rect x="15" y="96" width="90" height="30" rx="4" class="box"/><text x="60" y="116" text-anchor="middle">" flies"</text>
+<rect x="15" y="140" width="90" height="30" rx="4" class="box"/><text x="60" y="160" text-anchor="middle">" fast"</text>
+<line x1="108" y1="67" x2="150" y2="67" class="ln"/><polygon points="150,62 159,67 150,72" class="f-ink2"/>
+<line x1="108" y1="111" x2="150" y2="111" class="ln"/><polygon points="150,106 159,111 150,116" class="f-ink2"/>
+<line x1="108" y1="155" x2="150" y2="155" class="ln"/><polygon points="150,150 159,155 150,160" class="f-ink2"/>
+<rect x="162" y="52" width="56" height="30" rx="4" class="compute"/><text x="190" y="72" text-anchor="middle" class="t-mono">412</text>
+<rect x="162" y="96" width="56" height="30" rx="4" class="compute"/><text x="190" y="116" text-anchor="middle" class="t-mono">1097</text>
+<rect x="162" y="140" width="56" height="30" rx="4" class="compute"/><text x="190" y="160" text-anchor="middle" class="t-mono">3051</text>
+<line x1="221" y1="67" x2="262" y2="76" class="ln"/><polygon points="261,71 272,78 259,81" class="f-ink2"/>
+<line x1="221" y1="111" x2="262" y2="111" class="ln"/><polygon points="262,106 271,111 262,116" class="f-ink2"/>
+<line x1="221" y1="155" x2="262" y2="147" class="ln"/><polygon points="259,142 272,145 261,152" class="f-ink2"/>
+<text x="296" y="49" text-anchor="end" class="t-sm">0</text><rect x="302" y="38" width="160" height="14" class="free"/>
+<text x="296" y="65" text-anchor="end" class="t-sm">⋮</text><rect x="302" y="54" width="160" height="14" class="free"/>
+<rect x="302" y="70" width="160" height="16" class="memory"/><text x="382" y="82" text-anchor="middle" class="t-mono">0.2  −0.1  0.5  0.3</text>
+<text x="296" y="99" text-anchor="end" class="t-sm">⋮</text><rect x="302" y="88" width="160" height="14" class="free"/>
+<rect x="302" y="104" width="160" height="16" class="memory"/><text x="382" y="116" text-anchor="middle" class="t-mono">0.7  0.0  −0.4  0.1</text>
+<text x="296" y="133" text-anchor="end" class="t-sm">⋮</text><rect x="302" y="122" width="160" height="14" class="free"/>
+<rect x="302" y="138" width="160" height="16" class="memory"/><text x="382" y="150" text-anchor="middle" class="t-mono">−0.3  0.6  0.2  0.8</text>
+<text x="296" y="167" text-anchor="end" class="t-sm">⋮</text><rect x="302" y="156" width="160" height="14" class="free"/>
+<text x="296" y="183" text-anchor="end" class="t-sm">V−1</text><rect x="302" y="172" width="160" height="14" class="free"/>
+<text x="468" y="82" class="t-sm">row 412</text><text x="468" y="116" class="t-sm">row 1097</text><text x="468" y="150" class="t-sm">row 3051</text>
+<line x1="520" y1="111" x2="530" y2="111" class="ln"/><polygon points="530,106 539,111 530,116" class="f-ink2"/>
+<rect x="542" y="62" width="136" height="98" rx="4" class="box"/>
+<text x="610" y="86" text-anchor="middle" class="t-mono">0.2  −0.1  0.5  0.3</text>
+<text x="610" y="116" text-anchor="middle" class="t-mono">0.7  0.0  −0.4  0.1</text>
+<text x="610" y="146" text-anchor="middle" class="t-mono">−0.3  0.6  0.2  0.8</text>
+<text x="360" y="210" text-anchor="middle" class="t-sm">A lookup, not a multiplication: the id is a row number. Each layer then projects every row of x to a query, a key and a value.</text>
+</svg>
+<figcaption><b>From text to x.</b> Toy ids and numbers; a real model has a vocabulary V of tens
+of thousands of tokens and d<sub>model</sub> in the thousands. The <span class="k-memory">selected
+rows</span> are all the model ever sees of the text.</figcaption>
+</figure>
+
 ## The question
 
 You send a 1,000-token prompt and ask for a 1,000-token answer. Without a KV cache, how much of
-the key and value work is repeated? It matters because that repeated work is time to first and
-every next token, and GPU hours on your bill.
+the key and value work is repeated? It matters because that repeated work is latency on the
+first token and on every later one, and GPU hours on your bill.
 
 ## Intuition first
 
@@ -80,6 +155,17 @@ the same way, from every position per step to one.
 Note what the cache does *not* remove. Every decode step still *reads* all the past keys and
 values from memory. The work moves from computing to loading. [K04](04-why-decode-is-memory-bound.md)
 shows that this load, not the arithmetic, then sets your speed.
+
+Count both kinds of work yourself. With a one-token prompt (P = 1), the rows without a cache are
+1 + 2 + … + N = N(N + 1)/2: for N = 8, 32, 128 and 256 that is 36, 528, 8,256 and 32,896. With a
+cache they are just N. But the third bar does not shrink: the newest query still reads every
+past key, so attention reads stay at N(N + 1)/2 either way.
+
+<div data-widget="naive-vs-cached"></div>
+
+The widget counts work, not time. The wall-clock times of a real naive decoder, which grow with
+the same N(N + 1)/2 shape, are measured in
+[Session 1 · Naive decoding](../../sessions/01_naive_decoding.md).
 
 ## Build it
 

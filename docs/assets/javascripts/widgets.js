@@ -62,11 +62,15 @@
     "Llama-3-70B": { L: 80, Hq: 64, Hkv: 8, dh: 128, P: 70.6e9, A: 70.6e9, att: "gqa" },
     "Llama-2-7B": { L: 32, Hq: 32, Hkv: 32, dh: 128, P: 6.7e9, A: 6.7e9, att: "mha" },
     "DeepSeek-V3": { L: 61, Hq: 128, Hkv: 128, dh: 128, P: 671e9, A: 37e9, att: "mla", dc: 512, dr: 64 },
+    // K03 worked example (tests/test_kv_track_numbers.py): 65,536 B/token, 100K tokens = 6.55 GB = 6.10 GiB
+    "Toy 7B: L32, H_kv 8, d_h 64, FP16, 100K, A100 40GB": { L: 32, Hq: 32, Hkv: 8, dh: 64, P: 7e9, A: 7e9, att: "gqa",
+      ctx: 100000, batch: 1, dtype: "bf16", gpu: "A100 40GB SXM" },
   };
   const GPUS = {
     "H100 SXM": { hbm: 80, bw: 3.35, tf: 989 },
     "H200 SXM": { hbm: 141, bw: 4.8, tf: 989 },
     "A100 80GB SXM": { hbm: 80, bw: 2.039, tf: 312 },
+    "A100 40GB SXM": { hbm: 40, bw: 1.555, tf: 312 },
     "B200": { hbm: 180, bw: 8.0, tf: 2250 },
   };
   function kvPerToken(c, dtype) {
@@ -113,6 +117,10 @@
       const m = MODELS[name]; if (!m) return;
       att.value = m.att; L.value = m.L; Hq.value = m.Hq; Hkv.value = m.Hkv; dh.value = m.dh;
       P.value = m.P / 1e9; A.value = m.A / 1e9; if (m.dc) { dc.value = m.dc; dr.value = m.dr; }
+      if (m.ctx) ctx.value = m.ctx;
+      if (m.batch) batch.value = m.batch;
+      if (m.dtype) dtype.value = m.dtype;
+      if (m.gpu) gpu.value = m.gpu;
     }
     function update() {
       const c = { L: +L.value, Hq: +Hq.value, Hkv: +Hkv.value, dh: +dh.value, att: att.value, dc: +dc.value, dr: +dr.value };
@@ -1034,7 +1042,191 @@
     root.appendChild(w);
   }
 
-  const WIDGETS = { kvcalc, allocator, prefix: prefixsim, batching, specdec, memmap, mlacalc, mlatape, mlarace, mlatoy, ropedial };
+  // ---------------------------------------------------------------- Level 0 widgets (kv-core.js, tests/js/kv-core.test.cjs)
+  const KV = (typeof window !== "undefined" && window.IEKv) || null;
+  function needCore() { if (!KV) throw new Error("kv-core.js is not loaded"); return KV; }
+  function hbar(label, value, max, color) {  // one labelled horizontal bar, width proportional to value
+    const pct = max > 0 ? Math.max(0.4, (100 * value) / max) : 0;
+    return el("div", { class: "lv-bar" }, [
+      el("span", { class: "lv-lab", text: label }),
+      el("span", { class: "lv-track" }, [el("span", { style: `width:${pct}%;background:var(${color})` })]),
+      el("b", { text: fmt(value) }),
+    ]);
+  }
+
+  // K01: naive vs cached work, in rows and reads (no timings: those are measured in sessions/01)
+  function naivecached(root) {
+    const C = needCore();
+    const w = frame("Naive vs cached decode: count the work",
+      "Work units, not seconds. One row is the key and value of one position in one layer. Drag the number of generated tokens.");
+    const N = el("input", { type: "range", min: 8, max: 256, step: 1, value: 32 });
+    const No = el("output"), P = num(1, 1, 4096);
+    w.appendChild(el("div", { class: "row" }, [el("label", {}, [el("span", {}, ["Generated tokens N = ", No]), N]), field("Prompt tokens P", P)]));
+    const [s1, o1] = stat("K/V rows, no cache"), [s2, o2] = stat("K/V rows, with cache"), [s3, o3] = stat("Rows saved");
+    const [s4, o4] = stat("Keys read by the newest query (both)"), [s5, o5] = stat("Causal scores, no cache");
+    w.appendChild(el("div", { class: "out" }, [s1, s2, s3, s4, s5]));
+    const bars = el("div", { class: "lv-bars" });
+    w.appendChild(bars);
+    const tbl = el("table", { class: "tbl" });
+    w.appendChild(el("div", { class: "lv-tblwrap" }, [tbl]));
+    const note = el("p", { class: "log", "aria-live": "polite" });
+    w.appendChild(note);
+    const POINTS = [8, 32, 128, 256];
+    function update() {
+      const n = +N.value, p = Math.max(1, Math.round(+P.value) || 1), r = C.naiveVsCached(p, n);
+      No.textContent = String(n);
+      o1.textContent = fmt(r.naiveRows); o2.textContent = fmt(r.cachedRows);
+      o3.textContent = fmt(r.naiveRows / r.cachedRows, 1) + "× fewer";
+      o4.textContent = fmt(r.keyReads); o5.textContent = fmt(r.naiveScores);
+      bars.replaceChildren(
+        hbar("rows, no cache", r.naiveRows, r.naiveRows, "--ie-waste"),
+        hbar("rows, cache", r.cachedRows, r.naiveRows, "--ie-memory"),
+        hbar("keys read, cache", r.keyReads, r.naiveRows, "--ie-compute"));
+      tbl.innerHTML = "<tr><th>N (P = 1)</th><th>Rows, no cache: N(N+1)/2</th><th>Rows, cache: N</th><th>Keys read, cache</th></tr>" +
+        POINTS.map((k) => {
+          const q = C.naiveVsCached(1, k), on = p === 1 && k === n ? ' style="font-weight:700"' : "";
+          return `<tr${on}><td>${k}</td><td>${fmt(q.naiveRows)}</td><td>${fmt(q.cachedRows)}</td><td>${fmt(q.keyReads)}</td></tr>`;
+        }).join("");
+      note.textContent = `The cache cuts K/V rows from ${fmt(r.naiveRows)} to ${fmt(r.cachedRows)}, but the newest query still reads every past key: ${fmt(r.keyReads)} reads either way. Attention stays quadratic in total; the cache only stops the recomputation.`;
+    }
+    N.addEventListener("input", update); P.addEventListener("input", update);
+    update();
+    root.appendChild(w);
+  }
+
+  // K04: roofline playground. Log-log plot of attainable TFLOP/s against intensity.
+  function rooflineplay(root) {
+    const C = needCore();
+    const w = frame("Roofline playground",
+      "Attainable = min(peak, intensity × bandwidth). Ridge = peak ÷ bandwidth. Add an achieved figure to see the difference between % of peak and % of the roof.");
+    const PRESETS = {
+      big: { peak: 1000, bw: 500, ai: 10, ach: "" },
+      small: { peak: 100, bw: 500, ai: 10, ach: 4.5 },
+      h100: { peak: 989, bw: 3350, ai: 1.1, ach: "" },
+    };
+    const preset = select([["big", "1000 TFLOPS / 500 GB/s"], ["small", "100 TFLOPS / 500 GB/s, achieved 4.5"],
+      ["h100", "H100 SXM BF16, Llama-3-8B decode B = 1"], ["custom", "Custom"]], "small");
+    const peak = num(100, 0.1, 100000, 0.1), bw = num(500, 1, 100000), ai = num(10, 0.01, 100000, 0.01);
+    const ach = el("input", { type: "number", min: 0, step: 0.1, value: 4.5, inputmode: "decimal", placeholder: "optional" });
+    w.appendChild(el("div", { class: "row" }, [field("Preset", preset), field("Peak TFLOPS", peak), field("Bandwidth GB/s", bw),
+      field("Intensity (FLOP per byte)", ai), field("Achieved TFLOPS", ach)]));
+    const [s1, o1] = stat("Ridge (FLOP per byte)"), [s2, o2] = stat("Attainable TFLOPS"), [s3, o3] = stat("% of peak");
+    const [s4, o4] = stat("Bound"), [s5, o5] = stat("Achieved, % of peak"), [s6, o6] = stat("Achieved, % of roof");
+    w.appendChild(el("div", { class: "out" }, [s1, s2, s3, s4, s5, s6]));
+    const s = svg("svg", { viewBox: "0 0 640 260", role: "img" });
+    w.appendChild(el("div", { class: "ie-fig lv-plot" }, [s]));
+    w.appendChild(el("div", { class: "legend", html:
+      '<span><i style="background:var(--ie-memory)"></i>where the roof puts you (memory-bound)</span><span><i style="background:var(--ie-compute)"></i>same, compute-bound</span><span><i style="background:var(--ie-waste)"></i>what you achieved</span>' }));
+    const note = el("p", { class: "log", "aria-live": "polite" });
+    w.appendChild(note);
+    const X0 = 64, X1 = 624, Y0 = 220, Y1 = 22, XMIN = -1, XMAX = 4;
+    function update() {
+      const pk = +peak.value, b = +bw.value, I = +ai.value, a = ach.value === "" ? undefined : +ach.value;
+      if (!(pk > 0 && b > 0 && I > 0)) return;
+      const r = C.roofline(pk, b, I, a);
+      o1.textContent = fmt(r.ridge, 1); o2.textContent = fmt(r.attainable, 3); o3.textContent = fmt(r.pctPeak, 2) + " %";
+      o4.textContent = r.bound === "balanced" ? "balanced (at the ridge)" : r.bound + "-bound";
+      o5.textContent = r.achievedPctPeak === undefined ? "–" : fmt(r.achievedPctPeak, 2) + " %";
+      o6.textContent = r.achievedPctRoof === undefined ? "–" : fmt(r.achievedPctRoof, 1) + " %";
+      // y axis: decades from the bandwidth roof at intensity 0.1 up to the peak
+      const YMIN = Math.floor(Math.log10((0.1 * b) / 1000)), YMAX = Math.ceil(Math.log10(pk) + 0.01);
+      const X = (v) => X0 + ((Math.log10(v) - XMIN) / (XMAX - XMIN)) * (X1 - X0);
+      const Y = (v) => Y0 - ((Math.log10(v) - YMIN) / (YMAX - YMIN)) * (Y0 - Y1);
+      s.replaceChildren();
+      const t = (x, y, str, cls, anchor) => { const n = svg("text", { x, y, class: cls || "t-sm", "text-anchor": anchor || "middle" }); n.textContent = str; s.appendChild(n); };
+      for (let e = XMIN; e <= XMAX; e++) { s.appendChild(svg("line", { x1: X(10 ** e), x2: X(10 ** e), y1: Y0, y2: Y1, class: "rule" })); t(X(10 ** e), Y0 + 16, fmt(10 ** e, 1)); }
+      for (let e = YMIN; e <= YMAX; e++) { s.appendChild(svg("line", { x1: X0, x2: X1, y1: Y(10 ** e), y2: Y(10 ** e), class: "rule" })); t(X0 - 6, Y(10 ** e) + 4, fmt(10 ** e, 3), "t-sm", "end"); }
+      t((X0 + X1) / 2, Y0 + 34, "intensity, FLOP per byte (log)");
+      t(X0 - 6, Y1 - 8, "TFLOPS (log)", "t-sm", "start");
+      const xr = Math.min(10 ** XMAX, Math.max(10 ** XMIN, r.ridge));
+      const pts = [[10 ** XMIN, Math.max(10 ** YMIN, (10 ** XMIN * b) / 1000)], [xr, Math.min(pk, (xr * b) / 1000)], [10 ** XMAX, pk]];
+      s.appendChild(svg("polyline", { points: pts.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(" "), class: "ln", style: "stroke-width:2.2" }));
+      if (r.ridge >= 10 ** XMIN && r.ridge <= 10 ** XMAX) {
+        s.appendChild(svg("line", { x1: X(r.ridge), x2: X(r.ridge), y1: Y0, y2: Y(pk), class: "ln-d" }));
+        t(X(r.ridge), Y(pk) - 6, "ridge " + fmt(r.ridge, 1));
+      }
+      if (I >= 10 ** XMIN && I <= 10 ** XMAX) {
+        s.appendChild(svg("circle", { cx: X(I), cy: Y(r.attainable), r: 6, class: r.bound === "compute" ? "f-compute" : "f-memory" }));
+        if (a > 0 && a <= 10 ** YMAX) s.appendChild(svg("circle", { cx: X(I), cy: Y(Math.max(a, 10 ** YMIN)), r: 4.5, class: "f-waste" }));
+      }
+      s.setAttribute("aria-label", `Roofline: ridge ${fmt(r.ridge, 1)} FLOP per byte; at intensity ${fmt(I, 2)} the roof allows ${fmt(r.attainable, 3)} TFLOPS.`);
+      note.textContent = (r.bound === "memory"
+        ? `Below the ridge: the bus caps you at ${fmt(r.attainable, 3)} TFLOPS. More peak TFLOPS changes nothing here; more bandwidth or more FLOPs per byte does.`
+        : `At or above the ridge: the tensor cores are the limit. Fewer FLOPs or a faster chip helps; more bandwidth does not.`) +
+        (r.achievedPctRoof === undefined ? "" : ` Achieved ${fmt(a, 2)} TFLOPS is ${fmt(r.achievedPctPeak, 2)} % of peak and ${fmt(r.achievedPctRoof, 1)} % of what the roof allows at this intensity.`);
+    }
+    function load(k) { const v = PRESETS[k]; if (!v) return; peak.value = v.peak; bw.value = v.bw; ai.value = v.ai; ach.value = v.ach; }
+    preset.addEventListener("change", () => { load(preset.value); update(); });
+    [peak, bw, ai, ach].forEach((n) => n.addEventListener("input", () => { preset.value = "custom"; update(); }));
+    load("small"); update();
+    root.appendChild(w);
+  }
+
+  // K04: latency budget. E2E = queue + TTFT + (N - 1) TPOT.
+  function latency(root) {
+    const C = needCore();
+    const w = frame("Latency budget",
+      "E2E = queue + TTFT + (N − 1) × TPOT. Tokens per second for one stream = 1000 ÷ TPOT (in ms).");
+    const PRESETS = { a: [0, 500, 25, 200], b: [0, 500, 25, 100], c: [0, 0, 30, 101], d: [0, 4000, 20, 200] };
+    const preset = select([["a", "TTFT 500 ms, TPOT 25 ms, 200 tokens"], ["b", "Same, 100 tokens"],
+      ["c", "30 ms per token, 100 more tokens"], ["d", "TTFT 4 s, TPOT 20 ms"], ["custom", "Custom"]], "a");
+    const q = num(0, 0, 600000), ttft = num(500, 0, 600000), tpot = num(25, 0.1, 10000, 0.1), n = num(200, 1, 100000);
+    w.appendChild(el("div", { class: "row" }, [field("Preset", preset), field("Queue (ms)", q), field("TTFT (ms)", ttft),
+      field("TPOT (ms)", tpot), field("Output tokens N", n)]));
+    const [s1, o1] = stat("E2E latency"), [s2, o2] = stat("Decode tokens/s, one stream"), [s3, o3] = stat("Tokens/s including wait and TTFT");
+    w.appendChild(el("div", { class: "out" }, [s1, s2, s3]));
+    const bar = el("div", { class: "bar", role: "img" });
+    w.appendChild(bar);
+    w.appendChild(el("div", { class: "legend", html:
+      '<span><i style="background:var(--ie-shared)"></i>queue</span><span><i style="background:var(--ie-compute)"></i>TTFT (prefill and first token)</span><span><i style="background:var(--ie-memory)"></i>(N − 1) × TPOT (decode)</span>' }));
+    const note = el("p", { class: "log", "aria-live": "polite" });
+    w.appendChild(note);
+    function update() {
+      const Q = Math.max(0, +q.value), T = Math.max(0, +ttft.value), P = +tpot.value, N = Math.max(1, Math.round(+n.value));
+      if (!(P > 0)) return;
+      const r = C.latencyBudget(Q, T, P, N), dec = (N - 1) * P, tot = r.e2e || 1;
+      o1.textContent = fmt(r.e2e, 1) + " ms"; o2.textContent = fmt(r.tps, 1); o3.textContent = fmt(r.overallTps, 1);
+      bar.replaceChildren(
+        el("span", { style: `width:${(100 * Q) / tot}%;background:var(--ie-shared)` }),
+        el("span", { style: `width:${(100 * T) / tot}%;background:var(--ie-compute)` }),
+        el("span", { style: `width:${(100 * dec) / tot}%;background:var(--ie-memory)` }));
+      bar.setAttribute("aria-label", `queue ${fmt(Q)} ms, TTFT ${fmt(T)} ms, decode ${fmt(dec)} ms`);
+      note.textContent = `${fmt(Q)} + ${fmt(T)} + ${fmt(N - 1)} × ${fmt(P, 1)} = ${fmt(r.e2e, 1)} ms. ` +
+        (dec >= Q + T ? "Decode dominates: cut TPOT, which means fewer bytes read per step." : "Waiting and prefill dominate: look at the queue, the prompt length and prefix reuse.");
+    }
+    function load(k) { const v = PRESETS[k]; if (!v) return; [q.value, ttft.value, tpot.value, n.value] = v; }
+    preset.addEventListener("change", () => { load(preset.value); update(); });
+    [q, ttft, tpot, n].forEach((x) => x.addEventListener("input", () => { preset.value = "custom"; update(); }));
+    update();
+    root.appendChild(w);
+  }
+
+  // K04, reusable in K15: the memory hierarchy, fastest and smallest at the top. Renders an inline SVG
+  // that follows the --ie-* tokens (light and dark). Mount with <div data-widget="memhier"></div>,
+  // inside <figure class="ie-fig"> with your own figcaption. Tier data: IEKv.TIERS in kv-core.js.
+  function memhier(root) {
+    const C = needCore(), T = C.TIERS, RH = 46, GAP = 8, TOP = 30;
+    const H = TOP + T.length * (RH + GAP) + 8;
+    const s = svg("svg", { viewBox: `0 0 640 ${H}`, role: "img",
+      "aria-label": "Memory hierarchy, fastest first: " + T.map((t) => `${t.name}, ${t.cap}, ${t.bw}`).join("; ") + ". Typical orders of magnitude." });
+    const t = (x, y, str, cls, anchor) => { const n = svg("text", { x, y, class: cls || "t-sm", "text-anchor": anchor || "middle" }); n.textContent = str; s.appendChild(n); };
+    t(320, 16, "Typical orders of magnitude, datacenter GPU server. Check your own datasheet.");
+    T.forEach((tier, i) => {
+      const wd = 300 + i * 56, x = 340 - wd / 2, y = TOP + i * (RH + GAP);
+      const cls = i < 2 ? "compute" : i === 2 ? "memory" : tier.link ? "shared" : "box";
+      const r = svg("rect", { x, y, width: wd, height: RH, rx: 5, class: cls });
+      if (tier.link) r.setAttribute("stroke-dasharray", "5 4");
+      s.appendChild(r);
+      t(340, y + 19, tier.name + " · " + tier.where, "t-b");
+      t(340, y + 36, tier.cap + " · " + tier.bw);
+    });
+    t(8, TOP + 14, "faster", "t-sm", "start"); t(8, H - 10, "bigger", "t-sm", "start");
+    s.appendChild(svg("line", { x1: 22, x2: 22, y1: TOP + 22, y2: H - 24, class: "ln" }));
+    root.appendChild(el("div", { class: "ie-fig" }, [s]));
+  }
+
+  const WIDGETS = { kvcalc, allocator, prefix: prefixsim, batching, specdec, memmap, mlacalc, mlatape, mlarace, mlatoy, ropedial,
+    "naive-vs-cached": naivecached, "roofline-play": rooflineplay, "latency-budget": latency, memhier };
   function mount() {
     document.querySelectorAll("[data-widget]").forEach((n) => {
       if (n.dataset.mounted) return;
