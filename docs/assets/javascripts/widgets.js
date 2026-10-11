@@ -1335,7 +1335,12 @@
     const ms = (x) => (x >= 1 ? fmt(x, 2) + " s" : fmt(x * 1e3, 1) + " ms");
     function update() {
       const m = C.TIER_MODELS.find((x) => x.id === model.value), T = Math.max(1, Math.round(+tokens.value) || 1), B = +gbs.value;
-      if (!(B > 0)) return;
+      if (!(B > 0)) {                       // no stale numbers: clear everything and say why
+        [o1, o2, o3, o4, o5, o6].forEach((o) => { o.textContent = "–"; });
+        bars.replaceChildren();
+        note.textContent = "Enter a link bandwidth above 0 GB/s.";
+        return;
+      }
       const r = C.tierChoice(m.bpt, m.active, PEAK, T, B), k = C.kvprSplit(r.recPerTok, r.loadPerTok, T);
       o1.textContent = fmt(r.kvBytes / 1e9, 2) + " GB"; o2.textContent = ms(r.loadS); o3.textContent = ms(r.recomputeS);
       o4.textContent = r.winner === "load" ? "load it" : "recompute it";

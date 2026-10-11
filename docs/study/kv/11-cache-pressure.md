@@ -281,7 +281,7 @@ pipeline parallelism.
 - **Recompute part, transfer the rest.** [KVPR](../../sota/hybrid-memory.md#kvpr) splits a
   request's KV into a part to recompute and a part to load, so both run at once ([K15](15-offloading-and-tiers.md#the-mechanism)).
 - **Reject early, place well.** [Mooncake](../../sota/hybrid-memory.md#mooncake) predicts load and
-  rejects requests it can't serve within SLO, instead of preempting later (K16).
+  rejects requests it can't serve within SLO, instead of preempting later ([K16](16-kv-across-machines.md)).
 
 **How it evolved.**
 
@@ -295,7 +295,7 @@ pipeline parallelism.
 
 Settled: continuous batching with chunked prefill and admission by blocks. Open: how to predict
 output length well enough to admit without preempting, and when moving KV beats recomputing it
-(K15).
+([K15](15-offloading-and-tiers.md#work-it-by-hand)).
 
 ## Check yourself
 

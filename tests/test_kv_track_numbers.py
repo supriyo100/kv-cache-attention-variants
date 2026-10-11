@@ -120,7 +120,7 @@ def test_k03_check_yourself():
 
 
 # K03 toy 7B (L32, H_q 32, H_kv 8, d_h 64, FP16), 100K tokens, A100 40GB
-TOY7B = K.ModelShape("Toy 7B", 32, 2048, 32, 8, 64, 7e9, attention="gqa")
+TOY7B = K.TOY_7B
 
 
 def test_k03_toy_7b_every_unit():
@@ -959,12 +959,6 @@ def test_k15_now_you_try_llama3_70b_from_ssd():
     assert round(t * tiers.load_s_per_token(K.LLAMA3_70B, 2.0), 2) == 5.37   # G4: recompute wins
 
 
-def test_k15_layerkv_eight_layers():
-    # survey §3.3 example: 8 layers, odd layers stay on the GPU, even layers come back from the CPU
-    keep, off = [1, 3, 5, 7], [0, 2, 4, 6]
-    assert sorted(keep + off) == list(range(8)) and len(keep) / 8 == 0.5
-
-
 # K16 · KV across machines
 TRACE16 = routing.chat_trace(sessions=24, turns=6, system_prompt=512, turn_tokens=64, seed=0)
 
@@ -1046,8 +1040,8 @@ def test_k15_ratios_quoted_in_prose():
     b = K.kv_bytes_per_token(K.LLAMA3_70B) / K.kv_bytes_per_token(K.LLAMA3_8B)
     f = K.LLAMA3_70B.active / K.LLAMA3_8B.active
     assert b == 2.5 and round(f, 1) == 8.8
-    toy_load = 6_553_600_000 / 64e9
-    toy_rec = 100_000 * 2 * 7e9 / (K.H100_SXM.bf16_tflops * 1e12)
+    toy_load = 100_000 * tiers.load_s_per_token(TOY7B, 64.0, "fp16")
+    toy_rec = 100_000 * tiers.recompute_s_per_token(TOY7B, K.H100_SXM)
     assert round(toy_rec / toy_load) == 14
     t = 32_768
     load70 = t * tiers.load_s_per_token(K.LLAMA3_70B, 7.0)
@@ -1056,9 +1050,13 @@ def test_k15_ratios_quoted_in_prose():
     a = tiers.recompute_s_per_token(K.LLAMA3_8B, K.H100_SXM)
     bb = tiers.load_s_per_token(K.LLAMA3_8B, 64.0)
     assert round(a * 1e6, 1) == 16.2 and round(bb * 1e6, 2) == 2.05 and round((a + bb) * 1e6, 1) == 18.2
+    # the page's hand arithmetic, with the inputs it prints: 32,768 x 2.048 / 18.226 = 3,682
+    assert round(a * 1e6, 3) == 16.178 and bb * 1e6 == 2.048 and round((a + bb) * 1e6, 3) == 18.226
+    assert round(t * 2.048 / 18.226) == 3_682 == tiers.kvpr_split(K.LLAMA3_8B, K.H100_SXM, t, 64.0)
     best = tiers.pipeline_s(K.LLAMA3_8B, K.H100_SXM, t, 64.0, 3_682)
     assert round(100 * (1 - best / (t * bb))) == 11                          # "about 11% less"
-    assert round(70_272 / (61 * 2)) == 576                                    # MLA latent + rope per layer
+    v3 = K.DEEPSEEK_V3                                                        # MLA latent + rope per layer
+    assert K.kv_bytes_per_token(v3) / (v3.layers * 2) == v3.mla_latent + v3.mla_rope == 576
 
 
 def test_k16_tokens_and_prose_ratios():
@@ -1076,3 +1074,10 @@ def test_k16_tokens_and_prose_ratios():
     ms70 = {k: round(disagg.transfer_time(K.LLAMA3_70B, 8192, v) * 1e3, 1) for k, v in disagg.LINKS_GBS.items()}
     assert ms70 == {"NVLink 4 (H100)": 6.0, "InfiniBand NDR 400G": 53.7, "RoCE 200G": 107.4,
                     "PCIe Gen5 x16": 41.9, "100GbE TCP": 214.7}
+
+
+def test_k15_sota_map_card_llama3_8b_4k():
+    t, m = 4_096, K.LLAMA3_8B
+    assert K.kv_cache_bytes(m, t) == 512 * MiB
+    assert round(t * tiers.load_s_per_token(m, 64.0) * 1e3, 1) == 8.4
+    assert round(t * tiers.recompute_s_per_token(m, K.H100_SXM) * 1e3) == 66

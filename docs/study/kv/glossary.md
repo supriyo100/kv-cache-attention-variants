@@ -197,9 +197,10 @@ KVPR split
 :   Recompute part of a prefix's KV while the rest streams in, choosing the split so both finish
     together. [K15](15-offloading-and-tiers.md#the-mechanism)
 
-Cache-aware routing (also: prefix-aware routing, session affinity, sticky sessions)
+Cache-aware routing (also: prefix-aware routing)
 :   Sending a request to the replica that already holds its prefix, instead of spreading
-    requests by load alone. [K16](16-kv-across-machines.md#the-mechanism)
+    requests by load alone. Session affinity (sticky sessions) is the simplest form: every turn
+    of a chat goes to the same replica. [K16](16-kv-across-machines.md#the-mechanism)
 
 Chunked prefill
 :   Splitting a long prompt into pieces that run alongside decodes under a per-iteration token
@@ -209,6 +210,7 @@ P/D disaggregation (also: disaggregated serving, prefill/decode split)
 :   Prefill and decode on separate GPU pools, each sized for its own target (TTFT, TPOT). The
     prompt's KV crosses the network once. [K16](16-kv-across-machines.md#the-mechanism)
 
-Context parallelism (also: CP, sequence parallelism, ring attention)
-:   Splitting one sequence's tokens, and their KV, over several GPUs. Prefill passes K/V blocks
-    round a ring; decode exchanges partial outputs. [K16](16-kv-across-machines.md#work-it-by-hand)
+Context parallelism (also: CP; sometimes called sequence parallelism, as in DeepSpeed Ulysses)
+:   Splitting one sequence's tokens, and their KV, over several GPUs. Ring attention is one way
+    to do it: prefill passes K/V blocks round a ring. Decode exchanges partial outputs instead.
+    Not Megatron's sequence parallelism, which splits activations, not the KV. [K16](16-kv-across-machines.md#work-it-by-hand)

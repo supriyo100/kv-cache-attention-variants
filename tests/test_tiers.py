@@ -42,7 +42,7 @@ def test_kvpr_split_balances_and_beats_both_extremes():
     assert best <= T.pipeline_s(m, gpu, n, gbs, 0) and best <= T.pipeline_s(m, gpu, n, gbs, n)
 
 
-TOY7B = K.ModelShape("Toy 7B", 32, 2048, 32, 8, 64, 7e9, attention="gqa")
+TOY7B = K.TOY_7B
 
 
 def test_toy_100k_over_pcie_gen5():
@@ -72,9 +72,13 @@ WIDGET_MODELS = {"toy7b": TOY7B, "llama2-7b": K.LLAMA2_7B, "llama3-8b": K.LLAMA3
                  "llama3-70b": K.LLAMA3_70B, "deepseek-v3": K.DEEPSEEK_V3}
 
 
-@pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_tier_widget_agrees_with_tiers_py():
-    """The K15 widget (kv-core.js tierChoice, kvprSplit) gives the same numbers as this module."""
+    """The K15 widget (kv-core.js tierChoice, kvprSplit) gives the same numbers as this module.
+
+    Node is required, not optional: this is the only Python <-> JS pin for the widget, and the
+    node gate (node --test tests/js/*.cjs) needs Node anyway. A missing Node fails loudly."""
+    if NODE is None:
+        pytest.fail("node is not on PATH; it is required for the K15 widget agreement test")
     core = (ROOT / "docs/assets/javascripts/kv-core.js").as_posix()
     js = (f"const C = require({json.dumps(core)});"
           "const out = {models: C.TIER_MODELS, gbs: C.TIER_GBS, rows: []};"

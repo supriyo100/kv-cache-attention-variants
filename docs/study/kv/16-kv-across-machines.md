@@ -33,7 +33,11 @@ request that OOMs on every single GPU.
 already holds all of it but the newest message. Send the turn anywhere else and that replica has
 only the system prompt in cache. Kiely (*Inference Engineering*, §5.3.3) puts it simply: route a
 user in a long conversation to the same replica whenever possible. The cost is balance: a sticky
-router can pile busy sessions on one replica.
+router can pile busy sessions on one replica. The survey by Xu, Khaira and Singh
+([arXiv 2603.20397](https://arxiv.org/abs/2603.20397), §5.5) adds the other half for multi-turn
+chat: methods that permanently drop tokens (H2O-style eviction, K12) are a poor fit, because a
+later turn may need them, and so are high-latency designs such as FlexGen, because a person is
+waiting. Keeping the whole history and reusing it on the right replica avoids both.
 
 **Hand-off.** Prefill is compute-bound and decode is bandwidth-bound (K04). On one GPU they fight:
 a long prefill delays every decoding user's next token. Run them on separate pools and the fight
@@ -156,8 +160,8 @@ the prefill?
 
 ??? success "Answer"
     6.5536 × 10<sup>9</sup> ÷ 1.25 × 10<sup>10</sup> = **524 ms**, and 0.524 / 2.74 = **19%** of
-    the prefill. Worth it only if the transfer overlaps well; on an RDMA fabric it is a quarter
-    of that.
+    the prefill. Worth it only if the transfer overlaps well; over InfiniBand NDR (50 GB/s) it is
+    a quarter of that.
 
 ### Calculate it: one hop of context parallelism
 
@@ -330,9 +334,11 @@ documents a "precise prefix-cache aware" scheduler fed by vLLM's KV events, and 
 ships KV-aware routing with NIXL for transfers.
 
 **Stickiness against balance.** Pure affinity routes a hot session to one replica no matter how
-busy it is. Prefix-aware routers therefore follow the cache only while load is roughly even: in
-SGLang's gateway, when the load gap exceeds an absolute and a relative threshold, the router
-balances load instead. Tune the thresholds on your own trace: the table above shows how much hit
+busy it is. Prefix-aware routers therefore follow the cache only while load is roughly even. In
+SGLang's gateway, the `--balance-abs-threshold` and `--balance-rel-threshold` settings set when it
+stops following the cache and rebalances; the current gateway page describes them only as the
+absolute and relative load differences "before rebalancing". The older SGLang router docs state
+the rule: the system counts as imbalanced only when both are exceeded. Tune the thresholds on your own trace: the table above shows how much hit
 rate a wrong choice gives away.
 
 **Scale-down.** When an autoscaler removes a replica, its G1 and G2 caches vanish, and its sessions

@@ -57,6 +57,9 @@ DEEPSEEK_V3 = ModelShape(
     notes="MLA: caches c_KV (512) + shared RoPE key (64) per layer",
 )
 MODELS = {m.name: m for m in (LLAMA2_7B, LLAMA3_8B, LLAMA3_70B, DEEPSEEK_V3)}
+# The site's teaching shape (K03, K15, K16): L 32, H_q 32, H_kv 8, d_h 64, 7B parameters.
+# 65,536 B of KV per token in FP16/BF16. Not a real checkpoint, so it stays out of MODELS.
+TOY_7B = ModelShape("Toy 7B", 32, 2048, 32, 8, 64, 7e9, attention="gqa")
 
 
 @dataclass(frozen=True)

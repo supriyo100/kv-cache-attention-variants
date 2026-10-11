@@ -40,6 +40,15 @@ some systems, such as the GB200, pair the GPU with a CPU over a much faster inte
 makes G2 far more attractive. Values are orders of magnitude, not a datasheet.</figcaption>
 </figure>
 
+![KV cache SOTA map: every technique attacks one term of the memory formula; its "Manage memory better" row has the offload / tiering card (GPU to CPU to SSD) next to disaggregated serving](../../assets/excalidraw/kv_cache_sota_map.svg){ .excalidraw }
+
+The map above places offloading among the other KV techniques: it is the "Offload / tiering" card
+in the *Manage memory better* row. Unlike Levels 1 and 3 it changes no byte of the cache, only
+where the bytes live. The card's two numbers are Llama-3-8B with 4K tokens: 4,096 × 131,072 B =
+512 MiB loads over PCIe Gen5 in 4,096 × 2.048 µs = **8.4 ms**, and recomputing it costs
+4,096 × 16.178 µs = **66 ms** at peak for the linear layers alone, so the card's "~100 ms" is a
+realistic figure once attention and below-peak efficiency are added.
+
 Moving KV down the ladder is cheap: it happens in the background, off the critical path. Bringing
 it back is what costs, because a request is waiting. So the question is always about the trip up,
 and there are only two ways to get a token's KV into HBM:
@@ -132,7 +141,7 @@ above an SSD; MLA's tiny latent puts DeepSeek-V3's below even networked storage.
 </figure>
 
 **The lesson.** The attention variant from Level 1 decides whether the SSD and network tiers pay at
-all. An MHA model's KV is so large per token that recomputing it beats any SSD. GQA brings the
+all. An MHA model's KV is so large per token that recomputing it beats any single NVMe drive. GQA brings the
 crossover down to SSD speed. MLA (K06) makes even networked storage cheaper than recomputing,
 which is why a cluster-wide KV store pays off for DeepSeek-style models. A bigger model helps too:
 Llama-3-70B has 2.5× the bytes per token of Llama-3-8B but 8.8× the FLOPs, so its crossover is lower.
@@ -181,8 +190,9 @@ r\,a = (T - r)\,b \;\Rightarrow\; r = \frac{T\,b}{a + b}, \qquad
 t = \frac{T\,a\,b}{a + b} < \min(Ta,\, Tb).
 $$
 
-Llama-3-8B, *T* = 32,768 over PCIe at 64 GB/s: *a* = 16.2 µs, *b* = 131,072 ÷ 64 × 10<sup>9</sup> =
-2.05 µs. So *r* = 32,768 × 2.05 ÷ 18.2 = **3,682 tokens (11.2%)** are recomputed, and the reload takes
+Llama-3-8B, *T* = 32,768 over PCIe at 64 GB/s: *a* = 1.6 × 10<sup>10</sup> ÷ 9.89 × 10<sup>14</sup> =
+16.178 µs, *b* = 131,072 ÷ 6.4 × 10<sup>10</sup> = 2.048 µs. So *r* = 32,768 × 2.048 ÷ 18.226 =
+**3,682 tokens (11.2%)** are recomputed, and the reload takes
 **59.6 ms** instead of 67.1 ms (load everything) or 530 ms (recompute everything). KVPR's profiler
 measures *a* and *b* on the real system instead of assuming peaks; the survey by Xu et al. (§3.3)
 describes this profile → split → overlap pipeline. This page's model is simplified: it recomputes
@@ -338,7 +348,7 @@ and how far approximate fetching (InfiniGen, CLO) can go before accuracy suffers
     per token for a 6.7B model: β\* = 38.7 GB/s, above any SSD.
 
 ??? question "KVPR for Llama-3-8B, 32K tokens over PCIe: how many tokens are recomputed, and what does the overlap save?"
-    *r* = *T* · *b* ÷ (*a* + *b*) = 32,768 × 2.05 ÷ (16.2 + 2.05) = **3,682** (11.2%). The reload
+    *r* = *T* · *b* ÷ (*a* + *b*) = 32,768 × 2.048 ÷ (16.178 + 2.048) = **3,682** (11.2%). The reload
     takes 59.6 ms instead of 67.1 ms for loading everything, about 11% less. The gain is largest
     when *a* and *b* are close, which is near the crossover.
 
