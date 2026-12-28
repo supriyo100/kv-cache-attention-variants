@@ -78,7 +78,7 @@ If you computed $k$ and $v$ from $c_t$ at every step, you would save memory but 
 $O(T \cdot H \cdot d_h \cdot d_c)$ extra FLOPs per step and materialize full K/V anyway. MLA
 avoids both by **absorbing** the up-projections.
 
-### Absorbing $W_{UK}$ into the query
+### Absorbing W<sub>UK</sub> into the query {#absorbing-w_uk-into-the-query}
 
 The content score of query head $i$ against cached token $t$ is
 
@@ -95,7 +95,7 @@ cached $c_t$, so in the absorbed form MLA decode is attention with **a single sh
 width $d_c$** (MQA-like memory traffic). Each head still has its own $\tilde q_i$, so heads
 keep distinct attention patterns.
 
-### Absorbing $W_{UV}$ into the output
+### Absorbing W<sub>UV</sub> into the output {#absorbing-w_uv-into-the-output}
 
 $$
 o_i = \sum_t p_{t,i}\, v_{t,i} = \sum_t p_{t,i}\, W_{UV}^{i} c_t = W_{UV}^{i} \Big(\underbrace{\textstyle\sum_t p_{t,i}\, c_t}_{\bar c_i \,\in\, \mathbb{R}^{d_c}}\Big).

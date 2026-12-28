@@ -177,31 +177,6 @@ body {
   }
 }
 
-/* ---- Step header on path pages (block-strip progress) ------------------------------ */
-.ie-step {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  margin: 0 0 0.4rem;
-  font-family: var(--ie-font-ui);
-  font-stretch: 87.5%;
-  font-size: 0.72rem;
-  color: var(--ie-ink-2);
-}
-
-.ie-strip {
-  display: inline-grid;
-  grid-template-columns: repeat(12, 0.62rem);
-  gap: 2px;
-}
-.ie-strip i {
-  display: block;
-  height: 0.62rem;
-  border: 1px solid var(--ie-rule);
-  background: var(--ie-free);
-}
-.ie-strip i.on { background: var(--ie-memory); border-color: var(--ie-memory); }
-
 /* ---- Figures ------------------------------------------------------------------------- */
 .md-typeset figure.ie-fig {
   margin: 1.8em 0;

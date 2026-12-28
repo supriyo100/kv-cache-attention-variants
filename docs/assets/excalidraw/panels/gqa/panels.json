@@ -1,0 +1,92 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "The spectrum: MHA (32) -> 16 -> 8 -> 4 -> MQA (1) (H_q = 32 in every row)",
+    "width": 734.4937162715935,
+    "height": 983.5,
+    "minFont": 14,
+    "labels": 23
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "Group wiring for GQA-8: 4 Q heads -> 1 K/V head",
+    "width": 738.5313440533979,
+    "height": 1680.5,
+    "minFont": 15,
+    "labels": 31
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "Projection shapes (Llama-3-8B: d_model = 4096, H_q = 32, H_kv = 8, d_h = 128)",
+    "width": 730.3625,
+    "height": 1127,
+    "minFont": 14,
+    "labels": 21
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "Aligning K/V with Q: repeat_kv and the no-copy grouped form",
+    "width": 741.1781823394494,
+    "height": 1064.75,
+    "minFont": 14,
+    "labels": 33
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "Memory and arithmetic intensity: AI = H_q / H_kv",
+    "width": 736.9999999999993,
+    "height": 1307.5,
+    "minFont": 16,
+    "labels": 19
+  },
+  {
+    "n": "06",
+    "file": "06.svg",
+    "title": "A100 40 GB, 7B FP16 weights (14 GB), 100K-token context (toy: L=32, d_h=64)",
+    "width": 740.2743749999995,
+    "height": 1210,
+    "minFont": 15,
+    "labels": 34
+  },
+  {
+    "n": "07",
+    "file": "07.svg",
+    "title": "Retrofit: MHA checkpoint -> GQA by mean-pooling heads (~5% of pretraining compute)",
+    "width": 725.6631889763778,
+    "height": 911.5,
+    "minFont": 14,
+    "labels": 11
+  },
+  {
+    "n": "08",
+    "file": "08.svg",
+    "title": "Choosing the ratio: quality vs cache, and what real models picked",
+    "width": 739.9999999999999,
+    "height": 1119.1999999999998,
+    "minFont": 15,
+    "labels": 20
+  },
+  {
+    "n": "09",
+    "file": "09.svg",
+    "title": "Take-aways",
+    "width": 720,
+    "height": 386,
+    "minFont": 16,
+    "labels": 2
+  },
+  {
+    "n": "10",
+    "file": "10.svg",
+    "title": "After GQA: what stacks on top of H_kv = H_Q / 4",
+    "width": 732.4671874999985,
+    "height": 721.75,
+    "minFont": 16,
+    "labels": 14
+  }
+]

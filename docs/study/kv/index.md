@@ -11,14 +11,14 @@ description: >-
 
 <div data-widget="curriculum"></div>
 
-!!! tip "New to transformers?"
-    Start with [How attention and the transformer work](00-attention-and-transformers.md). It
+!!! tip "New to transformers? If not, skip to K01"
+    Start with [K00 · How attention and the transformer work](00-attention-and-transformers.md). It
     explains queries, keys and values with a hand-worked example and an interactive lab, shows
     the block around attention, and ends exactly where K01 begins: why keys and values can be
     cached.
 
 !!! tip "Prefer to watch first?"
-    [Speed metrics in motion](metrics.md) explains TTFT, TPOT, ITL and goodput, and six techniques that
+    Many lessons include short animations. [Speed metrics in motion](metrics.md), after K04, explains TTFT, TPOT, ITL and goodput, and six techniques that
     move them, in clips of about 20 seconds.
 
 ## The ladder
@@ -64,22 +64,22 @@ If you came here with a symptom rather than a syllabus, start from the row that 
 <line x1="10" y1="32" x2="710" y2="32" class="rule"/>
 <rect x="10" y="42" width="152" height="40" rx="5" class="memory"/><text x="86" y="67" text-anchor="middle" class="t-b">Capacity</text>
 <text x="178" y="60">The cache does not fit; out of memory</text><text x="178" y="76" class="t-sm">at long context or large batch</text>
-<a href="03-kv-memory-math.html"><text x="505" y="60">K03 size it</text></a><a href="05-mqa-gqa.html"><text x="505" y="76" class="t-sm">K05–K08 shrink it</text></a>
+<a xlink:href="03-kv-memory-math.html"><text x="505" y="60">K03 size it</text></a><a xlink:href="05-mqa-gqa.html"><text x="505" y="76" class="t-sm">K05–K08 shrink it</text></a>
 <rect x="10" y="90" width="152" height="40" rx="5" class="compute"/><text x="86" y="115" text-anchor="middle" class="t-b">Bandwidth</text>
 <text x="178" y="108">Decode is slow while compute sits idle</text><text x="178" y="124" class="t-sm">high TPOT, low tensor-core use</text>
-<a href="04-why-decode-is-memory-bound.html"><text x="505" y="115">K04 memory-bound decode</text></a>
+<a xlink:href="04-why-decode-is-memory-bound.html"><text x="505" y="115">K04 memory-bound decode</text></a>
 <rect x="10" y="138" width="152" height="40" rx="5" class="waste"/><text x="86" y="163" text-anchor="middle" class="t-b">Fragmentation</text>
 <text x="178" y="156">Memory is free but cannot be used</text><text x="178" y="172" class="t-sm">reserved tails, scattered holes</text>
-<a href="09-fragmentation-and-paging.html"><text x="505" y="163">K09 paged KV</text></a>
+<a xlink:href="09-fragmentation-and-paging.html"><text x="505" y="163">K09 paged KV</text></a>
 <rect x="10" y="186" width="152" height="40" rx="5" class="shared"/><text x="86" y="211" text-anchor="middle" class="t-b">Duplication</text>
 <text x="178" y="204">The same prompt is stored per user</text><text x="178" y="220" class="t-sm">system prompts, few-shot examples</text>
-<a href="10-prefix-caching.html"><text x="505" y="211">K10 prefix caching</text></a>
+<a xlink:href="10-prefix-caching.html"><text x="505" y="211">K10 prefix caching</text></a>
 <rect x="10" y="234" width="152" height="40" rx="5" class="box"/><text x="86" y="259" text-anchor="middle" class="t-b">Scheduling</text>
 <text x="178" y="252">Blocks run out in mid-generation</text><text x="178" y="268" class="t-sm">preemption, queueing, TTFT spikes</text>
-<a href="11-cache-pressure.html"><text x="505" y="259">K11 cache pressure</text></a>
+<a xlink:href="11-cache-pressure.html"><text x="505" y="259">K11 cache pressure</text></a>
 <rect x="10" y="282" width="152" height="40" rx="5" class="box"/><text x="86" y="307" text-anchor="middle" class="t-b">Long context</text>
 <text x="178" y="300">The context outgrows one GPU</text><text x="178" y="316" class="t-sm">100K+ tokens, many long chats</text>
-<a href="12-eviction.html"><text x="505" y="300">K12–K14 evict, compress</text></a><text x="505" y="316" class="t-sm">K15–K16 tiers, across machines</text>
+<a xlink:href="12-eviction.html"><text x="505" y="300">K12–K14 evict, compress</text></a><text x="505" y="316" class="t-sm">K15–K16 tiers, across machines</text>
 </svg>
 <figcaption><b>Six problems, one cache.</b> Each row names a symptom you can observe and the
 module that explains it. Capacity is about how many bytes exist; bandwidth is about how fast you
@@ -111,15 +111,6 @@ machine, export it from the map above and import it there.
 New words are defined where they first appear, and all of them are collected in the
 [Glossary](glossary.md), with the other names you may have met for them (such as "attention
 intensity" for arithmetic intensity).
-
-## Finish K00
-
-The hub is module K00. When you can do the three things below, mark it complete, and the map
-opens K01.
-
-<div data-widget="progress" data-module="K00"></div>
-
-<div data-widget="checkpoint" data-module="K00"></div>
 
 ## What Part 2 will cover
 

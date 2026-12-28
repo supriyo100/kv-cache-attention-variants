@@ -10,8 +10,8 @@
     {"id": "L5", "title": "Run it in production", "blurb": "Choose a strategy for a workload, operate it, debug it."}
   ],
   "modules": [
-    {"id": "K00", "level": "L0", "kind": "hub", "status": "published", "title": "Start here", "page": "study/kv/index.md", "minutes": 10, "bridge": "First, see the problem the cache solves: what a decoder does when it remembers nothing.", "prereqs": [],
-     "objectives": ["Say what Part 1 covers and what Part 2 will cover", "Use the map to pick your next module", "Export your progress to move it to another browser"],
+    {"id": "K00", "level": "L0", "kind": "primer", "status": "published", "title": "How attention and the transformer work", "page": "study/kv/00-attention-and-transformers.md", "minutes": 40, "bridge": "Past keys and values never change, so they can be stored. First, see what a decoder pays when it doesn't store them.", "prereqs": [],
+     "objectives": ["Explain what queries, keys and values do, and work one attention row by hand", "Say what the MLP, the residual stream and normalisation add around attention", "Explain why past keys and values can be cached"],
      "questions": [], "sota": []},
     {"id": "K01", "level": "L0", "kind": "module", "status": "published", "title": "Decoding without a cache", "page": "study/kv/01-decoding-without-a-cache.md", "minutes": 25, "bridge": "Past keys and values never change, so recomputing them is pure waste. Next, store them, and prove the output stays identical.", "prereqs": ["K00"],
      "objectives": ["Trace greedy autoregressive generation one token at a time", "Count the key/value rows a cache-less decoder computes: N·P + N(N−1)/2", "Explain why past keys and values never change under a causal mask"],

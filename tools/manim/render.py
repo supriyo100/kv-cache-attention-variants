@@ -42,6 +42,8 @@ SCENES = {
     "prefix_ttft": "PrefixTtft",
     "spec_decode": "SpecDecode",
     "tpot_bytes": "TpotBytes",
+    "mqa_share": "MqaShare",
+    "gqa_groups": "GqaGroups",
 }
 MAX_BYTES = 1_500_000
 POSTER_FROM_END = 1.0  # seconds; every scene ends with a >= 2 s hold, then a 0.6 s fade

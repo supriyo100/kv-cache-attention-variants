@@ -10,6 +10,11 @@ description: >-
 
 <p class="lede">K03 left you with a puzzle: a 70B model with a smaller cache per token than a 7B one. The answer is one design choice. The 70B lets eight query heads share each key and value head, so it caches 8 KV heads where it computes 64 query heads. This module is that choice: what it saves, what it costs, and where it stops saving.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/gqa_groups.webm" poster="../../assets/video/gqa_groups.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: 32 query heads stay in place while the key/value heads they read go from 32 (MHA, 512 KiB per token) to 8 (GQA-8, 128 KiB, 4 times smaller) to 1 (MQA, 16 KiB, 32 times smaller)."></video>
+<figcaption><b>Query heads stay; K/V heads are shared.</b> The Llama-3-8B shape: 32 <span class="k-compute">query heads</span> read 32, then 8, then 1 <span class="k-memory">key/value head</span>. The cache per token shrinks by the same factor. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K05"></div>
 
 ## The question
@@ -28,6 +33,10 @@ Multi-query attention (MQA) keeps all the questions but gives every head the *sa
 answers. Grouped-query attention (GQA) sits in between: heads come in groups, and each group shares
 one key head and one value head. The questions stay diverse; only what is stored is shared.
 
+![MQA wiring: 32 query heads, one shared K/V head](../../assets/excalidraw/panels/mqa/01.svg){ .xpanel }
+
+![GQA-8 wiring: four query heads read each K/V head](../../assets/excalidraw/panels/gqa/02.svg){ .xpanel }
+
 **See it with numbers.** Below, four query heads read the same three cached keys (MQA). Each head
 computes softmax(q K<sup>T</sup> / √d), and because each head brings its own q, each gets its own
 attention row. Change a query and only that head's row moves. Change a shared key and every row
@@ -35,11 +44,12 @@ moves together: that is the diversity MQA gives up. So GQA and MQA are not lossl
 query-side diversity and lose key/value diversity, and how much that costs is an empirical
 question (the Quality note under The mechanism).
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/mqa_share.webm" poster="../../assets/video/mqa_share.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: four query heads first read four separate key/value copies, then one shared copy, which is 4 times less cache. Each head still gets its own attention percentages over the same three tokens: 46, 22, 32; 22, 46, 32; 33, 33, 33; and 18, 52, 30."></video>
+<figcaption><b>Same keys, different questions.</b> Four <span class="k-compute">queries</span> read one shared set of <span class="k-memory">keys</span>, and each spreads its attention differently. These are the starting numbers of the calculator below, so you can change them yourself. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="gqa-diversity"></div>
-
-![MQA: every query head reads one shared K/V head](../../assets/excalidraw/mqa.svg){ .excalidraw }
-
-![GQA: g query heads share each K/V head (H_kv = H_Q / g)](../../assets/excalidraw/gqa.svg){ .excalidraw }
 
 Drag the group count from MHA to MQA in the spectrum diagram and watch the cache shrink:
 [D06 · GQA group-sharing spectrum, MHA → MQA](../../assets/diagrams/D06_gqa_spectrum.html){ .diagram }
@@ -96,6 +106,12 @@ Each doubling of r halves the cache. Quality does not fall on a straight line: t
 result is that a handful of KV heads keeps most of MHA's quality, while one head (MQA) loses more.
 So choose r by measuring quality, not by the rule.
 
+![The whole range on the toy 7B: 32 K/V heads down to 1](../../assets/excalidraw/panels/gqa/01.svg){ .xpanel }
+
+On the 40 GB card from K03, that choice decides whether one 100K-token request fits at all:
+
+![The same 100K tokens with 32, 16, 8, 4 and 1 K/V heads](../../assets/excalidraw/panels/vram_budget_a100/03.svg){ .xpanel }
+
 ### Calculate it: Llama-3-70B, 32 chats of 8K tokens
 
 Llama-3-70B (from `kv_math.MODELS`): L = 80, H<sub>q</sub> = 64, H<sub>kv</sub> = 8,
@@ -137,6 +153,8 @@ W<sub>v</sub> are 4096 × 1024, so k and v are (B, T, 8, 128). That (B, T, 8, 12
 you cache. To run a plain attention kernel you expand it to 32 heads per step ("repeat_kv"):
 (B, T, 8, 128) → (B, T, 8, 4, 128) → (B, T, 32, 128). A fused kernel skips the copy and indexes
 `kv_head = q_head // g`.
+
+![Lining up 8 stored heads with 32 query heads: copy, or index](../../assets/excalidraw/panels/gqa/04.svg){ .xpanel }
 
 Two facts follow. The cache is set by H<sub>kv</sub> alone, so MHA → GQA-8 → MQA is a straight
 line on the K03 formula. And the projection weights for K and V shrink by the same factor, so the
@@ -184,6 +202,12 @@ pre-training compute, and that GQA then gets close to MHA quality at a speed clo
 saves the most and loses the most; most open models since Llama 2 70B use GQA with 8 KV heads.
 Sharing is not free: every head in a group reads the same keys and values, so the model loses
 key/value diversity even though it keeps every query head.
+
+![What MQA loses, and who ships it](../../assets/excalidraw/panels/mqa/08.svg){ .xpanel }
+
+![From an MHA checkpoint to GQA: average each group, then train briefly](../../assets/excalidraw/panels/gqa/07.svg){ .xpanel }
+
+![Choosing the group size: quality against cache](../../assets/excalidraw/panels/gqa/08.svg){ .xpanel }
 
 ## Build it
 

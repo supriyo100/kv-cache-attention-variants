@@ -186,19 +186,35 @@
 .md-typeset figure.ie-fig .fs-stage svg { display: block; width: 100%; height: auto; max-height: 80vh; margin: 0 auto; }
 
 /* ---- Excalidraw sketches: one section of a sheet (hooks/embeds.py _panel) -------------
-   Cut by tools/excalidraw_export --panels at ~1200 px, so the hand-drawn text lands at
-   10-15 px in the column instead of 4 px in the whole poster. Never upscaled past 1:1;
-   on narrow screens it keeps at least half size and scrolls sideways.               */
+   Laid out again by tools/excalidraw_export --panels at about 744 px, the width of the
+   text column on a laptop, so its 14 px labels show at 14 px. Never upscaled. A narrow
+   screen keeps 560 px (labels at 10 px or more) and scrolls sideways inside the figure. */
 @font-face { font-family: "Virgil"; src: url("../fonts/Virgil.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "Cascadia"; src: url("../fonts/Cascadia.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "Assistant"; src: url("../fonts/Assistant-Regular.woff2") format("woff2"); font-display: swap; }
 .xd-panel .vs-plate__canvas { padding: 0.5rem; background: #ffffff; }
 .xd-panel .vs-plate__canvas svg {
-  width: 100%; max-width: calc(var(--xd-w) * 1px); min-width: calc(var(--xd-w) * 0.5px); max-height: none;
+  width: 100%; max-width: calc(var(--xd-w) * 1px); min-width: max(min(560px, var(--xd-w) * 1px), var(--xd-w) * 0.5px); max-height: none;
 }
 [data-md-color-scheme="slate"] .xd-panel .vs-plate__canvas { filter: invert(0.92) hue-rotate(180deg); }
 .md-typeset .xd-panel__sheet { margin-left: auto; font-size: 0.68rem; color: var(--ie-ink-2); }
 .xd-panel .vs-plate__bar .fs-btn { margin-left: 0.6rem; }
+.md-typeset .xd-panel { scroll-margin-top: 5.4rem; }
+.xd-panel .vs-plate__canvas { overflow-x: auto; }
+.xd-panel .vs-plate__canvas:focus-visible { outline: 2px solid var(--ie-link); outline-offset: -2px; }
+.xd-panel .vs-plate__title { flex: 1 1 9rem; min-width: 0; }
+.xd-panel__pos { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.md-typeset .xd-panel__step {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem;
+  border: 1px solid var(--ie-rule); border-radius: 5px; background: var(--ie-free); color: var(--ie-ink-2);
+}
+.md-typeset .xd-panel__step:hover { color: var(--ie-ink); background: var(--ie-paper-2); }
+.md-typeset .xd-panel__step:focus-visible { outline: 2px solid var(--ie-link); outline-offset: 1px; }
+.md-typeset .xd-panel__hint { display: none; margin: 0; padding: 0.35rem 0.8rem 0; font-size: 0.68rem; color: var(--ie-ink-2); }
+@media screen and (max-width: 38em) {
+  .md-typeset .xd-panel__hint { display: block; }
+  .md-typeset .xd-panel__step { width: 2.2rem; height: 2.2rem; }
+}
 
 /* full screen state (native :fullscreen or the overlay fallback) */
 html.fs-lock { overflow: hidden; }

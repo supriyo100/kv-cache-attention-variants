@@ -21,7 +21,9 @@ VIDEO = DOCS / "assets" / "video"
 SCENES = ROOT / "tools" / "manim"
 METRIC_CLIPS = ("metrics_timeline", "batch_tradeoff", "prefix_ttft", "batching_slots", "chunked_prefill",
                 "tpot_bytes", "spec_decode")
-NAMES = ("decode_cache", "cache_shrink", "paged_blocks", "evict_compress", *METRIC_CLIPS)
+OPENERS = {"05-mqa-gqa.md": "gqa_groups"}
+NAMES = ("decode_cache", "cache_shrink", "paged_blocks", "evict_compress", *METRIC_CLIPS, *OPENERS.values(),
+         "mqa_share")
 MAX_BYTES = 1_500_000
 VIDEO_TAG = re.compile(r"<video\b[^>]*>", re.DOTALL)
 
@@ -97,6 +99,14 @@ def test_target_pages_embed_their_animations():
         assert f"assets/video/{name}.webm" in (DOCS / "study" / "kv" / page).read_text(encoding="utf-8"), page
 
 
+@pytest.mark.parametrize("page,name", OPENERS.items())
+def test_lesson_opens_with_its_animation(page, name):
+    """Right after the opening paragraph, before the progress box and the first heading."""
+    text = (DOCS / "study" / "kv" / page).read_text(encoding="utf-8")
+    at = text.index(f"assets/video/{name}.webm")
+    assert text.index('class="lede"') < at < text.index('data-widget="progress"') < text.index("\n## ")
+
+
 @pytest.mark.parametrize("name,modules", [
     ("decode_cache", ["inference_lab.kvcache"]),
     ("cache_shrink", ["inference_lab.kv_math"]),
@@ -104,6 +114,8 @@ def test_target_pages_embed_their_animations():
     ("evict_compress", ["inference_lab.eviction", "inference_lab.kv_math", "inference_lab.quant"]),
     *[(name, ["inference_lab.metrics"]) for name in METRIC_CLIPS if name != "spec_decode"],
     ("spec_decode", ["inference_lab.specdec"]),
+    *[(name, ["inference_lab.kv_math"]) for name in OPENERS.values()],
+    ("mqa_share", ["inference_lab.transformer_basics"]),
 ])
 def test_scenes_take_their_numbers_from_inference_lab(name, modules):
     src = (SCENES / f"{name}.py").read_text(encoding="utf-8")

@@ -1,0 +1,75 @@
+/* The course bar (hooks/course_nav.py): Back, the strip of lessons, the lesson list, Next.
+   It stays under the site header while the page scrolls. Colours come from ie.css tokens. */
+:root { --cb-h: 48px; }
+
+.md-typeset .course-bar {
+  position: sticky; top: 2.4rem; z-index: 2;
+  display: flex; align-items: center; gap: 0.6rem;
+  min-height: var(--cb-h); margin: 0 0 0.9rem;
+  background: var(--md-default-bg-color); border-bottom: 1px solid var(--ie-rule);
+  font: 600 0.7rem/1.2 var(--ie-font-ui); color: var(--ie-ink-2);
+}
+/* The header hides the tabs row on scroll, so 2.4rem is its height at every width. */
+
+.md-typeset .cb-go {
+  display: inline-flex; align-items: center; gap: 0.35rem; flex: none;
+  min-height: 44px; padding: 0 0.6rem; border-radius: 4px; color: var(--ie-ink); white-space: nowrap;
+}
+.md-typeset .cb-go--next { background: var(--ie-ink); color: var(--md-default-bg-color); min-height: 36px; margin-left: auto; }
+.md-typeset .cb-go--back { padding-left: 0; }
+.md-typeset .cb-go--back:hover { color: var(--ie-link); }
+.md-typeset .cb-go--next:hover { background: var(--ie-link); color: var(--md-default-bg-color); }
+.cb-word { font-weight: 500; }
+.cb-gap--next { margin-left: auto; }
+
+/* Material sets display and margins on every list in the text, so these selectors have to outrank it. */
+.md-typeset .course-bar ol.cb-strip { display: flex; flex: 1 1 auto; max-width: 30rem; margin: 0; padding: 0; list-style: none; }
+.md-typeset .course-bar .cb-strip li { flex: 1 1 0; min-width: 0; margin: 0; }
+.md-typeset .course-bar .cb-strip li.cb-first:not(:first-child) { margin-left: 0.45rem; }
+.md-typeset .cb-strip a { display: flex; align-items: center; min-height: 44px; padding: 0 1px; }
+.md-typeset .cb-strip i { flex: 1; height: 0.62rem; border: 1px solid var(--ie-ink-2); background: var(--ie-free); }
+.md-typeset .cb-strip a.is-done i { background: var(--ie-compute); border-color: var(--ie-compute); }
+.md-typeset .cb-strip a:hover i { background: var(--ie-memory-bg); border-color: var(--ie-memory); }
+.md-typeset .cb-strip a[aria-current] i { height: 1.1rem; background: var(--ie-memory); border-color: var(--ie-memory); }
+
+.md-typeset .cb-menu {
+  position: relative; flex: none; margin: 0; padding: 0; border: 0; box-shadow: none; background: none;
+  font-size: inherit; overflow: visible;
+}
+.md-typeset .cb-menu > summary {
+  display: flex; align-items: center; gap: 0.3rem; min-height: 44px; margin: 0; padding: 0 0.4rem; border: 0;
+  background: none; cursor: pointer; white-space: nowrap; list-style: none; color: var(--ie-ink);
+}
+.md-typeset .cb-menu > summary::-webkit-details-marker, .md-typeset .cb-menu > summary::before { display: none; }
+.md-typeset .cb-menu > summary::after {
+  position: static; width: 0; height: 0; mask-image: none; -webkit-mask-image: none; transform: none; content: "";
+  background: none; border: 4px solid transparent; border-top: 5px solid currentColor; margin-top: 4px;
+}
+.md-typeset .course-bar .cb-menu > ol {
+  position: absolute; right: 0; top: 100%; width: min(22rem, 90vw); max-height: 70vh; overflow-y: auto;
+  margin: 0; padding: 0.3rem; list-style: none; background: var(--md-default-bg-color);
+  border: 1px solid var(--ie-rule); border-radius: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.md-typeset .course-bar .cb-menu > ol li { margin: 0; }
+.md-typeset .course-bar .cb-menu > ol li.cb-first:not(:first-child) { border-top: 1px solid var(--ie-rule); }
+.md-typeset .cb-menu > ol a { display: flex; gap: 0.6rem; align-items: center; min-height: 44px; padding: 0.2rem 0.5rem; font-weight: 500; color: var(--ie-ink); }
+.md-typeset .cb-menu > ol b { flex: none; min-width: 2.6rem; font-family: var(--ie-font-mono); font-weight: 500; color: var(--ie-ink-2); }
+.md-typeset .cb-menu > ol a:hover { background: var(--ie-paper-2); }
+.md-typeset .cb-menu > ol a[aria-current] { background: var(--ie-memory-bg); }
+.md-typeset .cb-menu > ol a.is-done::after { content: "✓"; margin-left: auto; color: var(--ie-compute); }
+
+.course-bar :is(a, summary):focus-visible { outline: 2px solid var(--ie-link); outline-offset: -2px; }
+
+/* Anchors must land below the header and the bar. */
+.course-bar ~ * :target, .course-bar ~ :target, .course-bar ~ :is(h1, h2, h3, h4, figure) { scroll-margin-top: calc(2.4rem + var(--cb-h) + 0.8rem); }
+
+/* Phones: the strip gives way to the lesson list; Back and Next stay. */
+@media (max-width: 44.9375em) {
+  .md-typeset .course-bar ol.cb-strip { display: none; }
+  .md-typeset .course-bar { justify-content: space-between; gap: 0.2rem; }
+  .md-typeset .cb-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .md-typeset .cb-go--next { margin-left: 0; min-height: 44px; }
+  .md-typeset .cb-menu { position: static; }
+  .md-typeset .course-bar .cb-menu > ol { left: 0; right: 0; width: auto; }
+}
+@media print { .course-bar { display: none; } }

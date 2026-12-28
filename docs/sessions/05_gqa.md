@@ -122,7 +122,7 @@ groups `[1, 2, 4, 8, 16]`) and rerun — the reduction factor between adjacent
 group counts is always exactly 2x when group counts double.
 
 
-## Worked example: $H_{kv} = H_Q / 4$
+## Worked example: H<sub>kv</sub> = H<sub>Q</sub> / 4 {#worked-example-h_kv-h_q-4}
 
 Llama-3-8B uses exactly this setting: $H_Q = 32$ query heads share $H_{kv} = 8$ K/V heads, so
 every group of $g = H_Q / H_{kv} = 4$ query heads reads the same cached K and V.

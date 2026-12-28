@@ -24,8 +24,8 @@
   const today = () => new Date().toISOString().slice(0, 10);
   const url = (page) => ROOT + page.replace(/\.md$/, ".html");
   const here = (u) => new URL(u, location.href).pathname.replace(/index\.html$/, "");
-  // A link to the page already open (K00 lives on the hub) would only reload it; jump to that
-  // module's checkpoint instead, which every module page mounts.
+  // A link to the page already open would only reload it; jump to that module's checkpoint
+  // instead, which every module page mounts.
   const samePage = (page) => here(url(page)) === here(location.href);
   const href = (page, id) => (id && samePage(page) ? "#ie-check-" + id : url(page));
   // The theme's instant navigation swallows same-page hash clicks, so scroll by hand.
@@ -147,7 +147,14 @@
   }
 
   const KINDS = { curriculum: curriculumMap, progress: progressBox, checkpoint };
+  // The course bar (hooks/course_nav.py) is plain HTML; saved progress only marks finished lessons.
+  function markBar() {
+    const p = load();
+    document.querySelectorAll(".course-bar a[data-module]").forEach((a) => a.classList.toggle("is-done", Boolean(p.done[a.dataset.module])));
+  }
+  document.addEventListener("ie-progress", markBar);
   function mount() {
+    markBar();
     const nodes = [...document.querySelectorAll("[data-widget]")].filter((n) => KINDS[n.dataset.widget] && !n.dataset.mounted);
     if (!nodes.length) return;
     nodes.forEach((n) => { n.dataset.mounted = "1"; });

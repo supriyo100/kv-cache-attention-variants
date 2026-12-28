@@ -1,0 +1,128 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "The idea and the numbers",
+    "width": 724.1993749999999,
+    "height": 490,
+    "minFont": 17,
+    "labels": 3
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "What is cached: 576 numbers instead of 32,768",
+    "width": 736.8281249999998,
+    "height": 379,
+    "minFont": 17,
+    "labels": 5
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "Full dataflow for one token (every matrix shape, out × in)",
+    "width": 722.5415649414062,
+    "height": 2915.95,
+    "minFont": 16,
+    "labels": 28
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "The absorption trick (why decode never builds K, V)",
+    "width": 720,
+    "height": 730.375,
+    "minFont": 14,
+    "labels": 14
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "Why RoPE breaks absorption → decoupled RoPE",
+    "width": 720,
+    "height": 643,
+    "minFont": 14,
+    "labels": 13
+  },
+  {
+    "n": "06",
+    "file": "06.svg",
+    "title": "Cache comparison per token per layer (n_h = 128, d_h = 128, 2 B/elem)",
+    "width": 731.6328124999998,
+    "height": 840,
+    "minFont": 16,
+    "labels": 47
+  },
+  {
+    "n": "07",
+    "file": "07.svg",
+    "title": "Prefill (decompress) vs decode (absorbed) — compute trade-off",
+    "width": 738.1153017241378,
+    "height": 937.25,
+    "minFont": 16,
+    "labels": 22
+  },
+  {
+    "n": "08",
+    "file": "08.svg",
+    "title": "MLA vs GQA: compression vs sharing",
+    "width": 720,
+    "height": 891.75,
+    "minFont": 14,
+    "labels": 26
+  },
+  {
+    "n": "09",
+    "file": "09.svg",
+    "title": "Retrofit: MHA → MLA",
+    "width": 720,
+    "height": 736.25,
+    "minFont": 16,
+    "labels": 8
+  },
+  {
+    "n": "10",
+    "file": "10.svg",
+    "title": "Cheat-sheet",
+    "width": 753.671875,
+    "height": 340,
+    "minFont": 14,
+    "labels": 2
+  },
+  {
+    "n": "11",
+    "file": "11.svg",
+    "title": "Step by step: compress → latent → decompress (one token's K/V journey)",
+    "width": 750.178710681144,
+    "height": 3538.25,
+    "minFont": 15,
+    "labels": 62
+  },
+  {
+    "n": "12",
+    "file": "12.svg",
+    "title": "Toy example with real numbers: absorbed decode = naive decompression",
+    "width": 720,
+    "height": 1024,
+    "minFont": 16,
+    "labels": 6
+  },
+  {
+    "n": "13",
+    "file": "13.svg",
+    "title": "Myths vs reality",
+    "width": 736.4849151611326,
+    "height": 560,
+    "minFont": 16,
+    "labels": 12
+  },
+  {
+    "n": "14",
+    "file": "14.svg",
+    "title": "TransMLA: convert a trained GQA model (H_kv = H_Q / 4) into MLA",
+    "width": 739.9410156250001,
+    "height": 1532.75,
+    "minFont": 16,
+    "labels": 39
+  }
+]

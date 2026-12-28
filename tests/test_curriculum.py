@@ -52,7 +52,7 @@ def test_prereqs_point_backwards():
 
 def test_fields_are_sane():
     for m in MODULES:
-        assert m["kind"] in {"hub", "module"}
+        assert m["kind"] in {"primer", "module"}
         assert m["status"] in {"planned", "published"}
         assert 10 <= m["minutes"] <= 90
         assert 2 <= len(m["objectives"]) <= 5
@@ -62,8 +62,8 @@ def test_fields_are_sane():
 def test_published_pages_exist_mount_widgets_and_are_in_nav():
     for m in PUBLISHED:
         text = (DOCS / m["page"]).read_text(encoding="utf-8")
-        assert f'data-widget="progress" data-module="{m["id"]}"' in text or m["kind"] == "hub"
-        assert f'data-widget="checkpoint" data-module="{m["id"]}"' in text or m["kind"] == "hub"
+        assert f'data-widget="progress" data-module="{m["id"]}"' in text
+        assert f'data-widget="checkpoint" data-module="{m["id"]}"' in text
         assert m["page"] in NAV, f"{m['page']} missing from mkdocs.yml nav"
 
 
@@ -92,10 +92,21 @@ def test_sota_links_resolve_for_published_modules():
             assert (DOCS / link.split("#")[0]).exists(), f"{m['id']} → {link}"
 
 
-def test_hub_is_published_and_mounts_the_map():
-    hub = next(m for m in MODULES if m["kind"] == "hub")
-    assert hub["status"] == "published"
-    assert 'data-widget="curriculum"' in (DOCS / hub["page"]).read_text(encoding="utf-8")
+def test_k00_is_the_primer_not_the_hub():
+    # "Continue: K00" on the map must open a lesson, not the page the map is on.
+    k00 = MODULES[0]
+    assert (k00["id"], k00["kind"], k00["status"]) == ("K00", "primer", "published")
+    assert k00["page"] == "study/kv/00-attention-and-transformers.md"
+    hub = (DOCS / "study/kv/index.md").read_text(encoding="utf-8")
+    assert 'data-widget="curriculum"' in hub
+    assert "data-module=" not in hub
+
+
+def test_nav_follows_the_course_order_with_metrics_after_k04():
+    pages = re.findall(r"study/kv/[\w\-]+\.md", NAV[NAV.index("nav:"):])
+    want = [m["page"] for m in MODULES]
+    want.insert(5, "study/kv/metrics.md")
+    assert pages[: len(want) + 1] == ["study/kv/index.md", *want]
 
 
 def test_progress_scripts_are_registered_in_order():
@@ -121,9 +132,16 @@ def test_sota_direction_pages_use_the_paper_card_format():
             assert re.search(r"\{#[a-z0-9-]+\}", title), f"{name} / {title}: needs an explicit anchor"
 
 
-def test_hub_can_be_completed_on_its_own_page():
-    # The map's "Continue" and K00 tile point at the hub itself; without a checkpoint there,
-    # K00 can never be marked done and every other module stays "prerequisites open".
-    hub = next(m for m in MODULES if m["kind"] == "hub")
-    text = (DOCS / hub["page"]).read_text(encoding="utf-8")
-    assert f'data-widget="checkpoint" data-module="{hub["id"]}"' in text
+def test_inline_svg_links_use_xlink():
+    # The theme's instant navigation runs `el.href = el.href` on every relative [href]. An SVG <a>
+    # has a read-only href, so that throws and stops the theme's script on the page.
+    for page in DOCS.rglob("*.md"):
+        for svg in re.findall(r"<svg\b.*?</svg>", page.read_text(encoding="utf-8"), flags=re.DOTALL):
+            assert not re.search(r"<a\b[^>]*\shref=", svg), page
+
+
+def test_headings_have_no_raw_math():
+    # The contents list is plain text, so $W_{UK}$ in a heading shows up there as raw code.
+    for page in DOCS.rglob("*.md"):
+        for line in page.read_text(encoding="utf-8").splitlines():
+            assert not re.match(r"#{2,4} .*\$", line), (page, line)

@@ -44,6 +44,11 @@
   </script>
 {% endblock %}
 
+{% block content %}
+  {% if course_bar %}{{ course_bar }}{% endif %}
+  {{ super() }}
+{% endblock %}
+
 {% block footer %}
   <div class="ie-footer-note md-typeset">
     <p>

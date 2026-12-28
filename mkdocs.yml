@@ -19,6 +19,7 @@ use_directory_urls: false
 
 hooks:
   - hooks/embeds.py
+  - hooks/course_nav.py
 
 theme:
   name: material
@@ -99,6 +100,7 @@ extra_css:
   - assets/stylesheets/ie.css
   - assets/stylesheets/story.css
   - assets/stylesheets/progress.css
+  - assets/stylesheets/course-nav.css
 
 extra_javascript:
   - assets/javascripts/mathjax.js
@@ -116,13 +118,13 @@ nav:
   - Home: index.md
   - "Part 1: KV cache course":
       - study/kv/index.md
-      - "Before you start: attention and transformers": study/kv/00-attention-and-transformers.md
-      - "Speed metrics in motion: TTFT, TPOT and more": study/kv/metrics.md
       - "Level 0 · Why a cache exists":
+          - "K00 · Attention and the transformer": study/kv/00-attention-and-transformers.md
           - "K01 · Decoding without a cache": study/kv/01-decoding-without-a-cache.md
           - "K02 · Build a KV cache": study/kv/02-build-a-kv-cache.md
           - "K03 · How big is the cache?": study/kv/03-kv-memory-math.md
           - "K04 · Why decode is memory-bound": study/kv/04-why-decode-is-memory-bound.md
+          - "Speed metrics in motion: TTFT, TPOT and more": study/kv/metrics.md
       - "Level 1 · Shrink what each token leaves behind":
           - "K05 · Share heads: MQA and GQA": study/kv/05-mqa-gqa.md
           - "K06 · Compress: Multi-head Latent Attention": study/kv/06-mla.md

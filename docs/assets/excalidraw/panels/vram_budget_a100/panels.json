@@ -1,0 +1,65 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "Where 40 GB goes (7B FP16 model, GQA-8, 100K context, B=1)",
+    "width": 735.9999999999999,
+    "height": 875.5,
+    "minFont": 14,
+    "labels": 24
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "Weights first: parameters x bytes -> does the model even fit?",
+    "width": 726.474999999999,
+    "height": 585.5,
+    "minFont": 14,
+    "labels": 26
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "MHA vs GQA vs MQA at 100K context: the same 14 GB model, stacked",
+    "width": 740,
+    "height": 986,
+    "minFont": 14,
+    "labels": 46
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "Batch makes the budget vanish: GQA-8, 100K context, KV only",
+    "width": 733.7406249999995,
+    "height": 665,
+    "minFont": 14,
+    "labels": 13
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "The max-batch formula and how context length divides it",
+    "width": 740,
+    "height": 972.25,
+    "minFont": 15,
+    "labels": 44
+  },
+  {
+    "n": "06",
+    "file": "06.svg",
+    "title": "Capacity vs bandwidth vs compute: three different A100 limits",
+    "width": 728.6969489020271,
+    "height": 866,
+    "minFont": 15,
+    "labels": 9
+  },
+  {
+    "n": "07",
+    "file": "07.svg",
+    "title": "Optimisation order for a real A100 deployment",
+    "width": 730.8220132743363,
+    "height": 872,
+    "minFont": 16,
+    "labels": 8
+  }
+]

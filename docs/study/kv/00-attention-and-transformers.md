@@ -1,21 +1,23 @@
 ---
-title: "Foundations · How attention and the transformer work"
+title: "K00 · How attention and the transformer work"
 description: >-
   The background Part 1 assumes: what a transformer does with a row of tokens, how queries, keys
   and values turn into attention weights (worked by hand), what the block around attention does,
   and exactly why the keys and values can be cached.
 ---
 
-# How attention and the transformer work
+# K00 · How attention and the transformer work
 
 <p class="lede">Part 1 is about one data structure, the KV cache. To see why it exists you need a clear picture of the machine that produces it: a stack of identical blocks that let tokens read from each other, then think on their own. This page builds that picture, from a 60-second sketch to a hand-worked attention example, then shows exactly where the keys and values come from.</p>
 
 !!! info "Where this page fits"
     Read it before [K01](01-decoding-without-a-cache.md) if "query, key, value" or "residual
-    stream" are new words, and skim it if they are not. It is a foundations page based on the
-    accompanying visual explainer [Transformers Explained](../../papers/transformers-explained.html):
-    it has no progress tick, and the map on the [Part 1 hub](index.md) does not count it. Every term is
-    also in the [Glossary](glossary.md). About 40 minutes.
+    stream" are new words. If they are not, tick the objectives, mark it complete at the end and
+    go on. It is based on the accompanying visual explainer
+    [Transformers Explained](../../papers/transformers-explained.html), and every term is also in
+    the [Glossary](glossary.md).
+
+<div data-widget="progress" data-module="K00"></div>
 
 ## The 60-second picture
 
@@ -495,6 +497,8 @@ The hand-sized functions behind the worked example are in
   Storing the keys and values is the KV cache, and it is exact.
 - The cache costs 2 × L × H<sub>kv</sub> × d<sub>h</sub> × bytes per token. Every module in Part 1
   is about paying, shrinking or moving that bill.
+
+<div data-widget="checkpoint" data-module="K00"></div>
 
 ## Go deeper
 

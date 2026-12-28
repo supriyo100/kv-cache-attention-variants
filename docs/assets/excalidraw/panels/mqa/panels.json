@@ -1,0 +1,83 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "Head wiring: who reads which K/V?",
+    "width": 727.9035971223019,
+    "height": 1307.5,
+    "minFont": 15,
+    "labels": 29
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "Projection shapes (Llama-style width: d_model = 4096, H_q = 32, d_h = 128)",
+    "width": 737.9250000000001,
+    "height": 1149.5,
+    "minFont": 14,
+    "labels": 21
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "One decode step through an MQA layer (B = batch, T = tokens now in cache)",
+    "width": 756.2281250000001,
+    "height": 998.25,
+    "minFont": 14,
+    "labels": 19
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "Per-head math: O_i = softmax(Q_i K^T / sqrt(d_h)) V - same K, V for every head i",
+    "width": 740.1993750000001,
+    "height": 881.25,
+    "minFont": 15,
+    "labels": 16
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "In code: broadcast / expand over the head dimension",
+    "width": 738.78125,
+    "height": 843.75,
+    "minFont": 13,
+    "labels": 7
+  },
+  {
+    "n": "06",
+    "file": "06.svg",
+    "title": "KV-cache memory math: M_KV = 2 . L . B . T . H_kv . d_h . S",
+    "width": 740,
+    "height": 1324.5,
+    "minFont": 16,
+    "labels": 26
+  },
+  {
+    "n": "07",
+    "file": "07.svg",
+    "title": "Decode attention arithmetic intensity: AI = H_q / H_kv",
+    "width": 739.7999999999996,
+    "height": 959.5,
+    "minFont": 14,
+    "labels": 10
+  },
+  {
+    "n": "08",
+    "file": "08.svg",
+    "title": "What is lost (K/V diversity), what it costs (quality), who uses it",
+    "width": 720,
+    "height": 1055,
+    "minFont": 15,
+    "labels": 17
+  },
+  {
+    "n": "09",
+    "file": "09.svg",
+    "title": "Take-aways",
+    "width": 720,
+    "height": 366,
+    "minFont": 16,
+    "labels": 2
+  }
+]

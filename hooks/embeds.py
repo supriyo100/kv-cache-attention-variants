@@ -112,29 +112,51 @@ def _excalidraw(m: re.Match[str], src_dir: Path) -> str:
     )
 
 
-def _panel(m: re.Match[str], src_dir: Path) -> str:
-    """Inline one Excalidraw section so it scales with the column and uses the site's fonts."""
+def _panel(m: re.Match[str], src_dir: Path, on_page: frozenset[tuple[str, str]] = frozenset()) -> str:
+    """Inline one Excalidraw section so it scales with the column and uses the site's fonts.
+
+    ``on_page`` holds the (sheet, number) of every sketch on the page: Back and Next jump to a
+    neighbour that is on the page and open the image of one that is not.
+    """
     caption, svg, name, n = html.escape(m[1]), m[2], m[3], m[4]
     path = src_dir / svg
     if not path.is_file():
         return m[0]
     markup = path.read_text(encoding="utf-8")
-    markup = re.sub(r'<style class="style-fonts">.*?</style>', "", markup, flags=re.S)  # fonts: story.css
-    markup = re.sub(r"<!--.*?-->", "", markup, flags=re.S)
+    markup = re.sub(r'<style class="style-fonts">.*?</style>', "", markup, flags=re.DOTALL)  # fonts: story.css
+    markup = re.sub(r"<!--.*?-->", "", markup, flags=re.DOTALL)
     vb = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', markup)
     width = float(vb[1]) if vb else 1200.0
     markup = re.sub(r'<svg([^>]*?) width="[\d.]+" height="[\d.]+"',
                     rf'<svg\1 role="img" aria-label="{caption}"', markup, count=1).strip()
     sheet = posixpath.dirname(posixpath.dirname(posixpath.dirname(svg)))
     viewer = f"{posixpath.dirname(sheet)}/viewer/excalidraw.html?file={name}"
+    index = path.parent / "panels.json"
+    panels = json.loads(index.read_text(encoding="utf-8")) if index.is_file() else []
+
+    def step(offset: int, label: str, arrow: str) -> str:
+        k = int(n) - 1 + offset
+        if not 0 <= k < len(panels):
+            return ""
+        other = Path(panels[k]["file"]).stem
+        title = html.escape(f"{label} sketch: {panels[k]['title']}", quote=True)
+        here = (name, other) in on_page
+        href = f"#sketch-{name}-{other}" if here else f"{posixpath.dirname(svg)}/{panels[k]['file']}"
+        new_tab = "" if here else ' target="_blank" rel="noopener"'
+        return f'<a class="xd-panel__step" href="{href}"{new_tab} title="{title}" aria-label="{title}">{arrow}</a>'
+
+    count = f" of {len(panels)}" if panels else ""
     return (
         f'\n<figure class="vs-plate xd-panel" id="sketch-{name}-{n}" style="--xd-w: {width:.0f}">\n'
-        f'<div class="vs-plate__bar"><span class="vs-plate__no">Sketch §{int(n)}</span>'
+        f'<div class="vs-plate__bar"><span class="xd-panel__pos">{step(-1, "Previous", "←")}'
+        f'<span class="vs-plate__no">Sketch {int(n)}{count}</span>{step(1, "Next", "→")}</span>'
         f'<span class="vs-plate__title">{caption}</span>'
         f'<a class="xd-panel__sheet" href="{viewer}" target="_blank" rel="noopener"'
         ' title="The whole hand-drawn sheet in the Excalidraw viewer">Full sheet</a>'
-        f'<a class="vs-plate__open" href="{svg}" target="_blank" rel="noopener" title="Open this sketch on its own">↗</a></div>\n'
-        f'<div class="vs-plate__canvas">{markup}</div>\n'
+        f'<a class="vs-plate__open" href="{svg}" target="_blank" rel="noopener" title="Open this sketch on its own"'
+        ' aria-label="Open this sketch on its own">↗</a></div>\n'
+        '<p class="xd-panel__hint">Swipe sideways to see the whole sketch.</p>\n'
+        f'<div class="vs-plate__canvas" tabindex="0" role="group" aria-label="Sketch: {caption}">{markup}</div>\n'
         "</figure>\n"
     )
 
@@ -167,25 +189,12 @@ def _diagram(m: re.Match[str]) -> str:
     )
 
 
-STEPS = 12
-
-
-def _step_header(meta: dict) -> str:
-    """Block-strip progress marker for pages of the core path (front matter ``step``/``layer``)."""
-    n = int(meta["step"])
-    cells = "".join(f'<i class="{"on" if i < n else ""}"></i>' for i in range(STEPS))
-    layer = html.escape(str(meta.get("layer", "")))
-    label = f"Step {n} of {STEPS}" + (f", {layer}" if layer else "")
-    return f'<div class="ie-step"><span class="ie-strip" aria-hidden="true">{cells}</span>{label}</div>\n\n'
-
-
 def on_page_markdown(markdown: str, page=None, **kwargs) -> str:
     src_dir = Path(page.file.abs_src_path).parent if page is not None and page.file.abs_src_path else Path(".")
     counter = [0]
     markdown = EXCALIDRAW.sub(lambda m: _excalidraw(m, src_dir), markdown)
-    markdown = PANEL.sub(lambda m: _panel(m, src_dir), markdown)
+    on_page = frozenset((m[3], m[4]) for m in PANEL.finditer(markdown))
+    markdown = PANEL.sub(lambda m: _panel(m, src_dir, on_page), markdown)
     markdown = PLATE.sub(lambda m: _plate(m, src_dir, counter), markdown)
     markdown = DIAGRAM.sub(_diagram, markdown)
-    if page is not None and "step" in page.meta:
-        markdown = _step_header(page.meta) + markdown
     return markdown
