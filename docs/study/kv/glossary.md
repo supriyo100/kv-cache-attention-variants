@@ -120,7 +120,7 @@ FP16, BF16, FP8
 TTFT
 :   Time to first token, from the request's arrival: queue wait plus prefill. The first token
     comes from the prefill's last logits, not from a decode step.
-    [K04](04-why-decode-is-memory-bound.md#the-question)
+    [K04](04-why-decode-is-memory-bound.md#the-question) Animated in [Speed metrics in motion](metrics.md).
 
 TPOT, ITL
 :   Time per output token, the gap between tokens after the first. ITL, inter-token latency, is

@@ -11,8 +11,8 @@ description: >-
     The sessions in this section, the `src/kv_cache_variants` package, `teaching_notebooks/` and
     the D01–D12 diagrams come from
     [sourangshupal/kv-cache-attention-variants](https://github.com/sourangshupal/kv-cache-attention-variants).
-    This fork adds Excalidraw drawings next to the text they explain. The original path of this
-    site starts at [The path of one request](../path/index.md).
+    This fork adds Excalidraw drawings next to the text they explain. This site's own
+    course starts at [Part 1 · The KV cache](../study/kv/index.md).
 
 The course builds the story from naive decoding to PagedAttention, one idea at a time, with
 every attention variant implemented as a PyTorch module.

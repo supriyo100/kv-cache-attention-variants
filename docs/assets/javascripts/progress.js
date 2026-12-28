@@ -128,6 +128,7 @@
       const p = load();
       const n = (p.objectives[id] || []).filter(Boolean).length;
       const done = Boolean(p.done[id]);
+      const after = c.modules[c.modules.indexOf(m) + 1]; // next in the story, whatever is ticked
       const next = P.nextModule(c, p);
       root.id = "ie-check-" + id;
       root.replaceChildren(el("div", { class: "ie-prog ie-ui ie-check" }, [
@@ -135,8 +136,12 @@
         el("button", { type: "button", class: "md-button" + (done ? "" : " md-button--primary"),
           text: done ? `Completed ${p.done[id]} · undo` : `Mark ${m.id} complete`,
           onclick: () => save(P.setDone(load(), id, !done, today())) }),
-        done && next ? el("a", { class: "md-button", href: href(next.page, next.id), text: `Next: ${next.id} · ${next.title}` }) : el("span"),
+        done && next && next !== after ? el("a", { class: "md-button", href: href(next.page, next.id), text: `Continue: ${next.id} · ${next.title}` }) : el("span"),
         samePage("study/kv/index.md") ? el("span") : el("a", { class: "ie-check__map", href: url("study/kv/index.md"), text: "See the whole map" }),
+        m.bridge && after ? el("div", { class: "ie-bridge" }, [
+          el("p", { text: m.bridge }),
+          el("a", { href: href(after.page, after.id), text: `Next: ${after.id} · ${after.title}` }),
+        ]) : el("span"),
       ]));
     });
   }

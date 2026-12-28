@@ -76,6 +76,7 @@ class Result:
     preemptions: int
     mean_batch: float
     iterations: int
+    requests: list[Req] = field(default_factory=list, repr=False)  # with token_times
 
 
 def _pct(xs: list[float], p: float) -> float:
@@ -255,4 +256,4 @@ def simulate(trace: list[Req], policy: str = "chunked", model: kv_math.ModelShap
     start = min(r.arrival for r in reqs)
     return Result(policy, now - start, total_out / (now - start), sum(ttft) / len(ttft),
                   _pct(ttft, 0.99), sum(tpot) / len(tpot), _pct(itl, 0.99), preempt,
-                  batch_sum / max(1, iters), iters)
+                  batch_sum / max(1, iters), iters, reqs)

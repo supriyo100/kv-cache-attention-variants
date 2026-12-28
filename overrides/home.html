@@ -1,18 +1,38 @@
 {% extends "main.html" %}
 
-{% set steps = [
-  ("path/01-the-request.html", "The request", "What happens between “send” and the first token, and which clock each metric reads."),
-  ("path/02-prefill-and-decode.html", "Prefill and decode", "Two workloads in one model: one is compute-bound, the other waits on memory."),
-  ("path/03-attention-cost.html", "What attention costs", "FLOPs and bytes of softmax(QKᵀ/√d)V, and which tensor grows as T²."),
-  ("path/04-kv-cache.html", "The KV cache", "Why K and V are cached, the memory equation, and how fast it fills a GPU."),
-  ("path/05-attention-variants.html", "MHA, MQA, GQA, MLA", "Four ways to shrink what each token leaves behind, including MLA’s absorbed projections."),
-  ("path/06-fragmentation.html", "Fragmentation", "Reservation, internal and external waste: free memory you cannot use."),
-  ("path/07-paged-kv.html", "Paged KV", "Block tables let a contiguous sequence live in scattered GPU memory."),
-  ("path/08-prefix-sharing.html", "Prefix sharing", "One copy of a shared prompt, reference counts, copy-on-write, radix trees."),
-  ("path/09-scheduling.html", "Scheduling", "Which requests run this iteration, and what happens when blocks run out."),
-  ("path/10-flashattention.html", "FlashAttention", "Tiling and the online softmax: exact attention without the T×T matrix."),
-  ("path/11-long-context.html", "Long context", "At 128K tokens six things break; each fix addresses a different one."),
-  ("path/12-scaling-out.html", "Scaling out", "Quantization, speculative decoding, parallelism and prefill/decode disaggregation."),
+{# The home page tells Part 1 as six turns. `kib` is KV per token on the GPU for one running example,
+   a Llama-3-8B-shaped model; tests/test_home_story.py recomputes every figure below. #}
+{% set levels = [
+  {"title": "Why a cache exists", "href": "study/kv/01-decoding-without-a-cache.html",
+   "problem": "A model writes one token at a time. If it remembers nothing, it redoes the work for every earlier token at every step.",
+   "answer": "Store each token’s keys and values once. For 1,000 tokens in and 1,000 out, that is about 750 times fewer to compute. The price is memory.",
+   "kib": 512, "note": " if every attention head keeps its own copy",
+   "modules": [("K01", "Decoding without a cache", "01-decoding-without-a-cache"), ("K02", "Build a KV cache", "02-build-a-kv-cache"), ("K03", "How big is it?", "03-kv-memory-math"), ("K04", "Why decode is memory-bound", "04-why-decode-is-memory-bound")]},
+  {"title": "Shrink what each token leaves behind", "href": "study/kv/05-mqa-gqa.html",
+   "problem": "At that size, a 128K-token conversation needs 64 GiB of cache, most of an 80 GB GPU before the weights.",
+   "answer": "Change the model so it stores less. Let heads share keys and values, compress them, or keep fewer layers and tokens.",
+   "kib": 128, "note": " with four query heads sharing each key/value head",
+   "modules": [("K05", "Share heads: MQA and GQA", "05-mqa-gqa"), ("K06", "Compress: MLA", "06-mla"), ("K07", "Layers and windows", "07-layers-and-windows"), ("K08", "A state instead of a cache", "08-state-instead-of-cache")]},
+  {"title": "Manage the cache in GPU memory", "href": "study/kv/09-fragmentation-and-paging.html",
+   "problem": "Smaller tokens still waste space when each request reserves room for the longest answer it might give.",
+   "answer": "Hand out memory in small blocks as tokens arrive, share blocks between requests with the same prompt, and schedule by free blocks.",
+   "kib": 128, "note": ", as before, but 3.6 times more requests fit in the course’s example",
+   "modules": [("K09", "Paged KV", "09-fragmentation-and-paging"), ("K10", "Prefix caching", "10-prefix-caching"), ("K11", "When blocks run out", "11-cache-pressure")]},
+  {"title": "Make the cache smaller, at a price", "href": "study/kv/12-eviction.html",
+   "problem": "Nothing is wasted now, and the cache still doesn’t fit.",
+   "answer": "Give up some precision, or some tokens. These methods can change the model’s answers, so they come after the lossless ones and need testing.",
+   "kib": 64, "note": " with 8-bit keys and values",
+   "modules": [("K12", "Evict and select tokens", "12-eviction"), ("K13", "Quantize the cache", "13-quantization"), ("K14", "Low rank and merging", "14-low-rank-and-merging")]},
+  {"title": "Go beyond one GPU’s memory", "href": "study/kv/15-offloading-and-tiers.html",
+   "problem": "Conversations pause and come back. Holding every idle cache on the GPU is expensive, and so is computing it again.",
+   "answer": "Move it to CPU memory, disk or another machine. Loading beats recomputing only when the link is fast enough, and you can calculate where that line is.",
+   "kib": 0, "note": " for a conversation that is waiting: its cache sits in slower memory",
+   "modules": [("K15", "Offloading and memory tiers", "15-offloading-and-tiers"), ("K16", "KV across machines", "16-kv-across-machines")]},
+  {"title": "Run it in production", "href": "study/kv/17-choosing-a-strategy.html",
+   "problem": "You know every tool. Using all of them at once is how systems become slow and hard to debug.",
+   "answer": "Pick the few your workload needs, watch the metrics that warn you early, and practise on three real kinds of incident.",
+   "kib": None, "note": "",
+   "modules": [("K17", "Choosing a strategy", "17-choosing-a-strategy"), ("K18", "Production runbook", "18-production-runbook")]},
 ] %}
 
 {% block tabs %}
@@ -20,18 +40,16 @@
   <section class="ie-hero" aria-labelledby="ie-hero-title">
     <div class="ie-hero__inner">
       <div class="ie-hero__text">
-        <h1 id="ie-hero-title">Inference engineering, from tokens to GPU systems</h1>
+        <h1 id="ie-hero-title">The KV cache, from first principles to production</h1>
         <p class="ie-hero__lede">
-          A large model answers one token at a time, and every token re-reads everything the
-          model has seen. Serving it well is a memory problem first: where each byte of the
-          KV cache lives, who shares it, when it moves, and what the GPU waits on.
-          This notebook works through it one step at a time, with the derivation, a diagram,
-          tested code and the trade-offs for each idea.
+          A language model writes one token at a time, and every new token looks back at all the
+          earlier ones. The KV cache is how it remembers them. Managing that memory decides how
+          fast a model answers and how many people it can serve. Learn it here as one story,
+          with diagrams, worked numbers and tested code.
         </p>
         <p class="ie-hero__actions">
-          <a class="md-button md-button--primary" href="study/kv/index.html">Start Part 1: the KV cache</a>
-          <a class="md-button" href="path/index.html">Preview Part 2</a>
-          <a class="md-button" href="lab/tools.html">Open the calculators</a>
+          <a class="md-button md-button--primary" href="study/kv/index.html">Start the course</a>
+          <a class="md-button" href="study/kv/00-attention-and-transformers.html">New to transformers? Read this first</a>
         </p>
       </div>
       <figure class="ie-hero__figure">
@@ -41,7 +59,7 @@
         </div>
         <figcaption>
           One request's KV cache is contiguous to the model (top) and scattered in GPU memory
-          (bottom). The block table between them is <a href="path/07-paged-kv.html">step 7</a>.
+          (bottom). The block table between them is explained in <a href="study/kv/09-fragmentation-and-paging.html">K09</a>.
         </figcaption>
       </figure>
     </div>
@@ -49,22 +67,32 @@
 {% endblock %}
 
 {% block content %}
-  <section class="ie-rail" aria-labelledby="ie-rail-title">
-    <h2 id="ie-rail-title">The path of one request</h2>
-    <p class="ie-rail__intro">
-      Follow a single request from arrival to its last token. Each topic appears at the
-      moment it becomes the bottleneck, so the order is the argument.
+  <section class="ie-turns" aria-labelledby="ie-turns-title">
+    <h2 id="ie-turns-title">The story in six levels</h2>
+    <p class="ie-turns__intro">
+      Each level fixes one problem and uncovers the next. The bars follow one model, shaped like
+      Llama-3-8B, and show how much cache each token keeps on the GPU.
     </p>
-    <ol class="ie-rail__list">
-      {% for href, title, q in steps %}
-      <li class="ie-rail__item">
-        {% set n = loop.index %}
-        <a href="{{ href }}">
-          <span class="ie-strip" aria-hidden="true">{% for i in range(12) %}<i class="{{ 'on' if i < n else '' }}"></i>{% endfor %}</span>
-          <span class="ie-rail__num">{{ n }}</span>
-          <span class="ie-rail__title">{{ title }}</span>
-          <span class="ie-rail__q">{{ q }}</span>
-        </a>
+    <ol class="ie-turns__list" start="0">
+      {% for lv in levels %}
+      <li class="ie-turn">
+        <span class="ie-turn__num"><span class="ie-turn__word">Level </span>{{ loop.index0 }}</span>
+        <div class="ie-turn__text">
+          <h3><a href="{{ lv.href }}">{{ lv.title }}</a></h3>
+          <p class="ie-turn__problem">{{ lv.problem }}</p>
+          <p>{{ lv.answer }}</p>
+        </div>
+        <div class="ie-turn__side">
+          {% if lv.kib is not none %}
+          <p class="ie-turn__kib"><b>{{ lv.kib }} KiB</b> per token{{ lv.note }}</p>
+          <span class="ie-turn__bar" aria-hidden="true"><i style="width:{{ lv.kib / 512 * 100 }}%"></i></span>
+          {% endif %}
+          <ul class="ie-turn__mods">
+            {% for id, name, slug in lv.modules %}
+            <li class="ie-turn__mod"><a href="study/kv/{{ slug }}.html"><span>{{ id }}</span> {{ name }}</a></li>
+            {% endfor %}
+          </ul>
+        </div>
       </li>
       {% endfor %}
     </ol>

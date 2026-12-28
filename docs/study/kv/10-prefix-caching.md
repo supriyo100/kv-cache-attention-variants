@@ -137,6 +137,11 @@ rate?
     than one 80 GB GPU. With sharing: 256 + 100 × 19 = **2,156** blocks = 10,780 MiB
     (**10.5 GiB**). Hit rate: 99 × 4,096 = 405,504 of 439,600 prompt tokens, **92.2%**.
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/prefix_ttft.webm" poster="../../assets/video/prefix_ttft.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: the first user's 2,200-token prompt is computed in full, for a TTFT of 36.9 ms. The second user reuses the 2,000 shared tokens and computes only 200, for a TTFT of 4.9 ms. Both then wait 4.9 ms per token."></video>
+<figcaption><b>A prefix hit moves TTFT, not TPOT.</b> The second user skips the <span class="k-shared">shared tokens</span> and computes only their own. Decode still reads the whole cache at every step, so the tokens arrive no faster. <span class="tag theory">theoretical</span> Llama-3-8B on an H100, with no queue. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ## The mechanism
 
 **Hash-chained blocks** (vLLM's automatic prefix caching). Identify each full block by a hash of

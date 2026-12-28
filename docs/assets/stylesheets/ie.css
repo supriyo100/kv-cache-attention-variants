@@ -355,48 +355,43 @@ body {
 .ie-memmap .blk-t { font-size: 10px; fill: var(--ie-ink); text-anchor: middle; }
 .ie-memmap .tbl-t { font-family: var(--ie-font-mono); font-size: 10.5px; fill: var(--ie-ink-2); text-anchor: start; }
 
-.ie-rail { margin-top: 0.4rem; }
-.ie-rail h2 { border-top: 0; margin-top: 0.6em; padding-top: 0; }
-.ie-rail__intro { max-width: 64ch; color: var(--ie-ink-2); }
-.md-typeset ul.ie-rail__list, .md-typeset ol.ie-rail__list {
-  list-style: none;
-  margin: 1.2rem 0 0;
-  padding: 0;
+.ie-turns h2 { border-top: 0; margin-top: 0.6em; padding-top: 0; }
+.md-typeset .ie-turns__intro { max-width: 60ch; color: var(--ie-ink-2); }
+.md-typeset ol.ie-turns__list { list-style: none; margin: 1.6rem 0 0; padding: 0; }
+.md-typeset ol.ie-turns__list > li.ie-turn {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 2.2rem;
-  counter-reset: none;
+  grid-template-columns: 5rem minmax(0, 1.25fr) minmax(0, 1fr);
+  column-gap: 2rem;
+  margin: 0;
+  padding: 1.5rem 0 1.7rem;
+  border-top: 1px solid var(--ie-rule);
 }
-.md-typeset .ie-rail__item { margin: 0; padding: 0; border-top: 1px solid var(--ie-rule); }
-.md-typeset .ie-rail__item a {
-  display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr);
-  grid-template-areas: "num strip" "num title" "num q";
-  column-gap: 0.4rem;
-  padding: 0.8rem 0 0.9rem;
-  color: var(--ie-ink);
-}
-.md-typeset .ie-rail__item a:hover .ie-rail__title,
-.md-typeset .ie-rail__item a:focus-visible .ie-rail__title { color: var(--ie-link); text-decoration: underline; }
-.ie-rail__item .ie-strip { grid-area: strip; grid-template-columns: repeat(12, 0.42rem); margin-bottom: 0.35rem; }
-.ie-rail__item .ie-strip i { height: 0.42rem; }
-.ie-rail__num {
-  grid-area: num;
-  font-family: var(--ie-font-ui);
-  font-stretch: 87.5%;
-  font-weight: 700;
-  font-size: 1.05rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--ie-memory);
-}
-.ie-rail__title {
-  grid-area: title;
+.ie-turn__num {
   font-family: var(--ie-font-ui);
   font-stretch: 87.5%;
   font-weight: 700;
   font-size: 0.95rem;
+  line-height: 1.35;
+  color: var(--ie-ink-2);
 }
-.ie-rail__q { grid-area: q; font-size: 0.76rem; line-height: 1.5; color: var(--ie-ink-2); }
+.md-typeset .ie-turn h3 { margin: 0 0 0.5rem; font-size: 1.15rem; line-height: 1.2; font-weight: 720; }
+.md-typeset .ie-turn h3 a { color: var(--ie-ink); }
+.md-typeset .ie-turn h3 a:hover, .md-typeset .ie-turn h3 a:focus-visible { color: var(--ie-link); text-decoration: underline; }
+.md-typeset .ie-turn__text p { margin: 0 0 0.5rem; max-width: 58ch; }
+.md-typeset .ie-turn__text p:last-child { margin-bottom: 0; }
+.md-typeset .ie-turn__problem { color: var(--ie-ink-2); }
+.md-typeset .ie-turn__kib { margin: 0 0 0.45rem; font-family: var(--ie-font-ui); font-stretch: 87.5%; font-size: 0.76rem; line-height: 1.4; color: var(--ie-ink-2); }
+.md-typeset .ie-turn__kib b { color: var(--ie-ink); font-size: 1rem; font-variant-numeric: tabular-nums; }
+/* To scale: a full track is 512 KiB per token. */
+.ie-turn__bar { display: block; height: 0.8rem; margin-bottom: 0.9rem; border: 1px solid var(--ie-rule); background: var(--ie-free); }
+.ie-turn__bar i { display: block; height: 100%; background: var(--ie-memory); }
+.md-typeset .ie-turn__side ul.ie-turn__mods { list-style: none; margin: 0; padding: 0; font-family: var(--ie-font-ui); font-stretch: 87.5%; font-size: 0.78rem; }
+.md-typeset ul.ie-turn__mods li.ie-turn__mod { margin: 0; }
+.md-typeset .ie-turn__mods a { display: block; padding: 0.28rem 0; }
+.md-typeset .ie-turn__mods a:hover { text-decoration: underline; }
+.md-typeset .ie-turn__mods span { display: inline-block; min-width: 2rem; color: var(--ie-ink-2); font-variant-numeric: tabular-nums; }
+.md-typeset .ie-home-md dt { margin-top: 1rem; font-family: var(--ie-font-ui); font-stretch: 87.5%; font-weight: 700; font-size: 0.95rem; }
+.md-typeset .ie-home-md dd { margin: 0.2rem 0 0; max-width: 68ch; }
 
 .ie-footer-note {
   max-width: var(--ie-grid-max);
@@ -607,7 +602,9 @@ body {
 /* ---- Responsive ---------------------------------------------------------------------- */
 @media screen and (max-width: 60em) {
   .ie-hero__inner { grid-template-columns: 1fr; gap: 1.6rem; padding: 1.8rem 1rem 1.6rem; }
-  .md-typeset .ie-rail__list { grid-template-columns: 1fr; }
+  .md-typeset ol.ie-turns__list > li.ie-turn { grid-template-columns: 1fr; row-gap: 0.5rem; }
+  .ie-turn__side { margin-top: 0.6rem; }
+  .md-typeset .ie-turn__mods a { padding: 0.65rem 0; }
 }
 @media screen and (max-width: 30em) {
   .ie-widget .grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }

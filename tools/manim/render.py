@@ -1,7 +1,7 @@
 """Render the Part 1 animations to docs/assets/video/<name>.webm plus a poster <name>.png.
 
     uv sync --extra anim
-    uv run --extra anim python tools/manim/render.py                 # all four
+    uv run --extra anim python tools/manim/render.py                 # all of them
     uv run --extra anim python tools/manim/render.py paged_blocks    # one
     uv run --extra anim python tools/manim/render.py decode_cache --frames 2 6 12   # preview stills
 
@@ -30,10 +30,18 @@ OUT = ROOT / "docs" / "assets" / "video"
 MEDIA = ROOT / "build" / "manim_media"
 PREVIEW = ROOT / "build" / "manim_preview"
 SCENES = {
+    # one media folder per scene, so several render.py processes can run side by side
     "decode_cache": "DecodeCache",
     "cache_shrink": "CacheShrink",
     "paged_blocks": "PagedBlocks",
     "evict_compress": "EvictCompress",
+    "metrics_timeline": "MetricsTimeline",
+    "batching_slots": "BatchingSlots",
+    "chunked_prefill": "ChunkedPrefill",
+    "batch_tradeoff": "BatchTradeoff",
+    "prefix_ttft": "PrefixTtft",
+    "spec_decode": "SpecDecode",
+    "tpot_bytes": "TpotBytes",
 }
 MAX_BYTES = 1_500_000
 POSTER_FROM_END = 1.0  # seconds; every scene ends with a >= 2 s hold, then a 0.6 s fade
@@ -44,11 +52,11 @@ def manim(name: str, quality: str) -> Path:
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join([str(HERE), str(ROOT / "src"), env.get("PYTHONPATH", "")])
     env["PYTHONIOENCODING"] = "utf-8"
-    cmd = [sys.executable, "-m", "manim", "render", f"-q{quality}", "--media_dir", str(MEDIA),
+    cmd = [sys.executable, "-m", "manim", "render", f"-q{quality}", "--media_dir", str(MEDIA / name),
            "--disable_caching", str(HERE / f"{name}.py"), SCENES[name]]
     subprocess.run(cmd, check=True, env=env, cwd=ROOT)
     folder = {"l": "480p15", "m": "720p30", "h": "1080p60"}[quality]
-    return MEDIA / "videos" / name / folder / f"{SCENES[name]}.mp4"
+    return MEDIA / name / "videos" / name / folder / f"{SCENES[name]}.mp4"
 
 
 def to_webm(src: Path, dst: Path, crf: int) -> None:

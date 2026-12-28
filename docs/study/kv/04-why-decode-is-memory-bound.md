@@ -39,6 +39,13 @@ technique in Part 1 is about moving fewer bytes.
     memory bandwidth, so more and more work waits on bytes. The [Glossary](glossary.md) has the
     rest.
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/metrics_timeline.webm" poster="../../assets/video/metrics_timeline.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: one request waits 40 ms in the queue, spends 120 ms in prefill, then emits eight tokens. TTFT is 160 ms. The seven gaps are 25 ms except one of 95 ms, so TPOT is 35 ms, the whole answer takes 405 ms, and the user sees 28.6 tokens per second."></video>
+<figcaption><b>Five numbers from one request.</b> TTFT covers the <span class="k-waste">queue</span> and the <span class="k-compute">prefill</span>. After that, every gap between <span class="k-memory">tokens</span> is an ITL, and TPOT is their average. The times are an example. The 95 ms stall barely shows in the average, which is why p99 ITL is watched too. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
+Every metric, with the technique that moves it, is on [Speed metrics in motion](metrics.md).
+
 ## Intuition first
 
 Think of a chef (the compute) and a narrow pantry door (the memory bus). For every dish, the
@@ -196,6 +203,11 @@ the value step behave the same way.</figcaption>
 [Step 2 · Prefill and decode](../../path/02-prefill-and-decode.md) runs the same model at a
 2,048-token context and adds prefill to the roofline. [Step 3 · What attention costs](../../path/03-attention-cost.md)
 counts the bytes of the attention kernel itself.
+
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/batch_tradeoff.webm" poster="../../assets/video/batch_tradeoff.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: as the batch grows from 1 to 64, time per token rises from 4.9 to 15.0 ms while total throughput rises from 203 to 4,257 tokens per second. With a 10 ms target, batch 64 misses it and batch 32, at 9.9 ms and 3,230 tokens per second, has the best goodput."></video>
+<figcaption><b>Throughput against TPOT.</b> A bigger batch shares each read of the weights, so the GPU produces <span class="k-compute">more tokens in total</span> while each user waits <span class="k-memory">longer per token</span>. Goodput counts only what meets the target. <span class="tag theory">theoretical</span> Llama-3-8B on an H100, 4,096 cached tokens per request. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
 
 ## Build it
 

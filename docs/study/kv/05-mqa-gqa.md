@@ -117,6 +117,11 @@ token, and the total?
     2 × 80 × 1 × 128 × 2 = **40,960 bytes** (40 KiB) per token. Times 262,144 tokens:
     10,737,418,240 bytes = **10 GiB**, a 64× saving over MHA and 8× over GQA-8.
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/tpot_bytes.webm" poster="../../assets/video/tpot_bytes.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: bytes read per decode step for 16 requests of 4,096 tokens. Weights are 16 GB each time. The cache is 34.4 GB with MHA, 8.6 GB with GQA and 4.3 GB with GQA in FP8, and time per token falls from 15.0 to 7.3 to 6.1 ms."></video>
+<figcaption><b>TPOT is a bandwidth bill.</b> Each step reads the weights once and every request's <span class="k-memory">cache</span>, so a smaller cache gives faster tokens until the weights dominate. <span class="tag theory">theoretical</span> Llama-3-8B shape on an H100, from the roofline model. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ## The mechanism
 
 Query head *i* reads key/value head ⌊*i* / g⌋:

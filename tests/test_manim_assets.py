@@ -19,7 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 VIDEO = DOCS / "assets" / "video"
 SCENES = ROOT / "tools" / "manim"
-NAMES = ("decode_cache", "cache_shrink", "paged_blocks", "evict_compress")
+METRIC_CLIPS = ("metrics_timeline", "batch_tradeoff", "prefix_ttft", "batching_slots", "chunked_prefill",
+                "tpot_bytes", "spec_decode")
+NAMES = ("decode_cache", "cache_shrink", "paged_blocks", "evict_compress", *METRIC_CLIPS)
 MAX_BYTES = 1_500_000
 VIDEO_TAG = re.compile(r"<video\b[^>]*>", re.DOTALL)
 
@@ -89,6 +91,8 @@ def test_target_pages_embed_their_animations():
         "12-eviction.md": "evict_compress",
         "13-quantization.md": "evict_compress",
     }
+    metrics = (DOCS / "study" / "kv" / "metrics.md").read_text(encoding="utf-8")
+    assert all(f"assets/video/{name}.webm" in metrics for name in METRIC_CLIPS)
     for page, name in want.items():
         assert f"assets/video/{name}.webm" in (DOCS / "study" / "kv" / page).read_text(encoding="utf-8"), page
 
@@ -98,6 +102,8 @@ def test_target_pages_embed_their_animations():
     ("cache_shrink", ["inference_lab.kv_math"]),
     ("paged_blocks", ["inference_lab.paged"]),
     ("evict_compress", ["inference_lab.eviction", "inference_lab.kv_math", "inference_lab.quant"]),
+    *[(name, ["inference_lab.metrics"]) for name in METRIC_CLIPS if name != "spec_decode"],
+    ("spec_decode", ["inference_lab.specdec"]),
 ])
 def test_scenes_take_their_numbers_from_inference_lab(name, modules):
     src = (SCENES / f"{name}.py").read_text(encoding="utf-8")

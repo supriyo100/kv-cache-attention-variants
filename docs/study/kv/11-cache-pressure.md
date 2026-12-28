@@ -145,6 +145,11 @@ scheduling (Orca) each freed slot takes a <span class="k-shared">new request</sp
 iteration, so the batch stays full and the KV blocks of finished requests go straight back to work.</figcaption>
 </figure>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/batching_slots.webm" poster="../../assets/video/batching_slots.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: eight requests in four slots. Static batching takes 19 steps with 68 percent of slots busy, and request E waits 12 steps. Continuous batching takes 16 steps with 81 percent busy, and E waits 3 steps."></video>
+<figcaption><b>Static against continuous batching.</b> With static batching, finished slots <span class="k-waste">sit idle</span> until the longest request ends. With continuous batching a waiting request <span class="k-shared">takes the slot at once</span>, which raises throughput and shortens the queue part of TTFT. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 **Admission by free blocks.** Admit request *r* only if its prompt fits with a watermark *W* of
 blocks kept free for growth, in arrival order (FCFS), so a big request at the head of the queue is
 not starved by small ones:
@@ -168,6 +173,11 @@ A *T*<sub>p</sub>-token prompt needs ⌈*T*<sub>p</sub> / (τ − *B*<sub>dec</s
 every iteration processes at most τ tokens, so its time, and every decoding user's ITL, is
 bounded by roughly the time of τ tokens. Mixing compute-bound prompt chunks into
 bandwidth-bound decode iterations also uses compute that decode alone leaves idle (K04).
+
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/chunked_prefill.webm" poster="../../assets/video/chunked_prefill.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: request A streams tokens when request B arrives with a 4,096-token prompt. Prefilled at once, B freezes A for 76 ms and gets its first token after 72 ms. In chunks of up to 512 tokens per step, A's longest gap is 9 ms and B's first token comes after 77 ms."></video>
+<figcaption><b>One long prompt, two schedules.</b> Reading B's <span class="k-compute">whole prompt at once</span> stops A's <span class="k-memory">tokens</span>. Splitting it into chunks keeps A streaming and costs B a few milliseconds of TTFT. <span class="tag theory">theoretical</span> Run by <code>scheduler.simulate</code>, Llama-3-8B on an H100. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
 
 ## Build it
 

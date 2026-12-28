@@ -40,6 +40,33 @@ flowchart LR
   K --> L[12 Scaling out]
 ```
 
+## Six layers, six different questions
+
+Most confusion about inference comes from mixing layers. "PagedAttention makes attention
+faster" and "FlashAttention saves KV memory" are both wrong for the same reason: each technique
+answers one question at one layer. Every page here names the layer it works on.
+
+| Layer | The question it answers | Techniques | Step |
+|---|---|---|---|
+| Model architecture | How much KV must exist per token? | MHA, MQA, GQA, MLA, sliding window, hybrid SSM | [4](04-kv-cache.md), [5](05-attention-variants.md) |
+| Cache management | Where does that KV physically live? | Paged KV, block tables, block size | [6](06-fragmentation.md), [7](07-paged-kv.md) |
+| Cache sharing | Can requests reuse each other's KV? | Prefix caching, radix trees, copy-on-write | [8](08-prefix-sharing.md) |
+| Scheduling | Which requests run this iteration? | Continuous batching, chunked prefill, preemption | [9](09-scheduling.md) |
+| Kernel | How efficiently is attention computed? | FlashAttention, split-KV decoding, fused kernels | [10](10-flashattention.md) |
+| Hardware and network | What is the GPU actually waiting on? | HBM bandwidth, tensor cores, NVLink, InfiniBand | [2](02-prefill-and-decode.md), [12](12-scaling-out.md) |
+
+## Which steps Part 1 covers in depth
+
+Steps 4 to 8 are short versions of Part 1 modules. Read them here to keep the thread, or follow the
+link for the worked examples, exercises and production settings.
+
+| Step | In Part 1 |
+|---|---|
+| [4. The KV cache](04-kv-cache.md) | [K01](../study/kv/01-decoding-without-a-cache.md) to [K04](../study/kv/04-why-decode-is-memory-bound.md) |
+| [5. MHA, MQA, GQA, MLA](05-attention-variants.md) | [K05](../study/kv/05-mqa-gqa.md) and [K06](../study/kv/06-mla.md) |
+| [6. Fragmentation](06-fragmentation.md), [7. Paged KV](07-paged-kv.md) | [K09](../study/kv/09-fragmentation-and-paging.md) |
+| [8. Prefix sharing](08-prefix-sharing.md) | [K10](../study/kv/10-prefix-caching.md) |
+
 ## The template every step follows
 
 Each page answers the same questions in the same order, so you can skip to what you need.

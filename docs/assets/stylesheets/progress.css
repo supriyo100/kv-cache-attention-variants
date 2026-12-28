@@ -20,3 +20,7 @@
 .md-typeset .ie-tile.is-planned { border-style: dashed; opacity: .6; }
 .md-typeset .ie-prog__io, .md-typeset .ie-check { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .8rem; }
 .md-typeset .ie-check p { margin: 0; flex-basis: 100%; }
+/* The hand-off at the end of a module: what is still open, and the module that answers it. */
+.md-typeset .ie-bridge { flex-basis: 100%; margin-top: .4rem; padding-top: .8rem; border-top: 1px solid var(--ie-rule); }
+.md-typeset .ie-bridge p { max-width: 64ch; font-family: var(--ie-font-body); font-stretch: normal; font-size: .86rem; line-height: 1.6; }
+.md-typeset .ie-bridge a { display: inline-block; margin-top: .3rem; padding: .35rem 0; font-weight: 650; text-decoration: underline; text-underline-offset: .2em; }

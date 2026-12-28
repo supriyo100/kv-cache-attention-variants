@@ -109,12 +109,15 @@ extra_javascript:
   - assets/javascripts/progress-core.js
   - assets/javascripts/progress.js
 
+# Tabs follow what a reader wants to do, not where a page came from. Inside Part 1 the order is
+# the story: each level fixes what the one before it left open. Page paths never change here, so
+# links from outside keep working.
 nav:
   - Home: index.md
-  - "Part 1 · KV cache":
+  - "Part 1: KV cache course":
       - study/kv/index.md
-      - "Glossary": study/kv/glossary.md
-      - "Foundations · How attention and the transformer work": study/kv/00-attention-and-transformers.md
+      - "Before you start: attention and transformers": study/kv/00-attention-and-transformers.md
+      - "Speed metrics in motion: TTFT, TPOT and more": study/kv/metrics.md
       - "Level 0 · Why a cache exists":
           - "K01 · Decoding without a cache": study/kv/01-decoding-without-a-cache.md
           - "K02 · Build a KV cache": study/kv/02-build-a-kv-cache.md
@@ -139,63 +142,70 @@ nav:
       - "Level 5 · Run it in production":
           - "K17 · Choosing a strategy": study/kv/17-choosing-a-strategy.md
           - "K18 · Production runbook and capstone": study/kv/18-production-runbook.md
-      - "Deep dives and practice":
-          - "RoPE by hand": study/rope_by_hand.md
-          - "MLA by hand": study/mla_by_hand.md
-          - "Deep-dive explanation": study/explanation.md
-          - "Interview questions": study/interview_questions.md
-  - "KV research":
-      - sota/index.md
-      - "1 · Eviction and selection": sota/eviction.md
-      - "2 · Compression": sota/compression.md
-      - "3 · Hybrid memory": sota/hybrid-memory.md
-      - "4 · New attention": sota/new-attention.md
-      - "5 · Combinations": sota/combination.md
-      - "Which method for which workload": sota/scenarios.md
-      - "Implementations (S01–S08)": sota/techniques.md
-      - "Whole-stack landscape (Part 2)": sota/landscape.md
-  - "Part 2 · Inference (preview)":
-      - "The path of one request":
-          - path/index.md
+  - "Part 2: One request (preview)":
+      - path/index.md
+      - "In pictures: the visual story": story.md
+      - "The request and its cost":
           - "1. The request": path/01-the-request.md
           - "2. Prefill and decode": path/02-prefill-and-decode.md
           - "3. What attention costs": path/03-attention-cost.md
+      - "The cache, in brief":
           - "4. The KV cache": path/04-kv-cache.md
           - "5. MHA, MQA, GQA, MLA": path/05-attention-variants.md
           - "6. Fragmentation": path/06-fragmentation.md
           - "7. Paged KV": path/07-paged-kv.md
           - "8. Prefix sharing": path/08-prefix-sharing.md
+      - "The engine and beyond":
           - "9. Scheduling": path/09-scheduling.md
           - "10. FlashAttention": path/10-flashattention.md
           - "11. Long context": path/11-long-context.md
           - "12. Scaling out": path/12-scaling-out.md
-      - "Visual story": story.md
-      - Compare: compare/index.md
-      - Lab:
-          - lab/index.md
-          - "Interactive tools": lab/tools.md
-          - "Notebooks": lab/notebooks.md
-          - "Explanation → implementation": implementation.md
-  - Course (upstream):
-      - "About the course": sessions/index.md
-      - "00 Foundations": sessions/00_foundations.md
-      - "01 Naive decoding": sessions/01_naive_decoding.md
-      - "02 KV cache memory math": sessions/02_kv_cache_memory_math.md
-      - "03 MHA recap": sessions/03_mha_recap.md
-      - "04 MQA": sessions/04_mqa.md
-      - "05 GQA": sessions/05_gqa.md
-      - "06 MLA": sessions/06_mla.md
-      - "07 RoPE": sessions/07_rope.md
-      - "08 FlashAttention": sessions/08_flashattention.md
-      - "09 PyTorch SDPA": sessions/09_pytorch_sdpa.md
-      - "10 PagedAttention / vLLM": sessions/10_pagedattention_vllm.md
-  - Notes:
-      - "Attention variants compared": beyond/variants_compared.md
+  - Practice:
+      - lab/index.md
+      - "Calculators and simulators": lab/tools.md
+      - "Notebooks": lab/notebooks.md
+      - "From explanation to code": implementation.md
+      - "Work it by hand":
+          - "RoPE by hand": study/rope_by_hand.md
+          - "MLA by hand": study/mla_by_hand.md
+      - "Interview questions": study/interview_questions.md
+  - Research:
+      - sota/index.md
+      - "Which method for which workload": sota/scenarios.md
+      - "The five directions":
+          - "1 · Eviction and selection": sota/eviction.md
+          - "2 · Compression": sota/compression.md
+          - "3 · Hybrid memory": sota/hybrid-memory.md
+          - "4 · New attention": sota/new-attention.md
+          - "5 · Combinations": sota/combination.md
+      - "Implementations (S01–S08)": sota/techniques.md
       - "KV cache SOTA map": beyond/sota_map.md
-      - "Inference problems": beyond/inference_problems.md
-      - "Serving stack and scheduler": beyond/serving.md
-      - "Diagram gallery": gallery.md
-  - About:
-      - about.md
-      - "Sources and attribution": resources.md
-      - "References": references.md
+      - "Whole-stack landscape": sota/landscape.md
+  - Reference:
+      - "Look something up":
+          - "Glossary": study/kv/glossary.md
+          - "Diagram gallery": gallery.md
+          - "References": references.md
+      - "Comparison tables":
+          - compare/index.md
+          - "Attention variants compared": beyond/variants_compared.md
+      - "Long reads and drawings":
+          - "Inference problems": beyond/inference_problems.md
+          - "Serving stack and scheduler": beyond/serving.md
+          - "Deep-dive explanation": study/explanation.md
+      - "Upstream course":
+          - sessions/index.md
+          - "00 Foundations": sessions/00_foundations.md
+          - "01 Naive decoding": sessions/01_naive_decoding.md
+          - "02 KV cache memory math": sessions/02_kv_cache_memory_math.md
+          - "03 MHA recap": sessions/03_mha_recap.md
+          - "04 MQA": sessions/04_mqa.md
+          - "05 GQA": sessions/05_gqa.md
+          - "06 MLA": sessions/06_mla.md
+          - "07 RoPE": sessions/07_rope.md
+          - "08 FlashAttention": sessions/08_flashattention.md
+          - "09 PyTorch SDPA": sessions/09_pytorch_sdpa.md
+          - "10 PagedAttention / vLLM": sessions/10_pagedattention_vllm.md
+      - "About this site":
+          - "About": about.md
+          - "Sources and attribution": resources.md

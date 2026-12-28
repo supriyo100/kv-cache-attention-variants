@@ -30,6 +30,7 @@ pan, and press 0 to fit or Esc to leave.
 
 | Part | What | Where |
 |---|---|---|
+| Part 1: KV cache course | 18 modules in six levels, from a 30-line cache to a fleet; each level fixes what the one before left open | [`docs/study/kv/`](docs/study/kv/) |
 | The visual story | 17 generated plates in six acts, one request from prompt to the state of the art, each linked to its hand-drawn sheet | [`docs/story.md`](docs/story.md) |
 | The path | 12 steps, one request end to end, every topic as problem → math → design → code → trade-offs → SOTA | [`docs/path/`](docs/path/) |
 | State of the art | the 2026 landscape by layer, and each technique's most-starred open-source implementation | [`docs/sota/`](docs/sota/) |

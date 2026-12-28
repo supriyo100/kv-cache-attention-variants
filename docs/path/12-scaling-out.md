@@ -124,6 +124,11 @@ speculative decoding stops paying off.
 bandwidth-bound, so verifying $\gamma$ extra tokens per sequence costs real FLOPs. Rejected
 drafts also burn compute, and the draft's KV cache needs memory.
 
+<figure class="ie-fig ie-anim">
+<video src="../assets/video/spec_decode.webm" poster="../assets/video/spec_decode.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: an ordinary decoder makes one token per large-model pass, 5 tokens in the time shown. With speculative decoding a small model drafts four tokens and the large model checks them in one pass, making 13 tokens in the same time."></video>
+<figcaption><b>Several tokens per large pass.</b> A <span class="k-shared">small model</span> drafts four tokens and the <span class="k-compute">large model</span> checks them together. It keeps the drafts up to the first <span class="k-waste">rejection</span> and adds one token of its own. <span class="tag theory">theoretical</span> It assumes 80% of guesses are right and a draft token costs 10% of a large pass. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ## 12.3 Parallelism: more GPUs per model
 
 | Scheme | Splits | Communication per layer | Good for | Cost |
