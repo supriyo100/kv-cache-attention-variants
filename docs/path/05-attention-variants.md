@@ -15,6 +15,11 @@ token leaves behind per layer. Four designs answer that differently. Three of th
 many K/V heads exist. The fourth, MLA, changes what is stored at all, and its key step is an
 algebraic rearrangement, not a smaller head count.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../assets/video/cache_shrink.webm" poster="../assets/video/cache_shrink.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: KV bytes per token for the Llama-3-8B shape in BF16, drawn to scale. MHA 524,288; GQA-8 131,072, 4 times smaller; MQA 16,384, 32 times smaller; MLA 36,864, 14.2 times smaller."></video>
+<figcaption><b>One token's cache in four designs.</b> Each design leaves less behind per token than the one before it. The first three change how many <span class="k-memory">key and value heads</span> there are; MLA stores a compressed vector instead. Sizes use the Llama-3-8B shape. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ## Problem
 
 With multi-head attention, Llama-2-7B leaves 512 KiB per token. A 32K context is 16 GiB, per

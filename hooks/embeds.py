@@ -1,12 +1,17 @@
-"""MkDocs hook: turn three Markdown markers into embedded figures.
+"""MkDocs hook: turn Markdown markers into embedded figures.
 
-Excalidraw drawing (a pan/zoom poster with section jumps, plus a live viewer on demand)::
+Excalidraw drawing (its sketches in order, one open at a time, then the whole sheet as a pan/zoom
+poster with section jumps and a live viewer on demand)::
 
     ![GQA: g query heads share each K/V head](../assets/excalidraw/gqa.svg){ .excalidraw }
 
 One section of a drawing, cut out at readable scale (``node export.mjs --panels <name>``)::
 
     ![Block table](../assets/excalidraw/panels/paged_attention/03.svg){ .xpanel }
+
+The same section as the picture of a gallery card (its link names it)::
+
+    ![](../assets/excalidraw/panels/paged_attention/01.svg){ .xthumb }
 
 Story plate (an SVG from tools/story_plates.py, inlined so it follows the site's colors)::
 
@@ -32,6 +37,7 @@ from pathlib import Path
 
 EXCALIDRAW = re.compile(r"!\[([^\]]*)\]\(([^)\s]+?/excalidraw/([\w\-]+)\.svg)\)\{\s*\.excalidraw\s*\}")
 PANEL = re.compile(r"!\[([^\]]*)\]\(([^)\s]+?/excalidraw/panels/([\w\-]+)/(\d+)\.svg)\)\{\s*\.xpanel\s*\}")
+THUMB = re.compile(r"!\[\]\(([^)\s]+?/excalidraw/panels/[\w\-]+/\d+\.svg)\)\{\s*\.xthumb\s*\}")
 PLATE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+?/plates/([\w\-]+)\.svg)\)\{\s*\.plate\s*\}")
 DIAGRAM = re.compile(r"\[([^\]]+)\]\(([^)\s]+?\.html)\)\{\s*\.diagram\s*\}")
 SECTION_FONT = 26  # drawing text at this size or larger, below the title, starts a section
@@ -68,7 +74,97 @@ def _sheet(path: str) -> tuple[float, float, tuple[tuple[str, float, float], ...
     return w, h, tuple(sections)
 
 
+def _inline(path: Path, attrs: str) -> tuple[str, float]:
+    """A sketch's <svg> for the page, with ``attrs`` in place of its fixed size, and its width.
+
+    Inlined, not an <img>: an image cannot load the shared fonts, and typed tables need them.
+    """
+    markup = path.read_text(encoding="utf-8")
+    markup = re.sub(r'<style class="style-fonts">.*?</style>', "", markup, flags=re.DOTALL)  # fonts: story.css
+    markup = re.sub(r"<!--.*?-->", "", markup, flags=re.DOTALL)
+    vb = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', markup)
+    markup = re.sub(r'<svg([^>]*?) width="[\d.]+" height="[\d.]+"', lambda m: f"<svg{m[1]} {attrs}", markup, count=1)
+    return markup.strip(), float(vb[1]) if vb else 1200.0
+
+
+def _panels(folder: Path) -> list[dict]:
+    """The sketches cut from a drawing, in reading order; empty when it has not been cut."""
+    index = folder / "panels.json"
+    return json.loads(index.read_text(encoding="utf-8")) if index.is_file() else []
+
+
+def _title_key(title: str) -> str:
+    """A section title without its own number ("3. ", "② ", "1 · "), punctuation or case."""
+    title = re.sub(r"^\s*(\d+|[①-⑳])\s*[.·)]?\s+", "", title)
+    return re.sub(r"[^a-z0-9]+", "", title.lower())[:22]
+
+
+def _section_of(panels: list[dict], sections: tuple[tuple[str, float, float], ...]) -> list[list[int]]:
+    """For each sketch, the ``@n`` of the "#sheet-<name>@n" links that should open it."""
+    if len(panels) == len(sections):
+        return [[i] for i in range(len(panels))]
+    keys = [_title_key(label.rstrip(" …")) for label, _, _ in sections]
+    return [[i for i, k in enumerate(keys) if k and _title_key(p["title"]).startswith(k)] for p in panels]
+
+
+def _sequence(name: str, folder: str, src_dir: Path, panels: list[dict], at: list[list[int]]) -> str:
+    """Every sketch of a drawing as a step that opens in place, with Back and Next under it.
+
+    Native exclusive <details> keep one step open, so this also works without scripts, and the
+    browser's own page search opens the step it finds a word in.
+    """
+    def link(k: int, label: str, cls: str) -> str:
+        if not 0 <= k < len(panels):
+            return "<span></span>"
+        title = html.escape(panels[k]["title"])
+        return (f'<a class="xd-seq__{cls}" href="#sheet-{name}-{panels[k]["n"]}">'
+                f"<small>{label}</small>{title}</a>")
+
+    items = []
+    for i, p in enumerate(panels):
+        title, src = html.escape(p["title"]), f'{folder}/panels/{name}/{p["file"]}'
+        markup, width = _inline(src_dir / src, f'role="img" aria-label="{title}"')
+        items.append(
+            f'<details class="xd-seq__item" name="seq-{name}" id="sheet-{name}-{p["n"]}"'
+            f' data-at="{" ".join(map(str, at[i]))}"{" open" if i == 0 else ""}>\n'
+            f'<summary><span class="xd-seq__no">{i + 1}</span><span>{title}</span></summary>\n'
+            f'<figure class="vs-plate xd-panel" style="--xd-w: {width:.0f}">\n'
+            f'<div class="vs-plate__bar"><span class="vs-plate__no">Sketch {i + 1} of {len(panels)}</span>'
+            f'<a class="vs-plate__open" href="{src}" target="_blank" rel="noopener" title="Open this sketch on its own"'
+            ' aria-label="Open this sketch on its own">↗</a></div>\n'
+            '<p class="xd-panel__hint">Swipe sideways to see the whole sketch.</p>\n'
+            f'<div class="vs-plate__canvas" tabindex="0" role="group" aria-label="Sketch: {title}">'
+            f"{markup}</div>\n"
+            "</figure>\n"
+            f'<nav class="xd-seq__nav" aria-label="Sketch {i + 1} of {len(panels)}">'
+            f'{link(i - 1, "← Back", "prev")}{link(i + 1, "Next →", "next")}</nav>\n'
+            "</details>\n"
+        )
+    return "".join(items)
+
+
 def _excalidraw(m: re.Match[str], src_dir: Path) -> str:
+    """The drawing's sketches in order, with the whole sheet folded away below them."""
+    caption, svg, name = html.escape(m[1]), m[2], m[3]
+    folder = posixpath.dirname(svg)
+    poster = _poster(m, src_dir)
+    panels = _panels(src_dir / folder / "panels" / name)
+    scene = src_dir / folder / f"{name}.excalidraw"
+    if not panels or not scene.is_file():
+        return poster
+    at = _section_of(panels, _sheet(str(scene.resolve()))[2])
+    return (
+        f'\n<section class="xd-seq" data-sheet="{name}" aria-label="{caption}">\n'
+        f'<p class="xd-seq__title"><strong>{caption}</strong>'
+        f"<span>{len(panels)} sketches, in order</span></p>\n"
+        f"{_sequence(name, folder, src_dir, panels, at)}"
+        '<details class="xd-seq__whole"><summary>The whole drawing on one sheet</summary>'
+        f"{poster}</details>\n"
+        "</section>\n"
+    )
+
+
+def _poster(m: re.Match[str], src_dir: Path) -> str:
     caption, svg, name = html.escape(m[1]), m[2], m[3]
     folder = posixpath.dirname(svg)
     viewer = f"{posixpath.dirname(folder)}/viewer/excalidraw.html?file={name}"
@@ -122,17 +218,10 @@ def _panel(m: re.Match[str], src_dir: Path, on_page: frozenset[tuple[str, str]] 
     path = src_dir / svg
     if not path.is_file():
         return m[0]
-    markup = path.read_text(encoding="utf-8")
-    markup = re.sub(r'<style class="style-fonts">.*?</style>', "", markup, flags=re.DOTALL)  # fonts: story.css
-    markup = re.sub(r"<!--.*?-->", "", markup, flags=re.DOTALL)
-    vb = re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', markup)
-    width = float(vb[1]) if vb else 1200.0
-    markup = re.sub(r'<svg([^>]*?) width="[\d.]+" height="[\d.]+"',
-                    rf'<svg\1 role="img" aria-label="{caption}"', markup, count=1).strip()
+    markup, width = _inline(path, f'role="img" aria-label="{caption}"')
     sheet = posixpath.dirname(posixpath.dirname(posixpath.dirname(svg)))
     viewer = f"{posixpath.dirname(sheet)}/viewer/excalidraw.html?file={name}"
-    index = path.parent / "panels.json"
-    panels = json.loads(index.read_text(encoding="utf-8")) if index.is_file() else []
+    panels = _panels(path.parent)
 
     def step(offset: int, label: str, arrow: str) -> str:
         k = int(n) - 1 + offset
@@ -195,6 +284,7 @@ def on_page_markdown(markdown: str, page=None, **kwargs) -> str:
     markdown = EXCALIDRAW.sub(lambda m: _excalidraw(m, src_dir), markdown)
     on_page = frozenset((m[3], m[4]) for m in PANEL.finditer(markdown))
     markdown = PANEL.sub(lambda m: _panel(m, src_dir, on_page), markdown)
+    markdown = THUMB.sub(lambda m: _inline(src_dir / m[1], 'aria-hidden="true" preserveAspectRatio="xMinYMin slice"')[0], markdown)
     markdown = PLATE.sub(lambda m: _plate(m, src_dir, counter), markdown)
     markdown = DIAGRAM.sub(_diagram, markdown)
     return markdown

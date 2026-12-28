@@ -14,6 +14,11 @@ layer: kernel
 and the only part whose cost grows with context length. This step writes out its shapes and
 counts its FLOPs and bytes, so the next eight steps have numbers to work with.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../assets/video/attention_cost.webm" poster="../assets/video/attention_cost.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: 4 tokens need 10 comparisons, 8 need 36 and 16 need 136. For Llama-3-8B, one new token costs 16 GFLOP outside attention at any length, while attention costs 4 GFLOP after 8K tokens, 17 after 32K and 69 after 128K."></video>
+<figcaption><b>Why long texts get expensive.</b> Every token looks back at every earlier one, so the <span class="k-compute">comparisons</span> grow as a triangle. For one new token of Llama-3-8B, <span class="k-waste">attention overtakes</span> all the other work at about 30K tokens of context. <span class="tag theory">theoretical</span> The crossover is derived below. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ## Problem
 
 The linear layers cost the same per token at position 10 and at position 100,000. Attention

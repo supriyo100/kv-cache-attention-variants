@@ -9,6 +9,11 @@ description: >-
 
 <p class="lede">Your 7B model loads fine on a 24 GB card. Then a user pastes a long document and the server runs out of memory. The weights did not grow. The cache did, by the same number of bytes for every token.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/cache_growth.webm" poster="../../assets/video/cache_growth.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: a 40 GB card drawn to scale. Weights take 14 GB and other uses about 4 GB. One conversation grows to 100,000 tokens and 6.55 GB of cache. Three such conversations fit; the fourth, at 26.2 GB of cache in total, does not."></video>
+<figcaption><b>The weights stay the same; the cache grows.</b> The teaching 7B of this page on a 40 GB card, to scale. Each 100,000-token conversation adds 6.55 GB of <span class="k-memory">cache</span>, so the fourth one runs out of memory. This page works out both numbers. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K03"></div>
 
 ## The question
@@ -248,7 +253,25 @@ free for KV: activations, the CUDA workspace that attention and GEMM kernels nee
 runtime and allocator take their share, roughly 4 GB in this drawing. That leaves about 15 GB
 for more context or more sequences, not the 26 GB that "40 − 14" suggests.
 
-![A100 40 GB budget: 14 GB weights, 6.55 GB KV, about 4 GB for activations, workspace and runtime](../../assets/excalidraw/vram_budget_a100.svg){ .excalidraw }
+![Where 40 GB goes: weights, cache, activations, workspace, runtime](../../assets/excalidraw/panels/vram_budget_a100/01.svg){ .xpanel }
+
+**Check the weights first.** If the weights alone do not fit, no cache setting helps. In FP16 every
+billion parameters costs 2 GB, so a 20B model already fills this card:
+
+![Weights first: parameters × bytes against 40 GB](../../assets/excalidraw/panels/vram_budget_a100/02.svg){ .xpanel }
+
+**Then count the conversations.** Each one brings its own cache, so the batch multiplies the 6.55 GB
+until it crosses the 22 GB that is left after weights and overhead:
+
+![One, two, four and eight 100K-token conversations against the budget](../../assets/excalidraw/panels/vram_budget_a100/04.svg){ .xpanel }
+
+**Or turn it around.** Divide the memory left by the cache of one conversation to get the largest batch.
+Shorter conversations or fewer KV heads raise it:
+
+![The largest batch that fits, by KV heads and by context length](../../assets/excalidraw/panels/vram_budget_a100/05.svg){ .xpanel }
+
+The whole zoomable sheet, with the bandwidth and compute checks, is in
+[Session 2 · KV-cache memory](../../sessions/02_kv_cache_memory_math.md).
 
 **Full memory is not a busy GPU.** An engine reserves its KV pool at startup, so `nvidia-smi`
 shows 90 to 95% of memory in use whether one request is running or a hundred. That is headroom

@@ -10,6 +10,11 @@ description: >-
 
 <p class="lede">K10 kept finished prefixes so the next request could skip their prefill. K11 showed what happens when the pool runs out: something gets thrown away. But HBM is not the only memory in the server. CPU DRAM is ten times bigger, local SSDs a hundred times. Park the cold KV there and you keep it. The catch is the trip back: every byte has to cross a link far slower than HBM, and sometimes recomputing the KV from the tokens is faster than fetching it.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/tier_ladder.webm" poster="../../assets/video/tier_ladder.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: a race to bring back a 100,000-token prefix. From CPU memory it takes 102 ms, from a local SSD 936 ms, computing it again takes 1.42 seconds, and network storage takes 3.28 seconds."></video>
+<figcaption><b>A race at half speed.</b> <span class="k-memory">Fetching</span> the parked cache wins from CPU memory and from a local SSD. From network storage it loses to <span class="k-compute">computing it again</span>. <span class="tag theory">theoretical</span> The toy 7B from K03, 100,000 tokens on an H100 at peak. Other models move the line, as the table below shows. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K15"></div>
 
 ## The question
@@ -40,10 +45,9 @@ some systems, such as the GB200, pair the GPU with a CPU over a much faster inte
 makes G2 far more attractive. Values are orders of magnitude, not a datasheet.</figcaption>
 </figure>
 
-![KV cache SOTA map: every technique attacks one term of the memory formula; its "Manage memory better" row has the offload / tiering card (GPU to CPU to SSD) next to disaggregated serving](../../assets/excalidraw/kv_cache_sota_map.svg){ .excalidraw }
+![Managing memory better: paging, batching, chunked prefill, offloading and disaggregation](../../assets/excalidraw/panels/kv_cache_sota_map/04.svg){ .xpanel }
 
-The map above places offloading among the other KV techniques: it is the "Offload / tiering" card
-in the *Manage memory better* row. Unlike Levels 1 and 3 it changes no byte of the cache, only
+Offloading is the "Offload / tiering" card in the sketch above. Unlike Levels 1 and 3 it changes no byte of the cache, only
 where the bytes live. The card's two numbers are Llama-3-8B with 4K tokens: 4,096 × 131,072 B =
 512 MiB loads over PCIe Gen5 in 4,096 × 2.048 µs = **8.4 ms**, and recomputing it costs
 4,096 × 16.178 µs = **66 ms** at peak for the linear layers alone, so the card's "~100 ms" is a

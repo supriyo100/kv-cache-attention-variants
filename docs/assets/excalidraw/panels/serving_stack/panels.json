@@ -1,0 +1,83 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "Two different questions: WHERE is KV stored? vs HOW is attention computed?",
+    "width": 724.872513580322,
+    "height": 1006,
+    "minFont": 16,
+    "labels": 36
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "The T x T problem and the tiling picture (FlashAttention)",
+    "width": 747.1279815673828,
+    "height": 1591,
+    "minFont": 13,
+    "labels": 55
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "Combined pipeline: PagedAttention says WHERE, the kernel says HOW",
+    "width": 720,
+    "height": 987.75,
+    "minFont": 16,
+    "labels": 12
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "Five different problems, and the long-context menu",
+    "width": 730,
+    "height": 1026,
+    "minFont": 15,
+    "labels": 46
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "Context parallelism: 1M tokens over 4 GPUs",
+    "width": 729.0474895074321,
+    "height": 746,
+    "minFont": 15,
+    "labels": 15
+  },
+  {
+    "n": "06",
+    "file": "06.svg",
+    "title": "The separation of concerns",
+    "width": 733.5384615384615,
+    "height": 319.75,
+    "minFont": 17,
+    "labels": 4
+  },
+  {
+    "n": "07",
+    "file": "07.svg",
+    "title": "The full SOTA serving stack",
+    "width": 726.3578124999999,
+    "height": 474.75,
+    "minFont": 15,
+    "labels": 18
+  },
+  {
+    "n": "08",
+    "file": "08.svg",
+    "title": "The 10-step architecture-choice framework (interview order)",
+    "width": 776.6484710693356,
+    "height": 1480,
+    "minFont": 14,
+    "labels": 39
+  },
+  {
+    "n": "09",
+    "file": "09.svg",
+    "title": "The most important picture",
+    "width": 728.2173358154297,
+    "height": 1226,
+    "minFont": 16,
+    "labels": 13
+  }
+]

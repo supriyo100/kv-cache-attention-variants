@@ -1,0 +1,101 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "Head wiring side by side (8 of 32 query heads drawn; arrows = which cached K/V a head reads)",
+    "width": 729.1637313842771,
+    "height": 1765,
+    "minFont": 14,
+    "labels": 66
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "The big comparison table",
+    "width": 765.7578125,
+    "height": 1065.25,
+    "minFont": 13,
+    "labels": 59
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "Which term of M_KV = 2 * L * B * T * H_kv * d_h * S does each technique attack?",
+    "width": 737.1999999999998,
+    "height": 2008,
+    "minFont": 14,
+    "labels": 24
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "Quality vs efficiency: MLA is OFF the one-dimensional line",
+    "width": 736.1999999999998,
+    "height": 1067.5,
+    "minFont": 14,
+    "labels": 18
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "Retrofit levels: what does adoption cost?",
+    "width": 720,
+    "height": 784.25,
+    "minFont": 15,
+    "labels": 6
+  },
+  {
+    "n": "06",
+    "file": "06.svg",
+    "title": "ONE worked example: H = 32, d_h = 128, d_model = H*d_h = 4,096, L = 32 layers, BF16 (2 B)",
+    "width": 739.540746561886,
+    "height": 1352.75,
+    "minFont": 14,
+    "labels": 137
+  },
+  {
+    "n": "07",
+    "file": "07.svg",
+    "title": "Two different knobs: FEWER KV heads (GQA, MQA) vs a SMALLER KV representation (MLA)",
+    "width": 735.9999999999999,
+    "height": 1489,
+    "minFont": 14,
+    "labels": 24
+  },
+  {
+    "n": "08",
+    "file": "08.svg",
+    "title": "The GQA ratio H/G: one knob, a whole family (H = 32, d_h = 128, L = 32, BF16)",
+    "width": 722.5624999999999,
+    "height": 575.75,
+    "minFont": 15,
+    "labels": 50
+  },
+  {
+    "n": "09",
+    "file": "09.svg",
+    "title": "The knobs side by side",
+    "width": 716.6339843749997,
+    "height": 653.25,
+    "minFont": 15,
+    "labels": 60
+  },
+  {
+    "n": "10",
+    "file": "10.svg",
+    "title": "Bandwidth: every decode step re-reads the whole cache",
+    "width": 732.1624999999991,
+    "height": 803.75,
+    "minFont": 15,
+    "labels": 31
+  },
+  {
+    "n": "11",
+    "file": "11.svg",
+    "title": "Where this sits: the architecture decides HOW MUCH KV; the rest decides WHERE it lives and HOW FAST it is read",
+    "width": 732.9648968160377,
+    "height": 996.25,
+    "minFont": 15,
+    "labels": 12
+  }
+]

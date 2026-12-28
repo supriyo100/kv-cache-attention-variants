@@ -10,6 +10,11 @@ description: >-
 
 <p class="lede">K09 stopped reserving the worst case, and K10 started keeping finished prefixes around. Both bets pay most of the time. When they don't, a running request needs one more block and the pool is empty. The scheduler then has to decide who waits, who loses their cache, and how to keep everyone else's tokens flowing. Those decisions move latency more than any kernel does.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/batching_slots.webm" poster="../../assets/video/batching_slots.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: eight requests in four slots. Static batching takes 19 steps with 68 percent of slots busy, and request E waits 12 steps. Continuous batching takes 16 steps with 81 percent busy, and E waits 3 steps."></video>
+<figcaption><b>Static against continuous batching.</b> With static batching, finished slots <span class="k-waste">sit idle</span> until the longest request ends. With continuous batching a waiting request <span class="k-shared">takes the slot at once</span>. That keeps the GPU full, and it is also why the memory pool can run out while requests are still growing. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K11"></div>
 
 ## The question
@@ -39,7 +44,10 @@ Long prompts cause a different problem. A 4,000-token prefill in one iteration m
 decoding user wait for it. **Chunked prefill** cuts long prompts into pieces and runs each piece
 alongside the decodes, so no iteration grows past a token budget.
 
-![Serving scheduler: request lifecycle, on-demand block growth, early finish, memory pressure and the scheduler's options, admission control, static vs continuous batching](../../assets/excalidraw/serving_scheduler.svg){ .excalidraw }
+One request's whole life, from arrival to the moment its blocks go back to the pool. The loop in the
+middle runs once per token:
+
+![A request from arrival to block reuse, with the decode loop in the middle](../../assets/excalidraw/panels/serving_scheduler/01.svg){ .xpanel }
 
 The derivations are in [Step 9 · Scheduling](../../path/09-scheduling.md). This page sizes the
 pressure for a real model and maps it to engine settings.
@@ -145,11 +153,6 @@ scheduling (Orca) each freed slot takes a <span class="k-shared">new request</sp
 iteration, so the batch stays full and the KV blocks of finished requests go straight back to work.</figcaption>
 </figure>
 
-<figure class="ie-fig ie-anim">
-<video src="../../assets/video/batching_slots.webm" poster="../../assets/video/batching_slots.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: eight requests in four slots. Static batching takes 19 steps with 68 percent of slots busy, and request E waits 12 steps. Continuous batching takes 16 steps with 81 percent busy, and E waits 3 steps."></video>
-<figcaption><b>Static against continuous batching.</b> With static batching, finished slots <span class="k-waste">sit idle</span> until the longest request ends. With continuous batching a waiting request <span class="k-shared">takes the slot at once</span>, which raises throughput and shortens the queue part of TTFT. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
-</figure>
-
 **Admission by free blocks.** Admit request *r* only if its prompt fits with a watermark *W* of
 blocks kept free for growth, in arrival order (FCFS), so a big request at the head of the queue is
 not starved by small ones:
@@ -157,6 +160,8 @@ not starved by small ones:
 $$
 \Big\lceil \tfrac{T_{p,r} + 1}{B} \Big\rceil \;\le\; N_{\text{free}} - W .
 $$
+
+![Why "some memory is free" is not a safe reason to admit a request](../../assets/excalidraw/panels/serving_scheduler/05.svg){ .xpanel }
 
 **When a decode needs a block and none is free:**
 
@@ -166,6 +171,10 @@ $$
 3. **Recompute:** free all its blocks and put it back at the front of the queue with
    prompt + generated tokens as its new prompt. **Swap:** copy its blocks to CPU memory and copy
    them back before it runs again.
+
+Those are the common choices. The full menu, and what each one costs the user:
+
+![The pool is full: eight responses the scheduler can choose from](../../assets/excalidraw/panels/serving_scheduler/04.svg){ .xpanel }
 
 **Chunked prefill** (Sarathi-Serve, Agrawal et al., [arXiv 2403.02310](https://arxiv.org/abs/2403.02310)).
 Each iteration has a token budget τ. Decodes take one token each; prompt chunks fill the rest.

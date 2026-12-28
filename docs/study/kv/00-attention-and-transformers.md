@@ -10,6 +10,11 @@ description: >-
 
 <p class="lede">Part 1 is about one data structure, the KV cache. To see why it exists you need a clear picture of the machine that produces it: a stack of identical blocks that let tokens read from each other, then think on their own. This page builds that picture, from a 60-second sketch to a hand-worked attention example, then shows exactly where the keys and values come from.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/attention_read.webm" poster="../../assets/video/attention_read.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: in the sentence Time flies fast, the word fast sends its query to the key of each word so far. The matches are 4, 8 and 4, which become weights of 11, 79 and 11 percent, and the output is that mix of the three values. The keys and values do not change for the next word."></video>
+<figcaption><b>One word reads the others.</b> The <span class="k-compute">query</span> of “fast” is compared with the <span class="k-memory">key</span> of every word so far. The matches become weights, and the weights mix the <span class="k-memory">values</span>. The same three words are worked out with a pencil further down. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 !!! info "Where this page fits"
     Read it before [K01](01-decoding-without-a-cache.md) if "query, key, value" or "residual
     stream" are new words. If they are not, tick the objectives, mark it complete at the end and

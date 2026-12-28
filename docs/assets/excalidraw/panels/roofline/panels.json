@@ -1,0 +1,83 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "Two hardware ceilings joined by arithmetic intensity",
+    "width": 732.7912087912088,
+    "height": 905,
+    "minFont": 16,
+    "labels": 10
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "The whole thing in one table (toy GPU: 100 TFLOPS, 500 GB/s)",
+    "width": 740.2437499999999,
+    "height": 730,
+    "minFont": 14,
+    "labels": 51
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "The roofline drawn (log-log): toy GPU vs real A100 and H100",
+    "width": 732.3249999999996,
+    "height": 1566,
+    "minFont": 14,
+    "labels": 74
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "Why decode attention is memory-bound: AI = H_q / H_kv",
+    "width": 733.4867187499999,
+    "height": 828,
+    "minFont": 14,
+    "labels": 12
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "Batching rescues weight matmuls: AI = B (A100: ridge 200, roof 312 TFLOPS)",
+    "width": 737.1199999999998,
+    "height": 712,
+    "minFont": 15,
+    "labels": 15
+  },
+  {
+    "n": "06",
+    "file": "06.svg",
+    "title": "Two completely different cases: how to remove each bottleneck",
+    "width": 732,
+    "height": 1775.75,
+    "minFont": 15,
+    "labels": 14
+  },
+  {
+    "n": "07",
+    "file": "07.svg",
+    "title": "GPU A vs GPU B: you cannot answer without AI",
+    "width": 735.9999999999995,
+    "height": 473,
+    "minFont": 16,
+    "labels": 19
+  },
+  {
+    "n": "08",
+    "file": "08.svg",
+    "title": "LLM inference: prefill vs decode on the roofline",
+    "width": 720,
+    "height": 590,
+    "minFont": 16,
+    "labels": 5
+  },
+  {
+    "n": "09",
+    "file": "09.svg",
+    "title": "The architect's 4-step routine",
+    "width": 739.5999999999997,
+    "height": 440,
+    "minFont": 15,
+    "labels": 6
+  }
+]

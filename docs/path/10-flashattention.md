@@ -17,6 +17,11 @@ T×T score matrix to GPU memory. It is often summarized as "faster attention". T
 precise statement is that it turns attention's memory from quadratic to linear and removes
 round trips to HBM, using one algebraic trick, the online softmax.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../assets/video/flash_tiles.webm" poster="../assets/video/flash_tiles.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: the simple way writes a full grid of scores, 512 MiB, to main memory. FlashAttention scores one tile at a time on the chip and keeps only a running answer. It moves 688 MiB instead of 2,064 MiB."></video>
+<figcaption><b>Same answer, far less traffic.</b> The simple way writes every score to <span class="k-waste">main memory</span> and reads it back. FlashAttention scores one <span class="k-compute">tile</span> on the chip, folds it into a <span class="k-shared">running answer</span> and forgets it. <span class="tag theory">theoretical</span> The last row of the table below. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ## Problem
 
 A GPU has two memories that matter here. **HBM**: 80 GB at about 3.35 TB/s on an H100.

@@ -10,6 +10,11 @@ description: >-
 
 <p class="lede">Every trick so far makes each token cheaper, but the cache still grows with every token you keep. Linear attention stops the growth: it folds the whole past into one fixed-size matrix and updates it in place. The catch shows up twice, once in what the model can remember and once in your serving stack.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/state_vs_cache.webm" poster="../../assets/video/state_vs_cache.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: as tokens arrive the cache bar grows by 256 numbers per token while the state bar stays at 16,512 numbers. They are equal at about 65 tokens. At 100,000 tokens the cache holds 25,600,000 numbers."></video>
+<figcaption><b>Growing against fixed.</b> The <span class="k-memory">cache</span> adds a key and a value for every token. The <span class="k-shared">state</span> is one matrix that each token updates, so it is larger at first and smaller after about 65 tokens. Bars are to scale, for one head with 128 channels. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K08"></div>
 
 ## The question
@@ -33,6 +38,10 @@ thousands is hard.
 The delta rule makes the writing smarter. Before writing a new value under a key, it first
 erases what the board currently says for that key. A forget gate fades old content channel by
 channel. That is the core of Kimi Delta Attention (KDA).
+
+The two ways to remember, and the mix that production models use:
+
+![Full attention reads every token; a recurrent state folds them into one summary](../../assets/excalidraw/panels/architecture_evolution/03.svg){ .xpanel }
 
 Production models hedge: Kimi Linear interleaves three KDA layers with one full-attention (MLA)
 layer, so a minority of layers still keeps an exact cache for recall.

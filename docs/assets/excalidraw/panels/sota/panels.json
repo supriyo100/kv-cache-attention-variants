@@ -1,0 +1,47 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "What frontier open models actually cache (per token, all layers, BF16)",
+    "width": 733.9853749999997,
+    "height": 1435.75,
+    "minFont": 14,
+    "labels": 104
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "The SOTA toolbox, grouped by the problem each tool attacks",
+    "width": 739.1277644230769,
+    "height": 1628,
+    "minFont": 15,
+    "labels": 30
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "Worked example: 32K-token chats, 100 GB of HBM set aside for KV (= 93.1 GiB)",
+    "width": 724.8124999999998,
+    "height": 484,
+    "minFont": 15,
+    "labels": 21
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "A 2025-26 reference serving stack (top = what the model decides, bottom = what the hardware gives)",
+    "width": 592.921875,
+    "height": 568.5,
+    "minFont": 17,
+    "labels": 12
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "Symptom -> which SOTA tool to reach for first",
+    "width": 720,
+    "height": 616.75,
+    "minFont": 15,
+    "labels": 25
+  }
+]

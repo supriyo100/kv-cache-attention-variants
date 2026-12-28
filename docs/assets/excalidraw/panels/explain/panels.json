@@ -1,0 +1,74 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "Autoregressive generation pipeline (Part A1–A5)",
+    "width": 731.9471762084959,
+    "height": 736.5,
+    "minFont": 15,
+    "labels": 13
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "Naive decoding vs KV cache — prefill & decode (A6–A8)",
+    "width": 739.1201979573566,
+    "height": 921.5,
+    "minFont": 14,
+    "labels": 26
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "KV cache memory math (memory_calc.kv_cache_bytes)",
+    "width": 738.3312423706054,
+    "height": 650.5,
+    "minFont": 18,
+    "labels": 26
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "Attention variants — what gets cached (S3–S6)",
+    "width": 739.3999999999999,
+    "height": 946.5,
+    "minFont": 14,
+    "labels": 66
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "Repository module map (src/kv_cache_variants)",
+    "width": 724.7335069274161,
+    "height": 617.5,
+    "minFont": 13,
+    "labels": 16
+  },
+  {
+    "n": "06",
+    "file": "06.svg",
+    "title": "PagedAttention block table (S10 / vLLM)",
+    "width": 727.7198486328125,
+    "height": 666.25,
+    "minFont": 14,
+    "labels": 27
+  },
+  {
+    "n": "07",
+    "file": "07.svg",
+    "title": "SOTA inference routes — layer → bottleneck attacked (Part C2)",
+    "width": 715.2136840820312,
+    "height": 842.5,
+    "minFont": 17,
+    "labels": 22
+  },
+  {
+    "n": "08",
+    "file": "08.svg",
+    "title": "SOTA fine-tuning routes (Part C1)",
+    "width": 724.7358764648436,
+    "height": 905.5,
+    "minFont": 15,
+    "labels": 13
+  }
+]

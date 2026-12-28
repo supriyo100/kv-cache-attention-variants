@@ -15,6 +15,11 @@ the rest stream in at a steady rhythm. Those two numbers, the wait and the rhyth
 different parts of the system. This step names every stage a request passes through, defines
 the metrics precisely, and derives how much KV memory a given load needs.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../assets/video/metrics_timeline.webm" poster="../assets/video/metrics_timeline.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: one request waits 40 ms in the queue, spends 120 ms in prefill, then emits eight tokens. TTFT is 160 ms. The seven gaps are 25 ms except one of 95 ms, so TPOT is 35 ms, the whole answer takes 405 ms, and the user sees 28.6 tokens per second."></video>
+<figcaption><b>Five numbers from one request.</b> TTFT covers the <span class="k-waste">queue</span> and the <span class="k-compute">prefill</span>. After that, every gap between <span class="k-memory">tokens</span> is an ITL, and TPOT is their average. The times are an example. The 95 ms stall barely shows in the average, which is why p99 ITL is watched too. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ## Problem
 
 "The model is slow" is not a diagnosis. A request's latency is a sum of stages that live on
@@ -119,11 +124,6 @@ first token, decode steps arrive at a steady ITL until another request's prefill
 GPU and stretches one gap. That outlier is invisible in mean TPOT but obvious in p99 ITL.
 Colors: <span class="k-compute">compute-bound work</span>, <span class="k-memory">bandwidth-bound
 work</span>, <span class="k-waste">time spent waiting</span>.</figcaption>
-</figure>
-
-<figure class="ie-fig ie-anim">
-<video src="../assets/video/metrics_timeline.webm" poster="../assets/video/metrics_timeline.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: one request waits 40 ms in the queue, spends 120 ms in prefill, then emits eight tokens. TTFT is 160 ms. The seven gaps are 25 ms except one of 95 ms, so TPOT is 35 ms, the whole answer takes 405 ms, and the user sees 28.6 tokens per second."></video>
-<figcaption><b>Five numbers from one request.</b> TTFT covers the <span class="k-waste">queue</span> and the <span class="k-compute">prefill</span>. After that, every gap between <span class="k-memory">tokens</span> is an ITL, and TPOT is their average. The times are an example. The 95 ms stall barely shows in the average, which is why p99 ITL is watched too. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
 </figure>
 
 ## How much KV memory does a load need? (Little's law)

@@ -10,6 +10,11 @@ description: >-
 
 <p class="lede">GQA shrinks the cache by making heads share. That costs every head its own view of the past. DeepSeek took another route: store one short vector per token and let each of 128 heads decode its own keys and values from it. The cache ends up smaller than Llama-3-70B's GQA cache, with all 128 heads kept.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/mla_latent.webm" poster="../../assets/video/mla_latent.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: one token would take 32,768 numbers per layer with 128 separate heads. MLA compresses it to 512 plus 64, 576 numbers, 57 times fewer. The cache holds one such row per token, and all 128 heads read the rows directly. DeepSeek-V3 caches 70,272 bytes per token; Llama-3-70B with GQA caches 327,680."></video>
+<figcaption><b>One compressed copy per token.</b> MLA stores a <span class="k-shared">512-number latent</span> and a <span class="k-compute">64-number position key</span>, where 128 separate heads would store 32,768 numbers. Every head then reads the compressed rows directly. Shapes from DeepSeek-V3. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K06"></div>
 
 ## The question
@@ -26,6 +31,8 @@ form (the latent), plus the recipe for each view (the up-projection weights). Th
 weights, read once per step for the whole batch, not per token. So the per-token cost is just the
 latent.
 
+![What is cached: 576 numbers instead of 32,768](../../assets/excalidraw/panels/mla/02.svg){ .xpanel }
+
 The trick that makes it fast is **absorption**: the recipe for keys can be folded into the query,
 and the recipe for values into the output projection. Attention then runs directly against the
 cached latents, and nobody ever rebuilds the full keys and values.
@@ -34,8 +41,6 @@ One thing gets in the way: position. RoPE rotates each key by its position, and 
 sits right between the two matrices you want to fold together. MLA's fix is to carry position in
 a small separate key. Start with [RoPE by hand](../rope_by_hand.md) if the rotation is new to you,
 then read [MLA + RoPE](../rope_by_hand.md#mla-rope) for exactly how the two collide.
-
-![MLA poster: every DeepSeek-V2 matrix with its shape, and what is cached](../../assets/excalidraw/mla.svg){ .excalidraw }
 
 **The main exercise is [MLA by hand](../mla_by_hand.md).** It works each idea with four-number
 examples, then walks through every equation of DeepSeek-V2 §2.1 with the real shapes. This page
@@ -61,6 +66,8 @@ less per token than Llama-3-70B. For one 32K-token conversation: 70,272 × 32,76
 32,768 numbers per token. MLA caches 576, which is 32,768 / 576 ≈ **56.9×** less. In cache size
 that is the same as GQA with 576 / (2 × 128) = **2.25** KV heads, yet every query head keeps its
 own key and value view.
+
+![GQA shares heads; MLA compresses what every head reads](../../assets/excalidraw/panels/mla/08.svg){ .xpanel }
 
 Both bytes-per-token figures are pinned in `tests/test_kv_track_numbers.py`
 (`test_k03_mla_and_gqa_per_token`), and the ratios in `test_k06_mla_vs_gqa`.
@@ -157,6 +164,8 @@ then dot it with every cached latent. Values work the same way: $W^{UV}_i$ moves
 attention sum and merges with $W^O$. Decode becomes MQA-like, with all 128 heads reading one
 576-wide key ([c<sup>KV</sup>; k<sup>R</sup>]) and one 512-wide value (c<sup>KV</sup>) per token.
 
+![Absorption: move the up-projections off the cached tokens](../../assets/excalidraw/panels/mla/04.svg){ .xpanel }
+
 **Why the RoPE key is separate.** If you rotated the content key, the score would become
 $\mathbf{c}^{Q\top} W^{UQ\top}_i R_{n-m} W^{UK}_i \mathbf{c}^{KV}_j$. The rotation $R_{n-m}$
 depends on the gap between the two tokens and sits between $W^{UQ}$ and $W^{UK}$, so the product
@@ -164,6 +173,11 @@ can't be precomputed once. So the content path stays unrotated and
 absorbable, and a small 64-wide rotated key, shared by all heads, carries position. The score is
 the sum of the two dot products. Derivation: [MLA by hand §6–7](../mla_by_hand.md#6-rope-and-why-it-breaks-absorption),
 and [RoPE by hand · MLA + RoPE](../rope_by_hand.md#mla-rope).
+
+![Why RoPE gets in the way, and the separate 64-wide key that fixes it](../../assets/excalidraw/panels/mla/05.svg){ .xpanel }
+
+The complete dataflow, with every matrix shape, is on the zoomable sheet in
+[Session 6 · MLA](../../sessions/06_mla.md).
 
 **Arithmetic intensity.** Absorbed decode for DeepSeek's shape (128 heads, 576-wide keys, 512-wide
 values) does 2 × 128 × (576 + 512) FLOPs per cached token per layer and reads 576 × 2 bytes:

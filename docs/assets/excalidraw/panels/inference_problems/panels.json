@@ -1,0 +1,65 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "The one equation and the three questions",
+    "width": 739.1634615384615,
+    "height": 2737.75,
+    "minFont": 15,
+    "labels": 44
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "CAPACITY — can it fit? (cards 1-5)",
+    "width": 720,
+    "height": 2295,
+    "minFont": 14,
+    "labels": 37
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "BANDWIDTH — can HBM feed the cores? (cards 6-11)",
+    "width": 739.7597862535711,
+    "height": 2514.25,
+    "minFont": 14,
+    "labels": 51
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "ALLOCATION — where do the bytes live? (cards 12-15)",
+    "width": 736.6851562499996,
+    "height": 1265.5,
+    "minFont": 14,
+    "labels": 22
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "QUALITY — can we keep the model's retrieval ability? (cards 16-19)",
+    "width": 720,
+    "height": 1432.5,
+    "minFont": 14,
+    "labels": 25
+  },
+  {
+    "n": "06",
+    "file": "06.svg",
+    "title": "ARCHITECTURE FIXES — change what is cached (cards 20-23)",
+    "width": 720,
+    "height": 1211.5,
+    "minFont": 14,
+    "labels": 22
+  },
+  {
+    "n": "07",
+    "file": "07.svg",
+    "title": "The complete problem statement and objective",
+    "width": 720,
+    "height": 870.5,
+    "minFont": 15,
+    "labels": 10
+  }
+]

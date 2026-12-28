@@ -1,0 +1,83 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "Request lifecycle: from arrival to block reuse",
+    "width": 712.0805383372118,
+    "height": 2520.25,
+    "minFont": 16,
+    "labels": 21
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "Decode allocation: memory grows on demand (P = 16 tokens)",
+    "width": 726.640625,
+    "height": 894.75,
+    "minFont": 14,
+    "labels": 34
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "Request finishes early: 1.2K actual vs 32K reserved",
+    "width": 723.1615095967303,
+    "height": 526.5,
+    "minFont": 16,
+    "labels": 7
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "Requests that do NOT finish: memory pressure (10 GB KV pool)",
+    "width": 739.9999999999998,
+    "height": 2230.5,
+    "minFont": 16,
+    "labels": 20
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "Admission control: 'free VRAM > 0' is not enough",
+    "width": 740,
+    "height": 860,
+    "minFont": 16,
+    "labels": 15
+  },
+  {
+    "n": "06",
+    "file": "06.svg",
+    "title": "Static vs continuous batching (A = 20, B = 500, C = 50, D = 1000 tokens)",
+    "width": 746.6492820336753,
+    "height": 1342,
+    "minFont": 14,
+    "labels": 45
+  },
+  {
+    "n": "07",
+    "file": "07.svg",
+    "title": "Memory-aware scheduling: what the scheduler must weigh",
+    "width": 723.6786639404295,
+    "height": 706.875,
+    "minFont": 17,
+    "labels": 14
+  },
+  {
+    "n": "08",
+    "file": "08.svg",
+    "title": "Uncertain future demand: 1000 blocks, 800 used",
+    "width": 740,
+    "height": 1007.5,
+    "minFont": 16,
+    "labels": 17
+  },
+  {
+    "n": "09",
+    "file": "09.svg",
+    "title": "VRAM utilisation is not GPU efficiency",
+    "width": 739.9999999999995,
+    "height": 1236,
+    "minFont": 16,
+    "labels": 21
+  }
+]

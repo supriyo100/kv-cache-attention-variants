@@ -73,7 +73,7 @@
   color: inherit;
 }
 
-.gallery img {
+.gallery :is(img, svg) {
   display: block;
   width: 100%;
   height: 160px;
@@ -82,7 +82,7 @@
   background: #ffffff;
 }
 
-[data-md-color-scheme="slate"] .gallery img { filter: invert(0.92) hue-rotate(180deg); }
+[data-md-color-scheme="slate"] .gallery :is(img, svg) { filter: invert(0.92) hue-rotate(180deg); }
 
 .gallery span {
   display: block;

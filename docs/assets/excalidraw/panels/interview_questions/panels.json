@@ -1,0 +1,38 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "System-design scenario walkthroughs",
+    "width": 716.2575073242188,
+    "height": 65,
+    "minFont": 18,
+    "labels": 1
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "A. 70B chatbot OOMs at 32 concurrent 8K chats (Worked, 4xA100-80GB)",
+    "width": 725.6216216216217,
+    "height": 962.75,
+    "minFont": 15,
+    "labels": 9
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "B. 128K document QA on Llama-3-70B, 8xH100-80GB (TP=8)",
+    "width": 725.6216216216217,
+    "height": 962.75,
+    "minFont": 15,
+    "labels": 9
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "C. Meet TTFT < 2 s and TPOT < 50 ms under mixed traffic",
+    "width": 725.6216216216217,
+    "height": 962.75,
+    "minFont": 15,
+    "labels": 9
+  }
+]

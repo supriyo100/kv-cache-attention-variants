@@ -1,31 +1,32 @@
 # Gallery
 
-Every diagram in these docs in one place. Click a drawing to go to the page that explains it.
+Every diagram in these docs in one place. Each card shows the first sketch of a drawing. Click it to
+step through the rest, on the page that explains them.
 The live viewer opens any drawing full screen, and the `.excalidraw` source files are in
 [`docs/assets/excalidraw/`](https://github.com/supriyo100/kv-cache-attention-variants/tree/main/docs/assets/excalidraw).
 
 ## Excalidraw drawings
 
 <div class="gallery">
-<a href="sessions/02_kv_cache_memory_math.html"><img src="assets/excalidraw/memory.svg" alt="KV cache memory: worked example" loading="lazy"><span>KV cache memory: worked example</span></a>
-<a href="sessions/02_kv_cache_memory_math.html"><img src="assets/excalidraw/vram_budget_a100.svg" alt="A100 40 GB VRAM budget" loading="lazy"><span>A100 40 GB VRAM budget</span></a>
-<a href="sessions/04_mqa.html"><img src="assets/excalidraw/mqa.svg" alt="MQA: one K/V head" loading="lazy"><span>MQA: one K/V head</span></a>
-<a href="sessions/05_gqa.html"><img src="assets/excalidraw/gqa.svg" alt="GQA: g query heads per K/V head" loading="lazy"><span>GQA: g query heads per K/V head</span></a>
-<a href="sessions/06_mla.html"><img src="assets/excalidraw/mla.svg" alt="MLA: latent cache + decoupled RoPE" loading="lazy"><span>MLA: latent cache + decoupled RoPE</span></a>
-<a href="sessions/07_rope.html"><img src="assets/excalidraw/rope.svg" alt="RoPE: math and shapes" loading="lazy"><span>RoPE: math and shapes</span></a>
-<a href="sessions/08_flashattention.html"><img src="assets/excalidraw/roofline.svg" alt="Roofline: decode vs prefill" loading="lazy"><span>Roofline: decode vs prefill</span></a>
-<a href="sessions/10_pagedattention_vllm.html"><img src="assets/excalidraw/paged_attention.svg" alt="PagedAttention" loading="lazy"><span>PagedAttention</span></a>
-<a href="sessions/10_pagedattention_vllm.html"><img src="assets/excalidraw/kv_memory_management.svg" alt="KV memory management" loading="lazy"><span>KV memory management</span></a>
-<a href="beyond/variants_compared.html"><img src="assets/excalidraw/comparison.svg" alt="MHA vs MQA vs GQA vs MLA" loading="lazy"><span>MHA vs MQA vs GQA vs MLA</span></a>
-<a href="beyond/variants_compared.html"><img src="assets/excalidraw/architecture_evolution.svg" alt="Architecture evolution" loading="lazy"><span>Architecture evolution</span></a>
-<a href="beyond/sota_map.html"><img src="assets/excalidraw/kv_cache_sota_map.svg" alt="KV cache SOTA map" loading="lazy"><span>KV cache SOTA map</span></a>
-<a href="sota/index.html#five-directions"><img src="assets/excalidraw/kv_cache_evolution.svg" alt="KV cache evolution, 2019 to 2026" loading="lazy"><span>KV cache evolution, 2019 to 2026</span></a>
-<a href="beyond/sota_map.html"><img src="assets/excalidraw/sota.svg" alt="SOTA models and engines" loading="lazy"><span>SOTA models and engines</span></a>
-<a href="beyond/inference_problems.html"><img src="assets/excalidraw/inference_problems.svg" alt="Inference problems" loading="lazy"><span>Inference problems</span></a>
-<a href="beyond/serving.html"><img src="assets/excalidraw/serving_stack.svg" alt="Serving stack" loading="lazy"><span>Serving stack</span></a>
-<a href="beyond/serving.html"><img src="assets/excalidraw/serving_scheduler.svg" alt="Serving scheduler" loading="lazy"><span>Serving scheduler</span></a>
-<a href="study/explanation.html"><img src="assets/excalidraw/explain.svg" alt="Visual companion to the deep dive" loading="lazy"><span>Visual companion to the deep dive</span></a>
-<a href="study/interview_questions.html"><img src="assets/excalidraw/interview_questions.svg" alt="Interview question map" loading="lazy"><span>Interview question map</span></a>
+<a href="sessions/02_kv_cache_memory_math.html#sheet-memory-01">![](assets/excalidraw/panels/memory/01.svg){ .xthumb }<span>KV cache memory: worked example · 4 sketches</span></a>
+<a href="sessions/02_kv_cache_memory_math.html#sheet-vram_budget_a100-01">![](assets/excalidraw/panels/vram_budget_a100/01.svg){ .xthumb }<span>A100 40 GB VRAM budget · 7 sketches</span></a>
+<a href="sessions/04_mqa.html#sheet-mqa-01">![](assets/excalidraw/panels/mqa/01.svg){ .xthumb }<span>MQA: one K/V head · 9 sketches</span></a>
+<a href="sessions/05_gqa.html#sheet-gqa-01">![](assets/excalidraw/panels/gqa/01.svg){ .xthumb }<span>GQA: g query heads per K/V head · 10 sketches</span></a>
+<a href="sessions/06_mla.html#sheet-mla-01">![](assets/excalidraw/panels/mla/01.svg){ .xthumb }<span>MLA: latent cache + decoupled RoPE · 14 sketches</span></a>
+<a href="sessions/07_rope.html#sheet-rope-01">![](assets/excalidraw/panels/rope/01.svg){ .xthumb }<span>RoPE: math and shapes · 10 sketches</span></a>
+<a href="sessions/08_flashattention.html#sheet-roofline-01">![](assets/excalidraw/panels/roofline/01.svg){ .xthumb }<span>Roofline: decode vs prefill · 9 sketches</span></a>
+<a href="sessions/10_pagedattention_vllm.html#sheet-paged_attention-01">![](assets/excalidraw/panels/paged_attention/01.svg){ .xthumb }<span>PagedAttention · 10 sketches</span></a>
+<a href="sessions/10_pagedattention_vllm.html#sheet-kv_memory_management-01">![](assets/excalidraw/panels/kv_memory_management/01.svg){ .xthumb }<span>KV memory management · 10 sketches</span></a>
+<a href="beyond/variants_compared.html#sheet-comparison-01">![](assets/excalidraw/panels/comparison/01.svg){ .xthumb }<span>MHA vs MQA vs GQA vs MLA · 11 sketches</span></a>
+<a href="beyond/variants_compared.html#sheet-architecture_evolution-01">![](assets/excalidraw/panels/architecture_evolution/01.svg){ .xthumb }<span>Architecture evolution · 5 sketches</span></a>
+<a href="beyond/sota_map.html#sheet-kv_cache_sota_map-01">![](assets/excalidraw/panels/kv_cache_sota_map/01.svg){ .xthumb }<span>KV cache SOTA map · 6 sketches</span></a>
+<a href="sota/index.html#sheet-kv_cache_evolution-01">![](assets/excalidraw/panels/kv_cache_evolution/01.svg){ .xthumb }<span>KV cache evolution, 2019 to 2026 · 5 sketches</span></a>
+<a href="beyond/sota_map.html#sheet-sota-01">![](assets/excalidraw/panels/sota/01.svg){ .xthumb }<span>SOTA models and engines · 5 sketches</span></a>
+<a href="beyond/inference_problems.html#sheet-inference_problems-01">![](assets/excalidraw/panels/inference_problems/01.svg){ .xthumb }<span>Inference problems · 7 sketches</span></a>
+<a href="beyond/serving.html#sheet-serving_stack-01">![](assets/excalidraw/panels/serving_stack/01.svg){ .xthumb }<span>Serving stack · 9 sketches</span></a>
+<a href="beyond/serving.html#sheet-serving_scheduler-01">![](assets/excalidraw/panels/serving_scheduler/01.svg){ .xthumb }<span>Serving scheduler · 9 sketches</span></a>
+<a href="study/explanation.html#sheet-explain-01">![](assets/excalidraw/panels/explain/01.svg){ .xthumb }<span>Visual companion to the deep dive · 8 sketches</span></a>
+<a href="study/interview_questions.html#sheet-interview_questions-01">![](assets/excalidraw/panels/interview_questions/01.svg){ .xthumb }<span>Interview question map · 4 sketches</span></a>
 </div>
 
 ## Interactive HTML diagrams

@@ -10,6 +10,11 @@ description: >-
 
 <p class="lede">Sixteen modules gave you a toolbox: smaller heads, latents, windows, pages, shared prefixes, schedulers, eviction, quantization, low rank, tiers, routing. A real workload never needs all of them, and the wrong one can cost you accuracy you can't get back. This module is about the order you reach for them, and how to tell when to stop.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/strategy_picker.webm" poster="../../assets/video/strategy_picker.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: on 8 GPUs with 640 GB together the weights take 141 GB and one 128K document 43 GB of cache, so 10 documents fit before memory runs out. With the cache in 8 bits, 20 fit."></video>
+<figcaption><b>A strategy is a walk, not a recipe.</b> Compute a number, see what <span class="k-waste">runs out</span> first, fix that, and compute again. This is workload (a) below: 128K-token documents for Llama-3-70B on eight H100s, keeping 10% of the memory free. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K17"></div>
 
 ## The question
@@ -95,13 +100,14 @@ training: GQA and MLA (K05, K06), cross-layer sharing and windows (K07), hybrids
 prefix reuse (K10), scheduling (K11), tiers (K15), routing and P/D (K16).
 <span class="k-waste">Lossy serving levers</span> change the bytes themselves: eviction and selection
 (K12), quantization (K13), low rank (K14). Only the last group can silently change an answer.
-The Excalidraw version of the same split is the serving-stack plate in
-<a href="16-kv-across-machines.html">K16</a>.</figcaption>
+The sketch below names the problem each layer solves.</figcaption>
 </figure>
 
 Two rules fall out of the picture. **Fix the layer that is actually short.** Paging cannot shrink one
 request's cache, and quantization cannot fix a queue. And **prefer the lossless chip on a layer
 before the lossy one**, because a lossless lever can only cost you speed, never an answer.
+
+![Five layers of the serving stack and the class of problem each one owns](../../assets/excalidraw/panels/serving_stack/07.svg){ .xpanel }
 
 For the scenario view of the same question (eight workloads from the survey, each with what fits
 and what to avoid), read [Which method for which workload](../../sota/scenarios.md). This page
@@ -129,6 +135,10 @@ tensor parallelism over 8 H100s.
 | 8 · Long context | Does one request outgrow one GPU or one node? | KV per request vs pool | [K07](07-layers-and-windows.md), [K12](12-eviction.md)–[K16](16-kv-across-machines.md) | 42.95 GB fits the 434.8 GB pool: no CP needed |
 | 9 · TTFT | Is the first token late? | queue + prefill | [K04 diagnosis](04-why-decode-is-memory-bound.md#diagnose-ttft-tpot) | prefill alone **5.19 s** at peak: reuse prefixes, chunk |
 | 10 · TPOT | Are later tokens slow? | step 6, measured | [K04 diagnosis](04-why-decode-is-memory-bound.md#diagnose-ttft-tpot) | bound by bytes; FP8 doubles batch at the same 21.3 ms |
+
+The same ten questions as a flow you can walk with a finger:
+
+![Ten questions in order, each with the fix to reach for](../../assets/excalidraw/panels/serving_stack/08.svg){ .xpanel }
 
 Steps 1–3 are capacity, 4–6 are how well the bytes are used, 7–8 are who gets the bytes, and 9–10
 are what the user feels. For 9 and 10, read the two numbers together with the

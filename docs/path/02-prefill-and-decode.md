@@ -16,6 +16,11 @@ token per sequence and spends most of its time moving weights and cached keys ou
 This step counts the FLOPs and bytes of each, puts both on a roofline, and shows why the two
 phases need different optimizations.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../assets/video/batch_tradeoff.webm" poster="../assets/video/batch_tradeoff.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: as the batch grows from 1 to 64, time per token rises from 4.9 to 15.0 ms while total throughput rises from 203 to 4,257 tokens per second. With a 10 ms target, batch 64 misses it and batch 32, at 9.9 ms and 3,230 tokens per second, has the best goodput."></video>
+<figcaption><b>More users, slower tokens.</b> A bigger batch shares each read of the weights, so the GPU produces <span class="k-compute">more tokens in total</span> while each user waits <span class="k-memory">longer per token</span>. <span class="tag theory">theoretical</span> Llama-3-8B on an H100, 4,096 cached tokens per request. The roofline below explains both curves. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ## Problem
 
 On an H100, Llama-3-8B prefills an 8K-token prompt in about 150 ms, roughly 55,000 tokens/s.

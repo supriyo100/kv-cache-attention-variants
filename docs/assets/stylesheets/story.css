@@ -242,3 +242,36 @@ figure.ie-fig:is(:fullscreen, .fs-fallback) figcaption { flex: none; max-width: 
 @media (hover: none) {
   .vs-plate__canvas, .fs-stage { cursor: zoom-in; }
 }
+
+/* ---- A whole drawing as numbered sketches, one open at a time (hooks/embeds.py _sequence) ---- */
+.md-typeset .xd-seq { margin: 1.6em 0; border: 1px solid var(--ie-rule); border-radius: 10px; background: var(--ie-paper); overflow: hidden; }
+.md-typeset .xd-seq__title {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 1rem; margin: 0; padding: 0.7rem 1rem;
+  max-width: none; font: 0.74rem/1.4 var(--ie-font-ui); color: var(--ie-ink);
+}
+.md-typeset .xd-seq__title span { color: var(--ie-ink-2); }
+.md-typeset .xd-seq > details {
+  margin: 0; padding: 0; border: 0; border-top: 1px solid var(--ie-rule); border-radius: 0; box-shadow: none;
+  background: transparent; font-size: inherit; scroll-margin-top: 5.4rem;
+}
+.md-typeset .xd-seq > details > summary {
+  display: flex; align-items: center; gap: 0.7rem; min-height: 2.2rem; margin: 0; padding: 0.45rem 2.4rem 0.45rem 1rem;
+  border: 0; border-radius: 0; background: transparent; font: 500 0.74rem/1.4 var(--ie-font-ui); color: var(--ie-ink); cursor: pointer;
+}
+.md-typeset .xd-seq > details > summary::before { display: none; }
+.md-typeset .xd-seq > details > summary:hover { background: var(--ie-paper-2); }
+.md-typeset .xd-seq > details > summary:focus-visible { outline: 2px solid var(--ie-link); outline-offset: -2px; }
+.xd-seq__no { flex: none; min-width: 1.3rem; font: 600 0.68rem/1 var(--ie-font-mono); color: var(--ie-memory); text-align: right; }
+.md-typeset .xd-seq > .xd-seq__item[open] > summary { font-weight: 700; background: var(--ie-paper-2); }
+.md-typeset .xd-seq .xd-panel { margin: 0; border-width: 1px 0; border-radius: 0; }
+.md-typeset .xd-seq__whole .xd-poster { margin: 0; border-width: 1px 0 0; border-radius: 0; }
+.xd-seq__nav { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; padding: 0.6rem 1rem 0.8rem; }
+.md-typeset .xd-seq__nav a {
+  display: block; min-height: 2.2rem; padding: 0.4rem 0.7rem; border: 1px solid var(--ie-rule); border-radius: 6px;
+  font: 500 0.7rem/1.35 var(--ie-font-ui); color: var(--ie-ink); overflow: hidden;
+}
+.md-typeset .xd-seq__nav a:hover { border-color: var(--ie-ink-2); background: var(--ie-paper-2); }
+.md-typeset .xd-seq__nav a:focus-visible { outline: 2px solid var(--ie-link); outline-offset: 1px; }
+.xd-seq__nav small { display: block; color: var(--ie-ink-2); font-size: 0.64rem; }
+.xd-seq__next { text-align: right; }
+@media print { .xd-seq__nav { display: none; } }

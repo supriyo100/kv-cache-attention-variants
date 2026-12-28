@@ -10,6 +10,11 @@ description: >-
 
 <p class="lede">K17 chose a strategy. Now it has to run at three in the morning. Every KV incident is a byte budget broken somewhere: too many tokens for the pool, a prefix cache that went cold, a scale that went missing in a quantized cache. This page gives you the knobs that set the budget, the metrics that show it breaking, and a fixed drill for the three incidents you are most likely to meet.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/runbook_alarm.webm" poster="../../assets/video/runbook_alarm.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: on a 40 GB card, weights take 14 GB, workspace 4 GB and each request 6.55 GB. Three requests fit and the fourth would need 44.2 GB. Either it waits, or an 8-bit cache lets all four fit in 31.1 GB."></video>
+<figcaption><b>One alarm, two ways out.</b> The fourth 100,000-token request <span class="k-waste">does not fit</span> on a 40 GB card. Either it waits its turn, or an 8-bit cache makes room for all four. The same numbers are worked out by hand below for the toy 7B. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K18"></div>
 
 ## The question
@@ -61,7 +66,7 @@ The toy 7B from K03 (L 32, H<sub>kv</sub> 8, d<sub>h</sub> 64, FP16, 65,536 B pe
    (1.5 + 1.0 + 1.5).
 4. **Batch 1.** 14 + 6.55 + 4 = **24.55 GB** of 40: fits, with 15.45 GB to spare.
 
-![A100 40 GB budget: 14 GB weights, 6.55 GB KV, about 4 GB for activations, workspace and runtime](../../assets/excalidraw/vram_budget_a100.svg){ .excalidraw }
+![What to try first on a real A100: fit the weights, fit the cache, then speed, then throughput](../../assets/excalidraw/panels/vram_budget_a100/07.svg){ .xpanel }
 
 **The follow-up: batch 4.** Four caches are 4 × 6.55 = **26.2 GB**. Weights plus KV alone are
 14 + 26.2 = **40.2 GB**, more than the card before any workspace; with it, **44.2 GB**. The fourth

@@ -10,6 +10,11 @@ description: >-
 
 <p class="lede">K05 and K06 shrank what one layer stores per token. Two factors of the formula are left: how many layers store anything, and how many tokens each layer keeps. A model can let neighbouring layers share one cache, and it can let most layers look only at the last few thousand tokens. Both are in models you serve today.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/window_layers.webm" poster="../../assets/video/window_layers.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: a grid of layers by tokens. With every layer keeping all 32K tokens the cache is 4 GiB. If layers share in pairs it is 2 GiB, with one full layer in four and a 4K window elsewhere 1.375 GiB, and with every layer windowed 512 MiB."></video>
+<figcaption><b>Fewer layers, then fewer tokens.</b> First, neighbouring layers <span class="k-shared">share</span> one cache. Then most layers keep only the recent tokens, and one in four still keeps everything. <span class="tag theory">theoretical</span> Llama-3-8B shape at 32K tokens with a 4K window; the grid is a small drawing of its 32 layers. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K07"></div>
 
 ## The question
@@ -25,6 +30,12 @@ keep different tokens.
 values. Cross-layer attention (CLA) makes that explicit: one layer computes K and V, and the
 next layer attends to the same cache instead of making its own. Half the layers write, all of
 them read.
+
+Side by side, here is what each layer of eight keeps under the designs in this part of the course.
+C and D are this page's cross-layer sharing; E to G are the hybrids of
+[K08](08-state-instead-of-cache.md):
+
+![What each of eight layers caches: GQA, MLA, CLA, YOCO, pure state, Jamba and Qwen3-Next](../../assets/excalidraw/panels/architecture_evolution/02.svg){ .xpanel }
 
 **Windows.** Most of what a layer needs is nearby. A sliding window keeps only the last *w*
 tokens in a layer's cache and forgets the rest. Information from further back still flows
@@ -154,7 +165,7 @@ frequency pairs reach angles never seen in training. PI, NTK and YaRN rescale th
 (`rope.py` implements all three; bank Q22–Q25). Why only the slow pairs:
 [RoPE by hand · fast and slow pairs](../rope_by_hand.md#fast-and-slow-pairs).
 
-![RoPE poster: the rotation math and shapes for one d_h = 128 head, and context extension](../../assets/excalidraw/rope.svg){ .excalidraw }
+![Going past the trained length: position interpolation, NTK and YaRN, pair by pair](../../assets/excalidraw/panels/rope/09.svg){ .xpanel }
 
 [D09 · Context extension: Linear, NTK, YaRN](../../assets/diagrams/D09_rope_context_extension.html){ .diagram }
 

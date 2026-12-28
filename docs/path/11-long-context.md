@@ -16,6 +16,11 @@ are requirements, and they stop being interchangeable. "Long context is expensiv
 separate problems. Each technique addresses one or two of them and often makes another
 worse.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../assets/video/evict_compress.webm" poster="../assets/video/evict_compress.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: a 16-token cache shrunk two ways. H2O eviction keeps a recent window of 4 and the 4 tokens with the most attention, dropping 8. Quantization keeps all 16 and stores each number in BF16, then FP8, then 2-bit KIVI, 19 percent of the BF16 bytes."></video>
+<figcaption><b>Two of the fixes for a cache that is too big.</b> Eviction keeps the <span class="k-compute">recent</span> and <span class="k-shared">most used</span> tokens and <span class="k-waste">drops the rest</span>. Quantization keeps every token in fewer bytes. Each helps with memory and has its own way to go wrong, as the table in this step shows. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ## Problem: six things break
 
 <span class="tag theory">theoretical</span> Llama-3-8B, BF16, one H100, a single 128K-token

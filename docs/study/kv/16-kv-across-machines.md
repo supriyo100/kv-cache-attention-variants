@@ -11,6 +11,11 @@ description: >-
 
 <p class="lede">K15 moved KV down the ladder inside one server. A production service is many servers. Each replica has its own prefix cache, so a chat whose third turn lands on a different replica from its second recomputes its whole history. A prompt prefilled on one GPU may be decoded on another. And a million-token context does not fit on any single GPU. All three are the same problem: the KV is on one machine and the work is on another.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/kv_transfer.webm" poster="../../assets/video/kv_transfer.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: GPU 1 reads a 100,000-token prompt in 2.74 seconds, sends 6.55 GB of cache over the network in 131 ms, and GPU 2 writes the answer while GPU 1 starts the next prompt."></video>
+<figcaption><b>Split the two jobs.</b> One GPU <span class="k-compute">reads prompts</span>, another <span class="k-memory">writes answers</span>, and the <span class="k-shared">cache crosses the network once</span>. The time bar is to scale up to the first token. <span class="tag theory">theoretical</span> The toy 7B from K03 over InfiniBand at 50 GB/s. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K16"></div>
 
 ## The question
@@ -47,7 +52,7 @@ stops, but the prompt's KV must cross the network once, from the prefill pool to
 slice's KV, but attention needs every query to see every earlier key, so blocks of K/V (or partial
 results) travel between GPUs. Capacity stops being the limit; the links between GPUs start to be.
 
-![Serving stack: where KV is stored versus how attention is computed, the long-context menu, context parallelism of 1M tokens over 4 GPUs, and the full serving stack](../../assets/excalidraw/serving_stack.svg){ .excalidraw }
+![A million tokens over four GPUs: each holds a quarter of the KV and passes it round a ring](../../assets/excalidraw/panels/serving_stack/05.svg){ .xpanel }
 
 The derivations of parallelism and disaggregation are in
 [Step 12 · Scaling out](../../path/12-scaling-out.md). This page works the KV side of each.

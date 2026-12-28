@@ -87,3 +87,61 @@ test("check reports a lost label, an overlap and a loose arrow", () => {
   const bad = L.check(src, [a, u, { ...v, y: 104 }, { ...z, x: 400 }], L.owners(src), o).join("\n");
   assert.match(bad, /lost: "hi"/); assert.match(bad, /overlap/); assert.match(bad, /came loose/);
 });
+
+test("move shifts a row before the layout, so 32 small cells can wrap", () => {
+  const cells = Array.from({ length: 32 }, (_, i) => box(i * 44, 0, 44, 44)), labels = cells.map((c, i) => inBox(c, String(i)));
+  const r = lay([...cells, ...labels], { move: [{ box: [704, -10, 1500, 60], by: [-704, 50] }] });
+  assert.deepEqual(r.problems, []);
+  assert.ok(Math.abs(get(r, cells[16]).x - get(r, cells[0]).x) < 1 && get(r, cells[16]).y > get(r, cells[0]).y + 40);
+});
+
+test("a plot keeps both axes: a point on a line stays on it, a dot stays round", () => {
+  const line = { id: "plot", type: "line", x: 100, y: 600, width: 1000, height: 600, points: [[0, 0], [1000, -600]] };
+  const grid = [0, 150, 480, 600].map((y, i) => ({ id: `g${i}`, type: "line", x: 100, y, width: 1000, height: 0, points: [[0, 0], [1000, 0]] }));
+  const dot = { ...box(591, 291, 18, 18), type: "ellipse" };
+  const r = lay([line, ...grid, dot, text(20, 142, "1000")], { linear: [[100, 1100]], linearY: [[0, 600]], keep: true });
+  const p = get(r, line), d = get(r, dot), end = p.points[1];
+  assert.equal(d.width, d.height);
+  const x = d.x + d.width / 2, y = d.y + d.height / 2;
+  assert.ok(Math.abs((x - p.x) / end[0] - (y - p.y) / end[1]) < 0.01, `${x} ${y}`);
+});
+
+test("a typed table too wide for the column loses blank columns, not its alignment", () => {
+  const t = text(0, 0, ["a" + " ".repeat(90) + "note 1", "bb" + " ".repeat(89) + "note 2", "ccc" + " ".repeat(88) + "note 3"].join("\n"), { textAlign: "left" });
+  const r = lay([t, box(0, 200, 1500, 40)]), lines = get(r, t).text.split("\n");
+  assert.deepEqual(r.problems, []);
+  assert.equal(lines.length, 3);
+  assert.equal(new Set(lines.map((l) => l.indexOf("note"))).size, 1);
+  assert.ok(get(r, t).width < 720);
+});
+
+test("split cuts a timeline arrow so each part keeps its own piece", () => {
+  const a = { ...arrow(0, 0, 1600), id: "time" }, bs = [0, 400, 800, 1200].map((x) => box(x, 20, 300, 60));
+  const r = lay([a, ...bs, ...bs.map((b, i) => inBox(b, `era ${i}`))], { split: { time: [750] }, parts: [{ box: [-10, -10, 750, 200] }, { box: [750, -10, 1700, 200] }] });
+  assert.deepEqual(r.problems, []);
+  assert.equal(r.elements.filter((e) => e.type === "arrow").length, 2);
+});
+
+test("a formula table that cannot fit breaks with a hanging indent", () => {
+  const rows = [["per block", 40], ["per sequence", 130], ["paged", 60]].map(([a, n]) => a.padEnd(16) + ": " + "word ".repeat(n / 5).trim());
+  const t = text(0, 0, rows.join("\n"), { textAlign: "left" }), r = lay([t, box(0, 200, 1500, 40)]);
+  assert.deepEqual(r.problems, []);
+  const more = get(r, t).text.split("\n").filter((l) => !l.includes(":"));
+  assert.ok(more.length >= 1 && more.every((l) => l.startsWith(" ".repeat(18)) && l[18] !== " "));
+});
+
+test("typed rows in separate boxes shrink together and stay lined up", () => {
+  const rows = ["a       | one" + " ".repeat(60) + "| x", "bb      | three" + " ".repeat(58) + "| y", "cccc    | five and more" + " ".repeat(50) + "| z"];
+  const bs = rows.map((_, i) => box(0, i * 50, 900, 40)), ts = rows.map((t, i) => ({ ...text(10, i * 50 + 10, t, { textAlign: "left" }), containerId: bs[i].id }));
+  const r = lay([...bs, ...ts]), out = ts.map((t) => get(r, t));
+  assert.deepEqual(r.problems, []);
+  assert.equal(new Set(out.map((t) => t.text.lastIndexOf("|"))).size, 1);
+  assert.equal(new Set(out.map((t) => t.fontSize)).size, 1);
+});
+
+test("skip leaves out sheet furniture without calling it lost", () => {
+  const a = box(0, 0, 200, 60), line = { id: "divider", type: "line", x: 100, y: -900, width: 0, height: 2000, points: [[0, 0], [0, 2000]] };
+  const r = lay([a, inBox(a, "card"), line], { skip: ["divider"] });
+  assert.deepEqual(r.problems, []);
+  assert.equal(r.elements.length, 2);
+});

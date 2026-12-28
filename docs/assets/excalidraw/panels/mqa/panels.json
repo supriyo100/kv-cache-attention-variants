@@ -12,7 +12,7 @@
     "n": "02",
     "file": "02.svg",
     "title": "Projection shapes (Llama-style width: d_model = 4096, H_q = 32, d_h = 128)",
-    "width": 737.9250000000001,
+    "width": 738.345,
     "height": 1149.5,
     "minFont": 14,
     "labels": 21
@@ -21,7 +21,7 @@
     "n": "03",
     "file": "03.svg",
     "title": "One decode step through an MQA layer (B = batch, T = tokens now in cache)",
-    "width": 756.2281250000001,
+    "width": 757.828125,
     "height": 998.25,
     "minFont": 14,
     "labels": 19

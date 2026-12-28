@@ -1,0 +1,47 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "Timeline: each step attacks a different term of M_KV",
+    "width": 738.7359215375502,
+    "height": 1528,
+    "minFont": 14,
+    "labels": 49
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "Per-layer KV pictures (8 layers shown for illustration; real models have L = 32 ... 80)",
+    "width": 730.7234374999998,
+    "height": 2945.5,
+    "minFont": 14,
+    "labels": 115
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "Attention vs recurrent state: exact retrieval vs compressed memory",
+    "width": 737.287328709893,
+    "height": 1233.75,
+    "minFont": 15,
+    "labels": 34
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "The architecture decision tree",
+    "width": 736.4015625000003,
+    "height": 2576,
+    "minFont": 15,
+    "labels": 42
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "The 5-layer inference-efficiency stack",
+    "width": 720,
+    "height": 820,
+    "minFont": 16,
+    "labels": 12
+  }
+]

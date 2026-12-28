@@ -1,8 +1,31 @@
 # Handoff
 
-Written 2026-12-28 for whoever picks this up in a new session.
+Written 2026-12-28 for whoever picks this up in a new session. Updated 2026-12-29.
 
-## State right now
+## Readable drawings and course flow (branch `feat/readable-drawings-and-flow`)
+
+**Live since commit `df603b5`:** the course bar and K05, with the shared parts it needs. **Everything else below
+is done but not committed or pushed**; it waits for the user's go-ahead. Pushing to `main` deploys the site.
+Design and plan: `plans/2026-12-29-readable-drawings-and-course-flow-*.md`.
+
+- **Course bar** on every lesson and Part 2 step: Back, Next, progress strip, lesson list
+  (`hooks/course_nav.py`, `course-nav.css`). K00 is the first lesson; metrics follows K04.
+- **All 19 drawings cut into sketches** from the `.excalidraw` files, 720 px wide with text at 13 px or more:
+  `tools/excalidraw_export/layout.cjs`, hints per section in `layouts.json` (documented at the top of `export.mjs`).
+- **Lessons** show single sketches beside the paragraph they explain (`{ .xpanel }`), never a whole sheet.
+- **Reference and session pages** keep the `{ .excalidraw }` marker. It now gives the drawing's sketches in order,
+  one open at a time with Back and Next, and the whole sheet folded away below. `#sheet-<name>@<n>` links open the
+  matching sketch; `#sheet-<name>-<NN>` names one directly. The gallery shows each drawing's first sketch.
+- Sketches are inlined, not `<img>`: an image cannot load the shared fonts, and the typed tables lose their columns.
+- **An animation opens every lesson and every Part 2 step** (`OPENERS` in `tests/test_manim_assets.py`). New clips:
+  `cache_growth`, `mla_latent`, `attention_read`, `window_layers`, `state_vs_cache`, `lowrank_merge`, `tier_ladder`,
+  `kv_transfer`, `strategy_picker`, `runbook_alarm`, `attention_cost`, `flash_tiles`.
+
+```bash
+cd tools/excalidraw_export && node export.mjs --panels mla    # cut one drawing again; fails if a label is lost
+```
+
+## State of `main`
 
 - **Committed and pushed to `main`** with the user's approval, from the branch `feat/story-navigation`.
   Check the latest GitHub Actions run to confirm the deploy.

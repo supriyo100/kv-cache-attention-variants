@@ -21,7 +21,7 @@
     "n": "03",
     "file": "03.svg",
     "title": "Projection shapes (Llama-3-8B: d_model = 4096, H_q = 32, H_kv = 8, d_h = 128)",
-    "width": 730.3625,
+    "width": 730.5424999999999,
     "height": 1127,
     "minFont": 14,
     "labels": 21
@@ -30,7 +30,7 @@
     "n": "04",
     "file": "04.svg",
     "title": "Aligning K/V with Q: repeat_kv and the no-copy grouped form",
-    "width": 741.1781823394494,
+    "width": 741.3181823394493,
     "height": 1064.75,
     "minFont": 14,
     "labels": 33
@@ -57,7 +57,7 @@
     "n": "07",
     "file": "07.svg",
     "title": "Retrofit: MHA checkpoint -> GQA by mean-pooling heads (~5% of pretraining compute)",
-    "width": 725.6631889763778,
+    "width": 726.1431889763778,
     "height": 911.5,
     "minFont": 14,
     "labels": 11

@@ -210,8 +210,8 @@ covers those steps one at a time.
 ## The hand-drawn sheets
 
 The two sheets below are the source drawings for the plates, and they contain more detail than
-the plates show. They open at reading zoom. Drag or scroll to pan, use the chips to jump to a
-section, or switch to **Fit** for an overview.
+the plates show. Each one is cut into numbered sketches: open any step, or follow **Next** through
+all of them. The whole sheet is at the end of each list.
 
 ![MHA vs MQA vs GQA vs MLA: one comparison sheet](../assets/excalidraw/comparison.svg){ .excalidraw }
 

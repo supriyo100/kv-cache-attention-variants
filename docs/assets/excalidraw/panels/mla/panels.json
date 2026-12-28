@@ -21,8 +21,8 @@
     "n": "03",
     "file": "03.svg",
     "title": "Full dataflow for one token (every matrix shape, out × in)",
-    "width": 722.5415649414062,
-    "height": 2915.95,
+    "width": 727.8169342041015,
+    "height": 2925.95,
     "minFont": 16,
     "labels": 28
   },
@@ -84,8 +84,8 @@
     "n": "10",
     "file": "10.svg",
     "title": "Cheat-sheet",
-    "width": 753.671875,
-    "height": 340,
+    "width": 742,
+    "height": 357.5,
     "minFont": 14,
     "labels": 2
   },
@@ -93,7 +93,7 @@
     "n": "11",
     "file": "11.svg",
     "title": "Step by step: compress → latent → decompress (one token's K/V journey)",
-    "width": 750.178710681144,
+    "width": 750.1987106811441,
     "height": 3538.25,
     "minFont": 15,
     "labels": 62
@@ -120,7 +120,7 @@
     "n": "14",
     "file": "14.svg",
     "title": "TransMLA: convert a trained GQA model (H_kv = H_Q / 4) into MLA",
-    "width": 739.9410156250001,
+    "width": 740.001015625,
     "height": 1532.75,
     "minFont": 16,
     "labels": 39

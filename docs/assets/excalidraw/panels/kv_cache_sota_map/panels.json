@@ -1,0 +1,56 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "Shrink per-token size — technique by technique",
+    "width": 739.4585401459854,
+    "height": 3085,
+    "minFont": 14,
+    "labels": 45
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "Fewer bytes per element — technique by technique",
+    "width": 740.2214904785153,
+    "height": 1347,
+    "minFont": 16,
+    "labels": 19
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "Keep fewer tokens — technique by technique",
+    "width": 739.8974342067747,
+    "height": 1888.5,
+    "minFont": 16,
+    "labels": 19
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "Manage memory better — technique by technique",
+    "width": 735.9999999999999,
+    "height": 1364,
+    "minFont": 16,
+    "labels": 19
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "Don't recompute — technique by technique",
+    "width": 720.2695898437499,
+    "height": 1240.5,
+    "minFont": 16,
+    "labels": 19
+  },
+  {
+    "n": "06",
+    "file": "06.svg",
+    "title": "Read it faster — technique by technique",
+    "width": 735.9999999999999,
+    "height": 1920,
+    "minFont": 16,
+    "labels": 31
+  }
+]

@@ -10,6 +10,11 @@ description: >-
 
 <p class="lede">Eviction (K12) keeps fewer tokens and can lose the answer. Quantization keeps every token and stores each one in fewer bits. FP8 halves the cache with one flag and is the closest thing to a free lunch in this course. Below 8 bits the cache fights back: a few key channels are huge, and they ruin naive rounding.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/evict_compress.webm" poster="../../assets/video/evict_compress.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: a 16-token cache shrunk two ways. H2O eviction keeps a recent window of 4 and the 4 tokens with the most attention, dropping 8. Quantization keeps all 16 and stores each number in BF16, then FP8, then 2-bit KIVI, 19 percent of the BF16 bytes."></video>
+<figcaption><b>Eviction against quantization.</b> Eviction (K12) drops whole tokens and what they knew. Quantization keeps every token and stores each number in fewer bytes: FP8 halves the cache, 2-bit KIVI with groups of 32 is 0.375 bytes per number including scales, <span class="k-memory">24,576 bytes per token</span> for Llama-3-8B as in the table further down. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K13"></div>
 
 ## The question
@@ -26,11 +31,6 @@ maximum. The rounding error is at most half a step, and the step is the group's 
 $2^b - 1$. So the question is never "how many bits" alone. It is "how wide is the range inside each
 group".
 
-<figure class="ie-fig ie-anim">
-<video src="../../assets/video/evict_compress.webm" poster="../../assets/video/evict_compress.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: a 16-token cache shrunk two ways. H2O eviction keeps a recent window of 4 and the 4 tokens with the most attention, dropping 8. Quantization keeps all 16 and stores each number in BF16, then FP8, then 2-bit KIVI, 19 percent of the BF16 bytes."></video>
-<figcaption><b>Eviction against quantization.</b> Eviction (K12) drops whole tokens and what they knew. Quantization keeps every token and stores each number in fewer bytes: FP8 halves the cache, 2-bit KIVI with groups of 32 is 0.375 bytes per number including scales, <span class="k-memory">24,576 bytes per token</span> for Llama-3-8B as in the table below. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
-</figure>
-
 Keys have a few **outlier channels**: the same few of the $d_h$ dimensions are large for every
 token. Group a key by token (one scale per token per group of channels) and every group contains
 an outlier, so every step is huge and the ordinary channels round to mush. Group by channel
@@ -40,7 +40,7 @@ channel's scale. That is KIVI's whole trick: **keys per channel, values per toke
 KVQuant adds a second trick: pull the few biggest numbers out, keep them exact in a small sparse
 list, and quantize the well-behaved rest.
 
-![KV cache SOTA map: technique ② fewer bytes per element, with FP16, FP8, INT4 (KIVI) and NVFP4 worked out for a Llama-3-8B shape](../../assets/excalidraw/kv_cache_sota_map.svg){ .excalidraw }
+![Fewer bytes per number: FP16, FP8, INT4, INT2 and NVFP4 on a Llama-3-8B shape](../../assets/excalidraw/panels/kv_cache_sota_map/02.svg){ .xpanel }
 
 The derivation and a measured table that adds TurboQuant (rotate, then use one fixed codebook) are
 in [Step 11 · Long context](../../path/11-long-context.md#kv-quantization-why-keys-and-values-are-grouped-differently).
@@ -280,7 +280,9 @@ TensorRT-LLM fields read from `tensorrt_llm/llmapi/llm_args.py` on `main` (lates
 tensorrt-llm 1.2.1). transformers defaults read from `QuantizedCache.__init__` in
 `cache_utils.py` on `main`.
 
-![SOTA models and engines: what frontier open models cache per token, the SOTA toolbox, a worked 32K-token example, a reference serving stack, and which tool to reach for per symptom](../../assets/excalidraw/sota.svg){ .excalidraw }
+What halving the bytes buys on a real machine, next to the architecture choice:
+
+![How many 32K-token chats fit in 100 GB of HBM: GQA-8, MLA, and MLA with FP8 KV](../../assets/excalidraw/panels/sota/03.svg){ .xpanel }
 
 **What to watch.** The capacity gain shows up at once: vLLM logs the KV cache size in tokens at
 startup, and `vllm:kv_cache_usage_perc` falls for the same load. The accuracy cost does not show

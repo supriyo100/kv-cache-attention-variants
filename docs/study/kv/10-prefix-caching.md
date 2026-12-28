@@ -10,6 +10,11 @@ description: >-
 
 <p class="lede">K09 made blocks interchangeable. That opens a second saving: two requests can point at the same physical block. Every chat request to your assistant starts with the same system prompt, so without sharing you compute and store the same KV fifty times. Prefix caching stores it once and skips its prefill for everyone after the first. Whether you get the hit depends on where in the prompt the first new token appears.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/prefix_ttft.webm" poster="../../assets/video/prefix_ttft.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: the first user's 2,200-token prompt is computed in full, for a TTFT of 36.9 ms. The second user reuses the 2,000 shared tokens and computes only 200, for a TTFT of 4.9 ms. Both then wait 4.9 ms per token."></video>
+<figcaption><b>The second user waits less.</b> They skip the <span class="k-shared">shared tokens</span> and compute only their own, so the first token (TTFT) comes sooner. Decode still reads the whole cache at every step, so the tokens after it arrive no faster. <span class="tag theory">theoretical</span> Llama-3-8B on an H100, with no queue. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K10"></div>
 
 ## The question
@@ -32,6 +37,10 @@ computes only the rest. Both end in "?", but that token comes after the first di
 is not reused. Move the city to the front and the prompts share nothing, even though three of the
 four tokens are the same. The rule that follows: **a prefix ends at the first novel token, so put
 novel tokens as late as you can.**
+
+An engine finds the shared part by hashing each full block together with everything before it:
+
+![1,000 users share one 2,000-token system prompt through chained block hashes](../../assets/excalidraw/panels/paged_attention/07.svg){ .xpanel }
 
 Duplication is not fragmentation (K09). Every slot of a duplicated system prompt holds a real
 token; it is just stored fifty times. Paging makes sharing *possible*; prefix caching does it.
@@ -136,11 +145,6 @@ rate?
     private. Without sharing: 100 × 275 = **27,500** blocks = 137,500 MiB (**134.3 GiB**), more
     than one 80 GB GPU. With sharing: 256 + 100 × 19 = **2,156** blocks = 10,780 MiB
     (**10.5 GiB**). Hit rate: 99 × 4,096 = 405,504 of 439,600 prompt tokens, **92.2%**.
-
-<figure class="ie-fig ie-anim">
-<video src="../../assets/video/prefix_ttft.webm" poster="../../assets/video/prefix_ttft.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: the first user's 2,200-token prompt is computed in full, for a TTFT of 36.9 ms. The second user reuses the 2,000 shared tokens and computes only 200, for a TTFT of 4.9 ms. Both then wait 4.9 ms per token."></video>
-<figcaption><b>A prefix hit moves TTFT, not TPOT.</b> The second user skips the <span class="k-shared">shared tokens</span> and computes only their own. Decode still reads the whole cache at every step, so the tokens arrive no faster. <span class="tag theory">theoretical</span> Llama-3-8B on an H100, with no queue. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
-</figure>
 
 ## The mechanism
 

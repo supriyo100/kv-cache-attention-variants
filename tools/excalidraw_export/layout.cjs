@@ -22,7 +22,7 @@
   "use strict";
   const LINE = 1.25, PAD = 9, GUTTER = 8, STACK = 34, TOUCH = 14, MAX_FONT = 18;
   const HEAD = /^\s*(?:(\d+)\s*(?:[.·]\s*|\s)|([①-⑳])\s*)/;
-  const DEFAULTS = { width: 720, minFont: 14, goodEnough: 0.55, cap: 450, linear: [], keep: false, cuts: null, parts: null };
+  const DEFAULTS = { width: 720, minFont: 14, goodEnough: 0.55, cap: 450, linear: [], keep: false, cuts: null, parts: null, move: null, linearY: [], split: null, skip: [], arrow: 44 };
 
   // ---- sections ------------------------------------------------------------------------------
   /** {n, title} from "3  Title", "3. Title", "3 · Title", "③ Title"; n is null when unnumbered. */
@@ -73,6 +73,9 @@
       const mates = (k) => rows.filter((b) => b !== a && b.group === a.group && a.cols.filter((c) => b.cols.includes(c)).length >= k);
       if (a.cols.length && (mates(1).filter((b) => b.e === a.e).length >= 2 || mates(2).length >= 2)) out.add(a.e);
     }
+    // a row of the same table that happens to have no wide gap
+    const bars = rows.filter((r) => out.has(r.e) && /\S +\| /.test(r.e.text) && !r.e.text.includes("\n"));
+    for (const a of rows) if (/\S +\| /.test(a.e.text) && bars.filter((b) => b.group === a.group).length >= 2) out.add(a.e);
     return out;
   }
   /** Words, with long shape expressions like (B,32,1,T)@(B,1,T,128) broken before @ and →. */
@@ -89,16 +92,30 @@
       // a sentence that was broken by hand flows on, so wrapping leaves no one-word lines
       while (i + 1 < src.length && /^[a-z]\S* \S+ /.test(src[i + 1]) && !/^\S+ [=:]|\S {2,}\S/.test(src[i + 1]) && !table) line += " " + src[++i];
       const indent = line.match(/^\s*/)[0];
-      const parts = table ? line.trim().split(/(?<=\S)(?= )/) : null;
+      // a typed row breaks between its columns, and the rest hangs under the text it belongs to
+      const parts = table ? line.trim().split(/\S +\| /.test(line) ? /(?=\| )/ : /(?<=\S)(?= )/) : null;
+      const hang = table ? " ".repeat(Math.max(4, (line.match(/^.{0,24}?\s[:=] +/) || [""])[0].length)) : indent;
       let cur = indent;
       for (const w of parts || words(line)) {
         const glued = !parts && /^[@→]/.test(w) && w.length > 1;
         const next = cur.trim() ? (parts || glued ? cur + w : cur + " " + w) : cur + w.trimStart();
-        if (cur.trim() && width(next.trimEnd()) > max) { out.push(cur); cur = indent + w.trimStart(); } else cur = next;
+        if (cur.trim() && width(next.trimEnd()) > max) { out.push(cur.trimEnd()); cur = hang + w.trimStart(); } else cur = next;
       }
       out.push(cur);
     }
     return out;
+  }
+  /** A typed table wider than the column: blank columns shrink first, then the gaps within a line. */
+  function tighten(text, fits, alone = true) {
+    let lines = text.split("\n");
+    const over = () => !fits(lines);
+    if (!over()) return text;
+    const n = Math.max(...lines.map((l) => l.length)), blank = (i) => lines.every((l) => (l[i] ?? " ") === " ");
+    const cut = new Set();
+    for (let i = 0, run = 0; i < n; i++) { run = blank(i) ? run + 1 : 0; if (run > 3) cut.add(i); }
+    lines = lines.map((l) => [...Array(l.length).keys()].filter((i) => !cut.has(i)).map((i) => l[i]).join(""));
+    if (alone && over()) lines = lines.map((l) => l.replace(/(\S) {7,}(?=\S)/g, (m, c, i) => (/\S {2,}\S/.test(l.slice(0, i + 1)) ? c + "    " : m)));
+    return over() ? text : lines.join("\n"); // still too wide: it keeps its columns and hangs instead
   }
   const longest = (text, w, table) => Math.max(...text.split("\n").flatMap((l) => (table ? [w(l)] : words(l).map(w))));
 
@@ -176,7 +193,16 @@
       const table = o.tables.has(e);
       let f = Math.min(Math.max(e.fontSize, o.minFont), Math.max(o.maxFont || MAX_FONT, o.minFont));
       if (table) while (f > o.minFont && o.measure(e.text.split("\n").sort((a, b) => b.length - a.length)[0], f, e.fontFamily) > W - 40) f--;
-      labels.set(e, { f, table, w: (s) => o.measure(s, f, e.fontFamily), box: own.get(e) });
+      const w = (s) => o.measure(s, f, e.fontFamily);
+      labels.set(e, { f, table, w, box: own.get(e), text: table ? tighten(e.text, (ls) => Math.max(...ls.map(w)) <= W - 2 * PAD) : e.text });
+    }
+    // one typed row per box: the rows are one table, so they share a font size and lose the same blanks
+    const tables = new Map();
+    for (const [e, l] of labels) if (l.table && !e.text.includes("\n")) { const key = `${Math.round(e.x / 4)}/${e.fontSize}`; tables.set(key, [...(tables.get(key) || []), e]); }
+    for (const rows of tables.values()) {
+      const f = Math.min(...rows.map((e) => labels.get(e).f)), w = (s) => o.measure(s, f, rows[0].fontFamily);
+      const lines = tighten(rows.map((e) => e.text).join("\n"), (ls) => Math.max(...ls.map(w)) <= W - 2 * PAD, false).split("\n");
+      rows.forEach((e, i) => Object.assign(labels.get(e), { f, w, text: lines[i] }));
     }
     const ticks = src.filter((e) => e.type === "line").map((e) => B.get(e)).filter((b) => b[2] - b[0] < 2).map((b) => b[0]);
     const centred = new Set(src.filter((e) => isText(e) && !own.get(e) && B.get(e)[2] - B.get(e)[0] < 70 && ticks.some((x) => Math.abs(x - cx(B.get(e))) < 4)));
@@ -203,21 +229,21 @@
       if (isText(e)) {
         if (own.get(e)) return null;
         if (lin.some((r) => b[0] < r[0] - 2 && b[2] > r[0] + 2)) return null; // starts before a scale: it wraps instead of pushing the scale away
-        const l = labels.get(e), nat = Math.max(...e.text.split("\n").map(l.w)) + 2;
-        const word = (nat < 112 ? nat : longest(e.text, l.w, l.table) + 2);
+        const l = labels.get(e), nat = Math.max(...l.text.split("\n").map(l.w)) + 2;
+        const word = (nat < 112 ? nat : Math.min(longest(l.text, l.w, l.table), l.table ? W - 2 * PAD : 1e9) + 2);
         return [at(b[0]), at(b[2]), Math.min(word, W), Math.min(Math.max(word, Math.min(nat, o.cap)), W)];
       }
       if (isPath(e)) {
         const out = [];
         for (let i = 1; i < e.points.length; i++) {
           const a = e.x + e.points[i - 1][0], c = e.x + e.points[i][0], g = Math.abs(a - c);
-          out.push([Math.min(at(a), at(c)), Math.max(at(a), at(c)), Math.min(g, e.type === "arrow" ? 26 : 4), Math.min(g, e.type === "arrow" ? 44 : g * ratio)]);
+          out.push([Math.min(at(a), at(c)), Math.max(at(a), at(c)), Math.min(g, e.type === "arrow" ? 0.6 * o.arrow : 4), Math.min(g, e.type === "arrow" ? o.arrow : g * ratio)]);
         }
         return out;
       }
       const ls = src.filter((t) => own.get(t) === e).map((t) => {
         const l = labels.get(t);
-        return [longest(t.text, l.w, l.table), Math.max(...t.text.split("\n").map(l.w))];
+        return [Math.min(longest(l.text, l.w, l.table), l.table ? W - 2 * PAD : 1e9), Math.max(...l.text.split("\n").map(l.w))];
       });
       const round = e.type === "ellipse" ? 1.35 : e.type === "diamond" ? 1.8 : 1;
       if (!ls.length) return [at(b[0]), at(b[2]), Math.min(d, 8), d * ratio];
@@ -259,6 +285,14 @@
     }
     if (!best) best = solve(0, 0, 215 / Math.max(215, ...lin.map((r) => r[1] - r[0])));
     else if (quality > 0.999 && !lin.length) for (let g = 1; g > ratio; g -= 0.03) { const p = solve(1, g, 0); if (wide(p) <= W + 0.5) { best = p; break; } }
+    if (o.turn) { // an arrow that met the middle of a box still does
+      const solid = new Set(src.filter((e) => !isPath(e)).flatMap((e) => [at(B.get(e)[0]), at(B.get(e)[2])]));
+      for (let i = 1; i < n - 1; i++) if (!solid.has(i) && !linOf(i)) {
+        const was = best[i];
+        best[i] = best[i - 1] + (best[i + 1] - best[i - 1]) * (P.reps[i] - P.reps[i - 1]) / (P.reps[i + 1] - P.reps[i - 1]);
+        if (need.some(([a, b, lo]) => (a === i || b === i) && best[b] - best[a] < lo - 0.5)) best[i] = was;
+      }
+    }
     const mapX = (v) => best[at(v)];
 
     // a bar drawn to scale can be too short for the value written in it: the value goes beside it
@@ -272,8 +306,9 @@
     // wrap to the width each label got, then move the rows apart to fit
     const vy = [];
     for (const e of src) { const b = B.get(e); if (isPath(e)) for (const p of e.points) vy.push(e.y + p[1]); else vy.push(b[1], b[3]); }
-    const Q = points(vy), m = Q.reps.length, ay = (v) => Q.idx.get(v), ycons = [];
-    for (let i = 1; i < m; i++) ycons.push([i - 1, i, Math.min(Q.reps[i] - Q.reps[i - 1], 60)]);
+    const Q = points(vy, 2, o.linearY), m = Q.reps.length, ay = (v) => Q.idx.get(v), ycons = [];
+    const plot = (y0, y1) => o.linearY.some((r) => y0 >= r[0] - 1 && y1 <= r[1] + 1); // both axes of a plot are to scale
+    for (let i = 1; i < m; i++) ycons.push([i - 1, i, Math.min(Q.reps[i] - Q.reps[i - 1], plot(Q.reps[i - 1], Q.reps[i]) ? 1e9 : 60)]);
     const wmax = wide(best);
     for (const [e, l] of labels) {
       const b = B.get(e), c = l.box, C = c && B.get(c);
@@ -287,9 +322,10 @@
           .flatMap((x) => { const q = B.get(x); return isBox(x) && holds(q, b, 2) ? [mapX(q[2])] : q[0] >= b[2] - 2 && x.type !== "arrow" ? [isText(x) && centred.has(x) ? mapX(cx(q)) - labels.get(x).w(x.text) / 2 : mapX(q[0])] : []; });
         room = Math.max(mapX(b[2]) - mapX(b[0]), Math.min(W, ...right) - mapX(b[0]) - 10);
       }
-      l.lines = wrap(e.text, room, l.w, l.table);
+      l.lines = wrap(l.text, room, l.w, l.table);
       if (c && e.textAlign === "center" && !l.table) l.lines = l.lines.map((s) => s.trim());
       l.tw = Math.max(...l.lines.map(l.w)); l.th = l.lines.length * l.f * LINE;
+      if (plot(b[1], b[3])) continue;
       if (c) ycons.push([ay(C[1]), ay(C[3]), l.th * (c.type === "ellipse" ? 1.3 : c.type === "diamond" ? 1.6 : 1) + 2 * PAD - 2]);
       else ycons.push([ay(b[1]), ay(b[3]), l.th]);
     }
@@ -304,6 +340,8 @@
         const [ox, oy] = pts[0], rel = pts.map((p) => [p[0] - ox, p[1] - oy]);
         return { ...e, x: ox, y: oy, points: rel, width: Math.max(...rel.map((p) => p[0])) - Math.min(...rel.map((p) => p[0])), height: Math.max(...rel.map((p) => p[1])) - Math.min(...rel.map((p) => p[1])) };
       }
+      if (o.linearY.length && e.type === "ellipse" && e.width < 30 && Math.abs(e.width - e.height) < 1) // a dot stays round
+        return { ...e, x: (mapX(b[0]) + mapX(b[2]) - e.width) / 2, y: (mapY(b[1]) + mapY(b[3]) - e.height) / 2 };
       if (isBox(e)) return { ...e, x: mapX(b[0]), y: mapY(b[1]), width: mapX(b[2]) - mapX(b[0]), height: mapY(b[3]) - mapY(b[1]) };
       const l = labels.get(e), c = l.box;
       let x, y;
@@ -386,9 +424,10 @@
   /** Glue neighbouring bands joined by an arrow. */
   function joinByArrows(bs, arrows, axis) {
     const spans = bs.map(span), glue = new Array(bs.length).fill(false);
+    const S = span(bs.flat());
     for (const a of arrows) {
       const b = bbox(a);
-      if (!bs.some((g) => { const s = span(g); return cx(b) >= s[0] - 60 && cx(b) <= s[2] + 60 && cy(b) >= s[1] - 60 && cy(b) <= s[3] + 60; })) continue;
+      if (cx(b) < S[0] - 60 || cx(b) > S[2] + 60 || cy(b) < S[1] - 60 || cy(b) > S[3] + 60) continue;
       const touch = (v) => { let k = -1, best = Infinity; spans.forEach((s, i) => { const d = v < s[axis] ? s[axis] - v : v > s[axis + 2] ? v - s[axis + 2] : 0; if (d < best) { best = d; k = i; } }); return k; };
       const i = touch(b[axis]), j = touch(b[axis + 2]);
       for (let k = Math.min(i, j) + 1; k <= Math.max(i, j); k++) glue[k] = true;
@@ -514,6 +553,25 @@
   }
 
   // ---- public --------------------------------------------------------------------------------
+  /** Shift everything whose centre is in a box: a row of 32 labelled cells becomes two rows of 16. */
+  function move(els, moves) {
+    for (const m of moves || []) els = els.map((e) => {
+      const b = bbox(e), [x, y] = [cx(b), cy(b)];
+      return x >= m.box[0] && x < m.box[2] && y >= m.box[1] && y < m.box[3] ? { ...e, x: e.x + (m.by[0] || 0), y: e.y + (m.by[1] || 0) } : e;
+    });
+    return els;
+  }
+
+  /** Cut long straight arrows, like the time axis of a timeline, at the given x: one piece per row. */
+  function split(els, cuts) {
+    return els.flatMap((e) => {
+      const at = cuts && cuts[e.id];
+      if (!at) return [e];
+      const xs = [e.x, ...at, e.x + e.width];
+      return xs.slice(1).map((x, i) => ({ ...e, id: i ? `${e.id}-${i}` : e.id, x: xs[i], width: x - xs[i] - (i < at.length ? 12 : 0), points: [[0, 0], [x - xs[i] - (i < at.length ? 12 : 0), 0]] }));
+    });
+  }
+
   /** Swap x and y for everything between two heights: a left-to-right flow becomes top-to-bottom. */
   function turn(els, range) {
     if (!range) return els;
@@ -523,10 +581,13 @@
     return els.map((e) => {
       if (!pick.includes(e)) return cy(bbox(e)) >= range[1] ? { ...e, y: e.y + grow } : e;
       const X = (y) => x0 + (y - y0), Y = (x) => y0 + (x - x0);
-      if (isPath(e)) return { ...e, x: X(e.y), y: Y(e.x), points: e.points.map((p) => [p[1], p[0]]), width: e.height, height: e.width };
+      if (isPath(e)) return { ...e, x: X(e.y), y: Y(e.x), points: e.points.map((p) => [p[1], p[0]]), roundness: e.points.length > 2 ? null : e.roundness, width: e.height, height: e.width };
       if (isBox(e)) return { ...e, x: X(e.y), y: Y(e.x), width: e.height, height: e.width };
-      const b = bbox(e); // text stays upright, centred on the same spot
-      return { ...e, x: X(cy(b)) - e.width / 2, y: Y(cx(b)) - e.height / 2 };
+      // text stays upright, centred on the same spot; a long note gets a narrow column, a label on an arrow moves above it
+      const b = bbox(e), free = !e.containerId, on = free && e.width < 90 && els.some((a) => a.type === "arrow" && Math.abs(a.width) < 4 && segments(a).some((q) => through(q, b)));
+      const lines = free && e.width > 260 ? wrap(e.text, 190, (l) => (l.length * e.width) / Math.max(...e.text.split("\n").map((q) => q.length))) : null;
+      const h = lines ? (e.height / e.text.split("\n").length) * lines.length : e.height, w = lines ? 200 : e.width;
+      return { ...e, ...(lines ? { text: lines.join("\n") } : {}), width: w, height: h, x: X(cy(b)) - w / 2, y: Y(cx(b)) - h / 2 - (on ? h / 2 + 4 : 0) };
     });
   }
 
@@ -543,6 +604,7 @@
   /** elements of one section (heading removed) -> {elements, width, height, quality, problems} */
   function layoutSection(elements, options) {
     const o = { ...DEFAULTS, ...options, tables: null };
+    elements = split(move(elements.filter((e) => !o.skip.includes(e.id)), o.move), o.split);
     const B = elements.map(bbox), w = Math.max(...B.map((b) => b[2])) - Math.min(...B.map((b) => b[0]));
     const named = new Set(owners(elements).values());
     // a divider across the sheet is page furniture, not content
@@ -552,12 +614,24 @@
     const els = turn(elements.filter((e) => !rule(e) && !frame(e)), o.turn), arrows = els.filter((e) => e.type === "arrow");
     const own0 = owners(els); // after the turn: it makes new objects
     o.tables = typedTables(els);
-    const out = o.parts ? inParts(els, own0, o) : section(units(els, own0), arrows, own0, o.width, o);
+    const lay = (q) => (q.parts ? inParts(els, own0, q) : section(units(els, own0), arrows, own0, q.width, q));
+    let out = lay(o);
+    if (out.w > o.width + 24 && !o.maxFont) { const small = lay({ ...o, maxFont: o.minFont }); if (small.w < out.w) out = small; }
     const order = new Map(els.map((e, i) => [e.id, i]));
     out.els.sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9));
     return { elements: out.els, width: out.w, height: out.h, quality: out.quality, problems: check(els, out.els, own0, o) };
   }
 
+  /** Every typed row still starts its own line, and what did not fit hangs below it, indented. */
+  function hung(a, b) {
+    const out = b.split("\n"); let i = 0;
+    for (const row of a.split("\n")) {
+      let got = squash(out[i] ?? "");
+      for (i++; got !== squash(row) && i < out.length && /^ {4}/.test(out[i]); i++) got += squash(out[i]);
+      if (got !== squash(row)) return false;
+    }
+    return i === out.length;
+  }
   const squash = (s) => s.replace(/\s+/g, "");
   /** Everything that would make the redrawn section wrong or unreadable. */
   function check(src, out, own, o) {
@@ -605,7 +679,7 @@
     for (const t of texts) {
       const r = byId.get(t.id);
       if (r && !own.get(t) && !struck(t, src) && struck(r, out)) bad.push(`line through: ${say(t)}`);
-      if (r && o.tables.has(t) && r.text !== t.text) bad.push(`typed columns broken: ${say(t)}`);
+      if (r && o.tables.has(t) && !hung(t.text, r.text)) bad.push(`typed columns broken: ${say(t)}`);
     }
     return bad;
   }

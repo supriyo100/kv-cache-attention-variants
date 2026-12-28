@@ -10,6 +10,11 @@ description: >-
 
 <p class="lede">Quantization (K13) keeps every number and stores it in fewer bits. Low rank keeps every token and stores fewer numbers per token, because the cached keys of a layer live in a much smaller subspace than their width suggests. Merging goes one step further and notices that neighbouring layers cache nearly the same thing. Both are lossy, and RoPE stands in the way of both.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/lowrank_merge.webm" poster="../../assets/video/lowrank_merge.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: a table of 4,096 tokens by 128 channels, 524,288 numbers, is replaced by 32 numbers per token and one shared basis, 135,168 numbers or 26 percent. Then the vectors of two layers turn into one shared direction and two lengths, 130 numbers instead of 256."></video>
+<figcaption><b>Two ways to store fewer numbers.</b> Low rank swaps the <span class="k-memory">full table</span> for a <span class="k-shared">narrow one plus a shared basis</span>. Merging lets two layers share one direction and keeps each layer's own length. Sizes are for one head of 4,096 tokens at rank 32; the basis is drawn taller than its true scale. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K14"></div>
 
 ## The question
@@ -251,7 +256,7 @@ long-context accuracy against the uncompressed model.
   [conversion to MLA](../../sota/new-attention.md#partial-rope) (TransMLA) turn a GQA checkpoint
   into a latent-cache model with a short fine-tune.
 
-![KV cache evolution, 2019 to 2026: one box per paper in five swim lanes, with MiniCache, Palu and xKV in the compression lane](../../assets/excalidraw/kv_cache_evolution.svg){ .excalidraw }
+![Compression papers by year, with MiniCache, Palu and xKV](../../assets/excalidraw/panels/kv_cache_evolution/02.svg){ .xpanel }
 
 **How it evolved.**
 

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from inference_lab import disagg, flash, linear_attn, tiers
 from inference_lab import kv_math as K
 from inference_lab.kvcache import rows_with_cache, rows_without_cache
 from inference_lab.quant import bytes_per_elem
@@ -21,9 +22,20 @@ VIDEO = DOCS / "assets" / "video"
 SCENES = ROOT / "tools" / "manim"
 METRIC_CLIPS = ("metrics_timeline", "batch_tradeoff", "prefix_ttft", "batching_slots", "chunked_prefill",
                 "tpot_bytes", "spec_decode")
-OPENERS = {"05-mqa-gqa.md": "gqa_groups"}
-NAMES = ("decode_cache", "cache_shrink", "paged_blocks", "evict_compress", *METRIC_CLIPS, *OPENERS.values(),
-         "mqa_share")
+OPENERS = {  # every lesson and every step of Part 2 starts with an animation
+    "study/kv/00": "attention_read", "study/kv/01": "decode_cache", "study/kv/02": "decode_cache",
+    "study/kv/03": "cache_growth", "study/kv/04": "tpot_bytes", "study/kv/05": "gqa_groups",
+    "study/kv/06": "mla_latent", "study/kv/07": "window_layers", "study/kv/08": "state_vs_cache",
+    "study/kv/09": "paged_blocks", "study/kv/10": "prefix_ttft", "study/kv/11": "batching_slots",
+    "study/kv/12": "evict_compress", "study/kv/13": "evict_compress", "study/kv/14": "lowrank_merge",
+    "study/kv/15": "tier_ladder", "study/kv/16": "kv_transfer", "study/kv/17": "strategy_picker",
+    "study/kv/18": "runbook_alarm",
+    "path/01": "metrics_timeline", "path/02": "batch_tradeoff", "path/03": "attention_cost",
+    "path/04": "cache_growth", "path/05": "cache_shrink", "path/06": "paged_blocks",
+    "path/07": "paged_blocks", "path/08": "prefix_ttft", "path/09": "batching_slots",
+    "path/10": "flash_tiles", "path/11": "evict_compress", "path/12": "spec_decode",
+}
+NAMES = tuple(sorted({"cache_shrink", "mqa_share", *METRIC_CLIPS, *OPENERS.values()}))
 MAX_BYTES = 1_500_000
 VIDEO_TAG = re.compile(r"<video\b[^>]*>", re.DOTALL)
 
@@ -99,12 +111,22 @@ def test_target_pages_embed_their_animations():
         assert f"assets/video/{name}.webm" in (DOCS / "study" / "kv" / page).read_text(encoding="utf-8"), page
 
 
+def test_every_lesson_and_step_has_an_opener():
+    pages = {f"{d}/{p.name[:2]}" for d in ("study/kv", "path") for p in (DOCS / d).glob("[0-9][0-9]-*.md")}
+    assert pages == set(OPENERS)
+
+
 @pytest.mark.parametrize("page,name", OPENERS.items())
 def test_lesson_opens_with_its_animation(page, name):
     """Right after the opening paragraph, before the progress box and the first heading."""
-    text = (DOCS / "study" / "kv" / page).read_text(encoding="utf-8")
+    folder, number = page.rsplit("/", 1)
+    (path,) = (DOCS / folder).glob(f"{number}-*.md")
+    text = path.read_text(encoding="utf-8")
     at = text.index(f"assets/video/{name}.webm")
-    assert text.index('class="lede"') < at < text.index('data-widget="progress"') < text.index("\n## ")
+    assert at == re.search(r"assets/video/\w+\.webm", text).start()
+    assert text.index('class="lede"') < at < text.index("\n## ")
+    if folder == "study/kv":
+        assert at < text.index('data-widget="progress"')
 
 
 @pytest.mark.parametrize("name,modules", [
@@ -114,8 +136,14 @@ def test_lesson_opens_with_its_animation(page, name):
     ("evict_compress", ["inference_lab.eviction", "inference_lab.kv_math", "inference_lab.quant"]),
     *[(name, ["inference_lab.metrics"]) for name in METRIC_CLIPS if name != "spec_decode"],
     ("spec_decode", ["inference_lab.specdec"]),
-    *[(name, ["inference_lab.kv_math"]) for name in OPENERS.values()],
-    ("mqa_share", ["inference_lab.transformer_basics"]),
+    *[(name, ["inference_lab.kv_math"]) for name in (
+        "cache_growth", "gqa_groups", "mla_latent", "window_layers", "strategy_picker", "runbook_alarm", "attention_cost")],
+    *[(name, ["inference_lab.transformer_basics"]) for name in ("mqa_share", "attention_read")],
+    ("state_vs_cache", ["inference_lab.linear_attn"]),
+    ("lowrank_merge", ["inference_lab.lowrank"]),
+    ("tier_ladder", ["inference_lab.kv_math", "inference_lab.tiers"]),
+    ("kv_transfer", ["inference_lab.disagg", "inference_lab.kv_math"]),
+    ("flash_tiles", ["inference_lab.flash"]),
 ])
 def test_scenes_take_their_numbers_from_inference_lab(name, modules):
     src = (SCENES / f"{name}.py").read_text(encoding="utf-8")
@@ -161,3 +189,29 @@ def test_labels_quote_library_numbers():
     assert f"{100 * share:.0f} percent of the BF16 bytes" in k13
     assert f"{K.kv_bytes_per_token(K.LLAMA3_8B) * share:,.0f} bytes per token" in k13
     assert f"{bytes_per_elem(2, 32)} bytes per number" in k13
+
+
+def _aria(name: str) -> str:
+    return next(_attr(tag, "aria-label") for _, tag in _embeds() if f"/{name}.webm" in tag)
+
+
+def test_new_clip_descriptions_quote_library_numbers():
+    toy, gib = K.TOY_7B, 2**30
+    full = K.kv_cache_bytes(K.LLAMA3_8B, 32_768) / gib
+    mixed = K.kv_bytes_windowed(K.LLAMA3_8B, 32_768, 4096, global_every=4) / gib
+    for part in (f"{full:g} GiB", f"{full / 2:g} GiB", f"{mixed:g} GiB", "512 MiB"):
+        assert part in _aria("window_layers")
+    assert f"{linear_attn.state_elems(128, 128):,}" in _aria("state_vs_cache")
+    assert f"{linear_attn.cache_elems(100_000, 128, 128):,}" in _aria("state_vs_cache")
+    assert f"{4096 * 32 + 32 * 128:,}" in _aria("lowrank_merge")
+    for t in tiers.TIERS[1:3]:
+        assert f"{1e5 * tiers.load_s_per_token(toy, t.gbs) * 1000:.0f} ms" in _aria("tier_ladder")
+    assert f"{1e5 * tiers.recompute_s_per_token(toy, K.H100_SXM):.2f} seconds" in _aria("tier_ladder")
+    assert f"{1000 * disagg.transfer_time(toy, 100_000, 50):.0f} ms" in _aria("kv_transfer")
+    assert f"{disagg.prefill_time(toy, K.H100_SXM, 100_000):.2f} seconds" in _aria("kv_transfer")
+    one = K.kv_cache_bytes(toy, 100_000) / 1e9
+    assert f"{18 + 4 * one:.1f} GB" in _aria("runbook_alarm") and f"{18 + 2 * one:.1f} GB" in _aria("runbook_alarm")
+    for t in (8192, 32_768, 131_072):
+        assert f"{K.attention_flops(K.LLAMA3_8B, 1, t) / 1e9:.0f}" in _aria("attention_cost")
+    for x in (flash.io_naive(16_384, 128), flash.io_flash(16_384, 128, 100_000)):
+        assert f"{x * 2 / 2**20:,.0f} MiB" in _aria("flash_tiles")

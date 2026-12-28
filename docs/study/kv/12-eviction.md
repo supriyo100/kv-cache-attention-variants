@@ -11,6 +11,11 @@ description: >-
 
 <p class="lede">A 32K-token prompt leaves 4 GiB of Llama-3-8B cache behind, and every decode step reads all of it. Yet most of each step's attention lands on a handful of those tokens. Eviction keeps the handful and frees the rest. It is the biggest lever in Part 1, and the only one that can lose the answer for good.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/evict_compress.webm" poster="../../assets/video/evict_compress.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: a 16-token cache shrunk two ways. H2O eviction keeps a recent window of 4 and the 4 tokens with the most attention, dropping 8. Quantization keeps all 16 and stores each number in BF16, then FP8, then 2-bit KIVI, 19 percent of the BF16 bytes."></video>
+<figcaption><b>Keep a few tokens, on a 16-token toy.</b> The bars are the attention each token received. H2O keeps the <span class="k-compute">recent window</span> and the <span class="k-shared">heaviest hitters</span> and <span class="k-waste">drops the rest</span> for good. Below, quantization (K13) keeps all 16 tokens and shrinks each entry instead. Computed by <code>eviction.h2o</code>. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K12"></div>
 
 ## The question
@@ -162,15 +167,13 @@ Quest drops nothing and <span class="k-shared">reads</span> only the pages whose
 score highest for the current query.</figcaption>
 </figure>
 
-<figure class="ie-fig ie-anim">
-<video src="../../assets/video/evict_compress.webm" poster="../../assets/video/evict_compress.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: a 16-token cache shrunk two ways. H2O eviction keeps a recent window of 4 and the 4 tokens with the most attention, dropping 8. Quantization keeps all 16 and stores each number in BF16, then FP8, then 2-bit KIVI, 19 percent of the BF16 bytes."></video>
-<figcaption><b>H2O on a 16-token toy, then the alternative.</b> The bars are the attention each token received, from <code>eviction.attention_probs</code>; <code>eviction.h2o</code> keeps the <span class="k-compute">recent window</span> and the <span class="k-shared">heaviest hitters</span> and <span class="k-waste">drops the rest</span> for good. Below, quantization (K13) keeps all 16 tokens and shrinks each entry instead. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
-</figure>
+The policies side by side, on one model at 32K tokens. The first two are trained into the model; the
+rest drop tokens from a model that was not trained for it:
 
-The posters below place eviction on the map as technique ③, "keep fewer tokens", next to the
-other terms of the memory formula.
+![Keeping fewer tokens: windows, attention sinks, H2O, SnapKV and PyramidKV](../../assets/excalidraw/panels/kv_cache_sota_map/03.svg){ .xpanel }
 
-![KV cache SOTA map: the memory formula, six families of techniques, where each acts in a request's life, and technique-by-technique worked examples](../../assets/excalidraw/kv_cache_sota_map.svg){ .excalidraw }
+The other terms of the memory formula have sketches like this one on the
+[SOTA map](../../beyond/sota_map.md).
 
 The three base policies are derived step by step, with a measured table, in
 [Step 11 · Long context](../../path/11-long-context.md#kv-eviction-keep-a-budget-of-tokens). This

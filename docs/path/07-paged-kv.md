@@ -15,6 +15,11 @@ virtual addresses, and a page table maps them onto whatever physical frames are 
 cache does the same for tokens. This step shows the mapping, what it costs inside the attention
 kernel, and why "32K context" no longer means "32K slots reserved".</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../assets/video/paged_blocks.webm" poster="../assets/video/paged_blocks.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: three requests get blocks from a pool of 12 four-token blocks through their block tables. A finishes and its blocks return to the free list. D has B's prompt and points at B's blocks with reference count 2. When D writes into the shared half-full block it is copied first."></video>
+<figcaption><b>The block table at work.</b> A request's tokens look continuous to the model, while its table points at blocks anywhere in the pool. Finished requests return their blocks, and a copied request <span class="k-shared">shares blocks</span> until <span class="k-waste">one of them writes</span>. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ## Problem
 
 From step 6: contiguous KV allocation wastes a third or more of the pool to reservations and

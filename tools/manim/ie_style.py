@@ -9,7 +9,7 @@ compute = teal, memory/KV = amber, waste/dropped = crimson, shared = violet.
 
 from __future__ import annotations
 
-from manim import UL, RoundedRectangle, Scene, Text
+from manim import LEFT, UL, FadeOut, Group, Mobject, RoundedRectangle, Scene, Text
 
 # --- tokens from ie.css, [data-md-color-scheme="slate"] block -------------------------------------
 BG = "#1b2128"  # --ie-paper-2
@@ -46,6 +46,11 @@ def cell(w: float, h: float, color: str, solid: bool = False) -> RoundedRectangl
                             fill_color=color if solid else FILL.get(color, FREE), fill_opacity=1)
 
 
+def at(m: Mobject, x: float, y: float) -> Mobject:
+    """Put the middle of ``m``'s left edge at (x, y). The frame's usable x runs from -6.35 to 6.35."""
+    return m.move_to([x, y, 0], aligned_edge=LEFT)
+
+
 class IEScene(Scene):
     """Scene on the site's dark paper with a title line at the top left."""
 
@@ -54,3 +59,8 @@ class IEScene(Scene):
 
     def title(self, s: str) -> Text:
         return txt(s, 34, INK, bold=True).to_corner(UL, buff=0.45)
+
+    def close(self, hold: float = 3.0) -> None:
+        """Hold the summary (the poster is taken here), then fade out so the loop restarts cleanly."""
+        self.wait(hold)
+        self.play(FadeOut(Group(*self.mobjects)), run_time=0.6)

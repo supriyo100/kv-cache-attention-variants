@@ -78,7 +78,8 @@ After editing an Excalidraw drawing in `docs/assets/excalidraw/`, regenerate its
 The story plates (`docs/assets/plates/*.svg`, used by [The visual story](docs/story.md) and
 [Attention variants compared](docs/beyond/variants_compared.md)) are generated, with every number
 computed: `uv run python tools/story_plates.py`. `hooks/embeds.py` inlines them and turns each
-Excalidraw sheet into a pan/zoom poster with section jumps (`page.html#sheet-<name>@<n>` deep-links a section).
+Excalidraw drawing into numbered sketches with Back and Next, followed by the whole sheet as a pan/zoom poster
+(`page.html#sheet-<name>@<n>` deep-links a section).
 
 ## How results are labelled
 

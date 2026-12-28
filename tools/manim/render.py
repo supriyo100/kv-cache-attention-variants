@@ -42,8 +42,20 @@ SCENES = {
     "prefix_ttft": "PrefixTtft",
     "spec_decode": "SpecDecode",
     "tpot_bytes": "TpotBytes",
+    "cache_growth": "CacheGrowth",
     "mqa_share": "MqaShare",
     "gqa_groups": "GqaGroups",
+    "mla_latent": "MlaLatent",
+    "attention_read": "AttentionRead",
+    "window_layers": "WindowLayers",
+    "state_vs_cache": "StateVsCache",
+    "lowrank_merge": "LowrankMerge",
+    "tier_ladder": "TierLadder",
+    "kv_transfer": "KvTransfer",
+    "strategy_picker": "StrategyPicker",
+    "runbook_alarm": "RunbookAlarm",
+    "attention_cost": "AttentionCost",
+    "flash_tiles": "FlashTiles",
 }
 MAX_BYTES = 1_500_000
 POSTER_FROM_END = 1.0  # seconds; every scene ends with a >= 2 s hold, then a 0.6 s fade

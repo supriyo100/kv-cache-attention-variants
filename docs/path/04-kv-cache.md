@@ -15,6 +15,11 @@ them is quadratic. Storing them is linear, but the store becomes the largest obj
 GPU. This step shows why storing is valid, derives the size of the store, and shows how quickly
 it fills an 80 GB card.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../assets/video/cache_growth.webm" poster="../assets/video/cache_growth.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: a 40 GB card drawn to scale. Weights take 14 GB and other uses about 4 GB. One conversation grows to 100,000 tokens and 6.55 GB of cache. Three such conversations fit; the fourth, at 26.2 GB of cache in total, does not."></video>
+<figcaption><b>One row per token, in every layer.</b> The cache grows with every token a request reads or writes, and it stays until the request ends. The equation in this step turns that picture into bytes. Numbers are from <code>kv_math</code>. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ## Problem
 
 To produce token $t+1$, every layer needs $K_{1..t}$ and $V_{1..t}$. Where do they come from?

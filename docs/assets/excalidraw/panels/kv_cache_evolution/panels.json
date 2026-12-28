@@ -1,0 +1,47 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "Eviction and selection",
+    "width": 729.60859375,
+    "height": 639.625,
+    "minFont": 14,
+    "labels": 13
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "Compression",
+    "width": 737.078125,
+    "height": 402,
+    "minFont": 14,
+    "labels": 9
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "Hybrid memory",
+    "width": 738.6640625,
+    "height": 737.25,
+    "minFont": 14,
+    "labels": 12
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "New attention",
+    "width": 735.281640625,
+    "height": 639.75,
+    "minFont": 14,
+    "labels": 13
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "Combinations",
+    "width": 723.4374999999998,
+    "height": 495.5,
+    "minFont": 14,
+    "labels": 7
+  }
+]

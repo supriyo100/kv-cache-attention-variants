@@ -16,6 +16,11 @@ makes it possible to store them once: two block tables can point at the same phy
 The hard parts are knowing when two prefixes are the same, and knowing when a shared block can
 be freed.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../assets/video/prefix_ttft.webm" poster="../assets/video/prefix_ttft.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: the first user's 2,200-token prompt is computed in full, for a TTFT of 36.9 ms. The second user reuses the 2,000 shared tokens and computes only 200, for a TTFT of 4.9 ms. Both then wait 4.9 ms per token."></video>
+<figcaption><b>The second user waits less.</b> They skip the <span class="k-shared">shared tokens</span> and compute only their own, so the first token comes sooner. The tokens after it arrive no faster, because decode still reads the whole cache. <span class="tag theory">theoretical</span> Llama-3-8B on an H100, with no queue. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ## Problem
 
 Three kinds of redundancy are common in real traffic:

@@ -9,6 +9,11 @@ description: >-
 
 <p class="lede">A model writes one token, then reads everything again to write the next one. With no cache, every step recomputes keys and values it already computed on the step before. You will count exactly how much of the work is a repeat.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/decode_cache.webm" poster="../../assets/video/decode_cache.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: six decode steps after a four-token prompt. Without a cache each step recomputes every row so far, 39 rows in total, 30 of them repeats; with a cache each step adds one row, 9 in total."></video>
+<figcaption><b>The same rows, again and again.</b> Without a cache every step recomputes the key and value of every position so far (<span class="k-compute">teal</span>), so the rows pile up as a triangle and <span class="k-waste">30 of the 39</span> are repeats. With a cache each step <span class="k-memory">reads</span> the stored rows and computes one new one: 9 in total. You will count these rows by hand below. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K01"></div>
 
 <span id="before-you-start"></span>
@@ -113,6 +118,11 @@ attends to all prior tokens, whose keys and values would otherwise be rebuilt ev
 
 [D02 · Naive vs cached decode, step by step](../../assets/diagrams/D02_naive_vs_cached_decode.html){ .diagram }
 
+The same story as a sketch. On top, each step recomputes every earlier token; below, prefill fills
+the cache once and decode reads it:
+
+![Recomputing everything each step, against prefill, a KV cache and one-token decode steps](../../assets/excalidraw/panels/explain/02.svg){ .xpanel }
+
 ## Work it by hand
 
 Take a prompt of P = 4 tokens and generate N = 6 new ones. Count *rows*: one row is the key and
@@ -137,11 +147,6 @@ you stop once you have it.
 Now scale up. P = 1,000 and N = 1,000. The table's sum becomes
 1,000 · 1,000 + 1,000 · 999 / 2 = **1,499,500** rows. The cached count is 1,000 + 999 =
 **1,999** rows. The ratio is about **750×**. Almost all of the work without a cache is a repeat.
-
-<figure class="ie-fig ie-anim">
-<video src="../../assets/video/decode_cache.webm" poster="../../assets/video/decode_cache.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: six decode steps after a four-token prompt. Without a cache each step recomputes every row so far, 39 rows in total, 30 of them repeats; with a cache each step adds one row, 9 in total."></video>
-<figcaption><b>The table above, animated.</b> Without a cache every step recomputes the key and value of every position so far (<span class="k-compute">teal</span>), so the rows pile up as a triangle and <span class="k-waste">30 of the 39</span> are repeats. With a cache each step <span class="k-memory">reads</span> the stored rows and computes one new one: 9 in total. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
-</figure>
 
 ## The mechanism
 

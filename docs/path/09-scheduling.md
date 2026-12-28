@@ -15,6 +15,11 @@ iteration it chooses which requests advance, how much prompt to prefill, and who
 blocks when the pool runs dry. These choices move TTFT, inter-token latency and throughput
 more than any kernel does.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../assets/video/batching_slots.webm" poster="../assets/video/batching_slots.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: eight requests in four slots. Static batching takes 19 steps with 68 percent of slots busy, and request E waits 12 steps. Continuous batching takes 16 steps with 81 percent busy, and E waits 3 steps."></video>
+<figcaption><b>Static against continuous batching.</b> With static batching, finished slots <span class="k-waste">sit idle</span> until the longest request ends. With continuous batching a waiting request <span class="k-shared">takes the slot at once</span>, which raises throughput and shortens the queue part of TTFT. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 ## Problem
 
 Requests arrive at random times with unknown output lengths. The GPU runs one forward pass at

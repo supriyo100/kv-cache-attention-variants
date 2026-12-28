@@ -40,6 +40,8 @@ So $R_\theta^\top = R_{-\theta}$: the transpose rotates back. For example $R_{37
 RoPE rotates the token at position $m$ by $m\theta$. Write $R_m$ for that rotation. Rule 1 says
 $R_m^\top = R_{-m}$.
 
+![One pair of numbers is a point in the plane, and RoPE turns it](../assets/excalidraw/panels/rope/02.svg){ .xpanel }
+
 ## Rule 2: rotation angles add
 
 Rotating by $\beta$ and then by $\alpha$ is one rotation by $\alpha + \beta$:
@@ -67,6 +69,8 @@ This is RoFormer's Eq. 16. The positions enter only through $n - m$. The pair (2
 
 Absolute position is not thrown away. Each vector is still rotated by its own position. It just
 can't affect the score except through the gap.
+
+![The proof in five steps, and two pairs of positions with the same gap](../assets/excalidraw/panels/rope/05.svg){ .xpanel }
 
 ## A worked example: 30° per position
 
@@ -113,7 +117,7 @@ $10000^{-3/4} = 0.001$ radians per token. The first pair spins fast and the last
 Fast pairs tell neighbours apart. Slow pairs tell "near" from "far" over long distances. Together
 they avoid the ambiguity any single frequency would have, as the next section shows.
 
-![RoPE poster: the rotation math and shapes for one d_h = 128 head, and context extension](../assets/excalidraw/rope.svg){ .excalidraw }
+![64 pairs in one head, each turning at its own speed](../assets/excalidraw/panels/rope/03.svg){ .xpanel }
 
 Drag the positions on the dial below. Shift both tokens by the same amount: the score doesn't
 move.
@@ -159,6 +163,8 @@ a wavelength of 2π ≈ 6.28 tokens. For $d = 128$ the last pair turns
 $10000^{-126/128} \approx 1.15 \times 10^{-4}$ radians per token, a wavelength of about
 5.4 × 10<sup>4</sup> tokens (54,410). In between, 62 more hands, each slower than the last.
 
+![Wavelength of every pair at base 10,000 and 500,000, against the trained length](../assets/excalidraw/panels/rope/06.svg){ .xpanel }
+
 **Why this matters for the cache.** A cached key already carries both its fast (local) and slow
 (long-range) phases. Past the trained length, the fast pairs show nothing new: they wrapped
 hundreds or thousands of times during training and have seen every angle. Only the slow pairs, whose
@@ -188,6 +194,8 @@ than neighbours. That is the same rotation on permuted dimensions, which
 `tests/test_mla_widgets.py::test_rotate_half_is_the_same_rotation_on_a_permuted_layout` checks.
 Load a checkpoint with the wrong layout and every score is wrong while every shape is right.
 
+![The rotate-half code with the shape of every tensor](../assets/excalidraw/panels/rope/07.svg){ .xpanel }
+
 ## What this means for the KV cache {#what-this-means-for-the-kv-cache}
 
 1. **RoPE goes on Q and K, never on V.** Values carry content to the output; position only shapes
@@ -209,6 +217,8 @@ Load a checkpoint with the wrong layout and every score is wrong while every sha
    [MLA + RoPE](#mla-rope) below, and [K06](kv/06-mla.md)).
 6. **RoPE doesn't shrink the cache.** It changes the values in each key, not how many keys or
    how many numbers each one has.
+
+![Only Q and K are rotated, and a cached key is rotated once](../assets/excalidraw/panels/rope/08.svg){ .xpanel }
 
 ## NoPE + RoPE {#nope-rope}
 

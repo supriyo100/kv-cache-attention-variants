@@ -9,6 +9,11 @@ description: >-
 
 <p class="lede">An H100 can do 989 trillion BF16 operations a second. Decoding one sequence of Llama-3-8B uses a tiny fraction of that, and adding more sequences helps less and less. The tensor cores are not the problem. They are waiting for memory.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/tpot_bytes.webm" poster="../../assets/video/tpot_bytes.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: bytes read per decode step for 16 requests of 4,096 tokens. Weights are 16 GB each time. The cache is 34.4 GB with MHA, 8.6 GB with GQA and 4.3 GB with GQA in FP8, and time per token falls from 15.0 to 7.3 to 6.1 ms."></video>
+<figcaption><b>Every token waits for bytes.</b> Each step reads the weights once and every request's <span class="k-memory">cache</span>, so a smaller cache gives faster tokens until the weights dominate. <span class="tag theory">theoretical</span> 16 requests of 4,096 tokens on the Llama-3-8B shape and an H100, from the roofline model this page builds. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K04"></div>
 
 ## The question
@@ -74,7 +79,16 @@ bytes. Above it, by arithmetic. For an H100 in BF16 the ridge is 989 TFLOP/s ÷ 
 **295 FLOP per byte**, the same figure Kiely uses (§2.4.1). A step must do about 295 operations
 for every byte it moves to keep the tensor cores busy.
 
-![Roofline: why decode is memory-bound and prefill is compute-bound](../../assets/excalidraw/roofline.svg){ .excalidraw }
+Two hardware ceilings and one property of the workload decide which side you are on. The numbers
+here are a made-up GPU, chosen to be easy:
+
+![Compute ceiling, memory ceiling, and the arithmetic intensity that decides which one you hit](../../assets/excalidraw/panels/roofline/01.svg){ .xpanel }
+
+Drawn as a picture, both ceilings make a roof. The sketch uses an A100, whose ridge is about 200;
+the H100 on this page has its ridge at 295 and the same shape. Decode attention, P1 to P3, sits far
+down the slope:
+
+![The roof for a toy GPU, an A100 and an H100, with decode and prefill placed on it](../../assets/excalidraw/panels/roofline/03.svg){ .xpanel }
 
 ## Work it by hand
 
@@ -156,6 +170,16 @@ $$
 For Llama-3-8B at T = 4,096 that is (1.6 × 10<sup>10</sup> + 4 × 32 × 32 × 128 × 4,096) ÷
 (4,097 × 131,072) ≈ **33.8** FLOP/byte. No batch size, however large, crosses the ridge of 295.
 This is the key result: **batching amortizes weight reads, but not KV reads.**
+
+The two halves of that result, one sketch each. First the KV half: for decode attention the sequence
+length cancels, and only the ratio of query heads to K/V heads is left:
+
+![Decode attention does H_q / H_kv FLOPs per byte, whatever the context length](../../assets/excalidraw/panels/roofline/04.svg){ .xpanel }
+
+Then the weights half, on an A100. Every extra sequence reuses the same weight read, so the intensity
+is simply the batch size:
+
+![Batching lifts the weight multiplications to the compute roof at a batch of about 200](../../assets/excalidraw/panels/roofline/05.svg){ .xpanel }
 
 Since the step is memory-bound, time is bytes over bandwidth:
 

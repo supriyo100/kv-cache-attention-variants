@@ -10,9 +10,12 @@
 // panels.json index. It stops with an error if a label is lost, too small, overlapping or outside
 // its box, or if an arrow came loose. layouts.json holds settings for sections that need help:
 //   {"<name>": {"<NN>": {"linear": [[x0, x1]], "keep": true, "cuts": [x], "width": 720, "parts": [{"box": [x0, y0, x1, y1]}],
-//   "turn": [y0, y1], "minFont": 13, "maxFont": 14, "accept": ["..."]}}}
+//   "turn": [y0, y1], "move": [{"box": [x0, y0, x1, y1], "by": [dx, dy]}], "split": {"<arrow id>": [x]}, "linearY": [[y0, y1]], "skip": ["<id>"], "take": ["<id>"], "arrow": 44, "minFont": 13, "maxFont": 14, "accept": ["..."]}}}
 // linear = x ranges drawn to scale, keep = don't split into blocks, cuts = where to break a chain
-// (all in drawing px); accept = problems someone looked at and judged harmless. Panel SVGs link the
+// (all in drawing px); move = shift everything centred in a box before the layout (wrap a row of
+// cells); split = cut a timeline arrow; linearY = a plot's vertical axis; skip = sheet furniture to leave out;
+// take = a box drawn so low that it falls in the next section;
+// arrow = room for a sideways arrow in px; accept = problems someone looked at and judged harmless. Panel SVGs link the
 // shared fonts in docs/assets/fonts instead of embedding them (hooks/embeds.py inlines them).
 //   node export.mjs --panels --draft mla       write the panels even if a check fails
 //
@@ -136,10 +139,11 @@ function sections(elements) {
   return out.map((s, i) => ({ ...s, n: i + 1 }));
 }
 
-function cut(elements, s) {
+function cut(elements, s, taken) {
   const byId = new Map(elements.map((e) => [e.id, e]));
   const inside = (e) => {
     const owner = e.containerId && byId.get(e.containerId) ? byId.get(e.containerId) : e;
+    if (taken[owner.id]) return taken[owner.id] === s.n;
     const [a, b, c, d] = bbox(owner);
     const cx = (a + c) / 2, cy = (b + d) / 2;
     return cx >= s.x0 && cx < s.x1 && cy >= s.y0 && cy < s.y1;
@@ -170,9 +174,10 @@ for (const f of files) {
     const outDir = join(DIR, "panels", name);
     mkdirSync(outDir, { recursive: true });
     const index = [];
+    const taken = Object.fromEntries(Object.entries(HINTS[name] || {}).flatMap(([n, h]) => (h.take || []).map((id) => [id, +n])));
     for (const s of sections(elements)) {
       const n = String(s.n).padStart(2, "0"), hints = HINTS[name]?.[n] || {};
-      const src = cut(elements, s).filter((e) => e.id !== s.head.id);  // the page shows the title itself
+      const src = cut(elements, s, taken).filter((e) => e.id !== s.head.id);  // the page shows the title itself
       const r = await relayout(src, hints);
       const open = r.problems.filter((p) => !(hints.accept || []).some((a) => p.startsWith(a)));
       failures += open.length;

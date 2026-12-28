@@ -1,0 +1,38 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "Worked example — your config (GQA, 100K tokens, FP16)",
+    "width": 720,
+    "height": 1212.75,
+    "minFont": 17,
+    "labels": 9
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "Same model, different KV layout — 100K tokens, FP16, B = 1",
+    "width": 725.310624999999,
+    "height": 622.25,
+    "minFont": 16,
+    "labels": 11
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "Batch & the VRAM budget",
+    "width": 727.6158721923828,
+    "height": 613.5,
+    "minFont": 16,
+    "labels": 7
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "What the heads do — one decode step, one layer (GQA: 32 Q heads → 8 KV heads)",
+    "width": 724.4596204165194,
+    "height": 1327,
+    "minFont": 15,
+    "labels": 24
+  }
+]

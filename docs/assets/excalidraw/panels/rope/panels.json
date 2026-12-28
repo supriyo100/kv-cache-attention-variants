@@ -1,0 +1,92 @@
+[
+  {
+    "n": "01",
+    "file": "01.svg",
+    "title": "Why a position signal at all?",
+    "width": 720,
+    "height": 603.25,
+    "minFont": 16,
+    "labels": 4
+  },
+  {
+    "n": "02",
+    "file": "02.svg",
+    "title": "One pair = one 2-D rotation",
+    "width": 720,
+    "height": 835,
+    "minFont": 16,
+    "labels": 7
+  },
+  {
+    "n": "03",
+    "file": "03.svg",
+    "title": "The whole vector: 64 pairs, 64 frequencies",
+    "width": 727.75,
+    "height": 894.5,
+    "minFont": 14,
+    "labels": 17
+  },
+  {
+    "n": "04",
+    "file": "04.svg",
+    "title": "Complex-number form",
+    "width": 720,
+    "height": 613.25,
+    "minFont": 16,
+    "labels": 6
+  },
+  {
+    "n": "05",
+    "file": "05.svg",
+    "title": "Proof: ⟨R_m q, R_n k⟩ = ⟨q, R_{n−m} k⟩ (relative position)",
+    "width": 720,
+    "height": 770.75,
+    "minFont": 14,
+    "labels": 7
+  },
+  {
+    "n": "06",
+    "file": "06.svg",
+    "title": "Frequency / wavelength spectrum for d_h = 128",
+    "width": 730,
+    "height": 1293.5,
+    "minFont": 16,
+    "labels": 57
+  },
+  {
+    "n": "07",
+    "file": "07.svg",
+    "title": "Code with shapes (rotate_half form)",
+    "width": 733.1170595840669,
+    "height": 582.4000000000001,
+    "minFont": 16,
+    "labels": 8
+  },
+  {
+    "n": "08",
+    "file": "08.svg",
+    "title": "Q & K only, and how RoPE meets the KV cache",
+    "width": 738.4609999999999,
+    "height": 882.75,
+    "minFont": 15,
+    "labels": 21
+  },
+  {
+    "n": "09",
+    "file": "09.svg",
+    "title": "Context extension: beyond the trained length",
+    "width": 727.9874999999996,
+    "height": 1331.75,
+    "minFont": 16,
+    "labels": 27
+  },
+  {
+    "n": "10",
+    "file": "10.svg",
+    "title": "Cheat-sheet",
+    "width": 727.21692199707,
+    "height": 402.5,
+    "minFont": 16,
+    "labels": 2
+  }
+]

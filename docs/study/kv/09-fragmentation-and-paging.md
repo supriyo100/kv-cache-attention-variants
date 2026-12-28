@@ -10,6 +10,11 @@ description: >-
 
 <p class="lede">Level 1 made each token's cache smaller. Level 2 asks a different question: of the GPU memory you set aside for the cache, how much actually holds a token? With one contiguous slab per request, most of it doesn't. The server rejects requests while gigabytes sit free. Paging fixes this, and it is the reason every modern engine has a block size.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/paged_blocks.webm" poster="../../assets/video/paged_blocks.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: three requests get blocks from a pool of 12 four-token blocks through their block tables. A finishes and its blocks return to the free list. D has B's prompt and points at B's blocks with reference count 2. When D writes into the shared half-full block it is copied first."></video>
+<figcaption><b>Memory in small blocks.</b> Each request's block table lists which blocks it owns, wherever they are in the pool, so the only empty slots are in last blocks. A finished request returns its blocks. A copy of a request raises <span class="k-shared">reference counts</span> instead of copying, and the first write into a shared, partly filled block <span class="k-waste">copies it</span>. Driven by <code>paged.PagedKVCache</code>. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K09"></div>
 
 ## The question
@@ -69,9 +74,14 @@ the <span class="k-compute">kernel</span> sets how many times they cross the mem
 This module is the middle layer. The kernel layer, FlashAttention, is in
 [Step 10 · FlashAttention](../../path/10-flashattention.md).
 
-![Contiguous max_len reservation against paged blocks, the OS analogy, the block table, block-size math and the gather kernel](../../assets/excalidraw/paged_attention.svg){ .excalidraw }
+Three different problems hide behind "we ran out of memory". Only the first two are fragmentation;
+the third is [K10](10-prefix-caching.md):
 
-![Three KV memory problems and their fixes: external and internal fragmentation, duplication; growth without copying; the block pool](../../assets/excalidraw/kv_memory_management.svg){ .excalidraw }
+![External fragmentation, internal fragmentation and duplication, each with its own fix](../../assets/excalidraw/panels/kv_memory_management/01.svg){ .xpanel }
+
+Here is the same small pool under both schemes. Request E fits only in the paged one:
+
+![One slab per request against blocks on demand, on a 32-cell pool](../../assets/excalidraw/panels/paged_attention/01.svg){ .xpanel }
 
 The full derivations are in [Step 6 · Fragmentation](../../path/06-fragmentation.md) and
 [Step 7 · Paged KV](../../path/07-paged-kv.md). This page sizes the waste on a real GPU and
@@ -88,6 +98,10 @@ follows it into engine settings.
 - *T* = 32: two full blocks, **0** empty.
 
 If lengths are spread evenly modulo *B*, the mean waste is (*B* − 1)/2 = 7.5 slots per sequence.
+
+The same 33 tokens at three block sizes:
+
+![Small blocks waste less but need longer tables; large blocks do the opposite](../../assets/excalidraw/panels/kv_memory_management/08.svg){ .xpanel }
 
 **Address translation.** Token *p* lives in logical block ⌊*p*/*B*⌋ at offset *p* mod *B*. For
 *p* = 37 and *B* = 16: block **2**, offset **5**. The block table says which physical block that
@@ -155,6 +169,8 @@ $$
 \text{slot}(r, p) = \text{table}_r[\lfloor p/B \rfloor]\cdot B + (p \bmod B).
 $$
 
+![Two sequences, their block tables, and where each block really sits](../../assets/excalidraw/panels/paged_attention/03.svg){ .xpanel }
+
 A sequence of *T* tokens holds ⌈*T*/*B*⌉ blocks and wastes (−*T*) mod *B* < *B* slots. A pool of
 *M* bytes for a model with *m* bytes per token holds ⌊*M* / (*B* · *m*)⌋ blocks.
 
@@ -170,11 +186,6 @@ A sequence of *T* tokens holds ⌈*T*/*B*⌉ blocks and wastes (−*T*) mod *B* 
   alone.
 - **Free.** Decrement every block in the table. A block whose count reaches 0 goes back to the
   free list.
-
-<figure class="ie-fig ie-anim">
-<video src="../../assets/video/paged_blocks.webm" poster="../../assets/video/paged_blocks.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: three requests get blocks from a pool of 12 four-token blocks through their block tables. A finishes and its blocks return to the free list. D has B's prompt and points at B's blocks with reference count 2. When D writes into the shared half-full block it is copied first."></video>
-<figcaption><b>The allocator, step by step</b>, driven by <code>paged.PagedKVCache</code>. Each request's block table lists physical block ids; the pool shows which slots hold tokens, so the only empty slots are in last blocks. A finished request returns its blocks to the free list. A <b>fork</b> raises <span class="k-shared">reference counts</span> instead of copying, and the first write into a shared, partly filled block <span class="k-waste">copies it</span>. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
-</figure>
 
 **The kernel.** Attention can no longer read K and V with one base pointer and a stride. For each
 logical block it loads the physical id from the table and reads that block, which is contiguous

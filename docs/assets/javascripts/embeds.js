@@ -140,7 +140,7 @@ window.IEFull = (function () {
         setZoom(Math.max(readZoom, zoom === "fit" ? 0 : zoom), +b.dataset.x, +b.dataset.y, 24, 16);
         if (!IEFull.is(fig)) {
           var top = fig.getBoundingClientRect().top;
-          if (top < 0 || top > window.innerHeight * 0.4) fig.scrollIntoView({ block: "start", behavior: "smooth" });
+          if (top < 0 || top > window.innerHeight * 0.4) fig.scrollIntoView({ block: "start" });
         }
       };
       img.loading = "eager";
@@ -212,26 +212,46 @@ window.IEFull = (function () {
     label();
   }
 
+  // "#sheet-<name>-<NN>" is one sketch of a drawing, "#sheet-<name>@<n>" the n-th section of its
+  // sheet. Both open the matching sketch. A section that was not cut into a sketch opens the whole
+  // sheet and zooms there. Returns false when the drawing is not on this page.
+  function show(hash) {
+    var step = /^#sheet-[\w-]+-\d+$/.test(hash) && document.getElementById(hash.slice(1));
+    var m = !step && hash.match(/^#sheet-([\w-]+)@(\d+)$/);
+    var seq = m && document.querySelector('.xd-seq[data-sheet="' + m[1] + '"]');
+    if (seq) step = seq.querySelector('.xd-seq__item[data-at~="' + m[2] + '"]');
+    if (step) {
+      step.parentNode.querySelectorAll(":scope > .xd-seq__item[open]").forEach(function (o) { if (o !== step) o.open = false; });
+      step.open = true;
+      // after the layout of the closed and opened steps has settled
+      requestAnimationFrame(function () {
+        step.scrollIntoView({ block: "start" });
+        step.querySelector("summary").focus({ preventScroll: true });
+      });
+      return true;
+    }
+    var img = m && document.querySelector('.xd-poster img[src$="/' + m[1] + '.svg"]');
+    if (!img) return false;
+    var whole = img.closest(".xd-seq__whole");
+    if (whole) whole.open = true;
+    img.closest(".xd-poster").jump(+m[2]);
+    return true;
+  }
+
   function init() {
     document.querySelectorAll(".xd-poster").forEach(setup);
     document.querySelectorAll('a[href*="#sheet-"]').forEach(function (a) {
       if (a.dataset.sheet) return;
       a.dataset.sheet = "1";
       a.addEventListener("click", function (e) {
-        var m = a.getAttribute("href").match(/#sheet-([\w-]+)@(\d+)$/);
-        var img = m && document.querySelector('.xd-poster img[src$="/' + m[1] + '.svg"]');
-        if (!img) return;
+        if (e.ctrlKey || e.metaKey || e.shiftKey || a.pathname !== location.pathname) return;
+        if (!show(a.hash)) return;
         e.preventDefault();
-        img.closest(".xd-poster").jump(+m[2]);
+        history.replaceState(history.state, "", a.hash);
       });
     });
-    // Arriving from another page with "#sheet-<name>@<n>" in the URL.
-    var h = location.hash.match(/^#sheet-([\w-]+)@(\d+)$/);
-    var target = h && document.querySelector('.xd-poster img[src$="/' + h[1] + '.svg"]');
-    if (target && !target.dataset.arrived) {
-      target.dataset.arrived = "1";
-      target.closest(".xd-poster").jump(+h[2]);
-    }
+    // Arriving from another page with one of these addresses.
+    if (location.hash.indexOf("#sheet-") === 0) show(location.hash);
   }
   // document$ (Material instant navigation) re-runs init after page swaps; it does not emit when the
   // site is opened from file://, so also run on first load. init() is idempotent.

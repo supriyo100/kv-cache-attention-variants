@@ -9,6 +9,11 @@ description: >-
 
 <p class="lede">A KV cache is about thirty lines of code. Getting it subtly wrong is easy, and it rarely crashes: it just writes slightly different text. You will build one, then learn how to prove it is right.</p>
 
+<figure class="ie-fig ie-anim">
+<video src="../../assets/video/decode_cache.webm" poster="../../assets/video/decode_cache.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: six decode steps after a four-token prompt. Without a cache each step recomputes every row so far, 39 rows in total, 30 of them repeats; with a cache each step adds one row, 9 in total."></video>
+<figcaption><b>What you are going to build.</b> On the left, K01's decoder without a cache. On the right, step 1 (prefill) writes 4 rows, and every later step writes one row at the end and <span class="k-memory">reads the rest from the cache</span>. The positions and the mask explained below are what keep those reused rows correct. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
+</figure>
+
 <div data-widget="progress" data-module="K02"></div>
 
 ## The question
@@ -22,11 +27,6 @@ nobody can explain.
 [K01](01-decoding-without-a-cache.md) showed that past keys and values never change. So keep
 them. The cache is a notebook per layer. Each forward pass writes the new tokens' keys and
 values at the end, then attention reads the whole notebook.
-
-<figure class="ie-fig ie-anim">
-<video src="../../assets/video/decode_cache.webm" poster="../../assets/video/decode_cache.png" width="1280" height="720" muted loop playsinline preload="none" controls aria-label="Animation: six decode steps after a four-token prompt. Without a cache each step recomputes every row so far, 39 rows in total, 30 of them repeats; with a cache each step adds one row, 9 in total."></video>
-<figcaption><b>What the notebook buys.</b> K01's P = 4, N = 6 example: on the right, step 1 (prefill) writes 4 rows, and every later step writes one row at the end and <span class="k-memory">reads the rest from the cache</span>. The positions and the mask below are what keep those reused rows correct. Plays when on screen unless your system asks for reduced motion; the controls include full screen.</figcaption>
-</figure>
 
 Two things must stay in step with the notebook. First, the *position* of each new token: the
 model must know token 5 is token 5, not token 0. Second, the *mask*: a query must see all the

@@ -3,70 +3,90 @@
     "n": "01",
     "file": "01.svg",
     "title": "Three different KV memory problems -> three different fixes",
-    "width": 1247.2,
-    "height": 2038
+    "width": 739.2799999999997,
+    "height": 1956,
+    "minFont": 14,
+    "labels": 32
   },
   {
     "n": "02",
     "file": "02.svg",
     "title": "Internal fragmentation: the partially filled last block",
-    "width": 1125.2,
-    "height": 998
+    "width": 734.05625,
+    "height": 1159,
+    "minFont": 14,
+    "labels": 23
   },
   {
     "n": "03",
     "file": "03.svg",
     "title": "Growth: contiguous needs a copy, paged appends a block",
-    "width": 1231.6,
-    "height": 1016
+    "width": 740,
+    "height": 1057,
+    "minFont": 14,
+    "labels": 35
   },
   {
     "n": "04",
     "file": "04.svg",
     "title": "Logical pages -> block table -> physical GPU blocks",
-    "width": 1320,
-    "height": 1126
+    "width": 739.9999999999998,
+    "height": 1296,
+    "minFont": 16,
+    "labels": 31
   },
   {
     "n": "05",
     "file": "05.svg",
     "title": "Block pool: B finishes, E reuses blocks 2 and 7",
-    "width": 1200,
-    "height": 876.5
+    "width": 735.1749999999997,
+    "height": 827.5,
+    "minFont": 14,
+    "labels": 36
   },
   {
     "n": "06",
     "file": "06.svg",
     "title": "Multi-request pool with block tables (10 blocks)",
-    "width": 1520,
-    "height": 606
+    "width": 735.6249999999995,
+    "height": 534,
+    "minFont": 16,
+    "labels": 31
   },
   {
     "n": "07",
     "file": "07.svg",
     "title": "Reference counting: shared prefix block 7 (prefix sharing / copy-on-write)",
-    "width": 1209.8000000000002,
-    "height": 1076
+    "width": 737.3539062499999,
+    "height": 776,
+    "minFont": 14,
+    "labels": 19
   },
   {
     "n": "08",
     "file": "08.svg",
     "title": "Block-size trade-off: 4 vs 16 vs 256 tokens",
-    "width": 1244.8000000000002,
-    "height": 895
+    "width": 740,
+    "height": 855.5,
+    "minFont": 14,
+    "labels": 17
   },
   {
     "n": "09",
     "file": "09.svg",
     "title": "Contiguous KV vs paged KV",
-    "width": 875.6,
-    "height": 724
+    "width": 740,
+    "height": 686,
+    "minFont": 14,
+    "labels": 11
   },
   {
     "n": "10",
     "file": "10.svg",
     "title": "Interview-ready answer",
-    "width": 1578,
-    "height": 267.5
+    "width": 725.46875,
+    "height": 286,
+    "minFont": 14,
+    "labels": 2
   }
 ]
