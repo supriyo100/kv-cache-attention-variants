@@ -36,6 +36,7 @@ description: Every paper cited on this site, with titles, authors and dates fetc
 | [DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model](https://arxiv.org/abs/2405.04434) | DeepSeek-AI et al. | 2024 | 3, 5, SOTA |
 | [DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437) | DeepSeek-AI et al. | 2024 | 5, SOTA |
 | [Jamba: A Hybrid Transformer-Mamba Language Model](https://arxiv.org/abs/2403.19887) | Opher Lieber et al. | 2024 | 11 |
+| [The Llama 3 Herd of Models](https://arxiv.org/abs/2407.21783) | Aaron Grattafiori et al. | 2024 | P01 |
 | [Reducing Transformer Key-Value Cache Size with Cross-Layer Attention](https://arxiv.org/abs/2405.12981) | William Brandon et al. | 2024 | K07, SOTA |
 | [You Only Cache Once: Decoder-Decoder Architectures for Language Models](https://arxiv.org/abs/2405.05254) | Yutao Sun et al. | 2024 | K07, SOTA |
 | [QCQA: Quality and Capacity-aware grouped Query Attention](https://arxiv.org/abs/2406.10247) | Vinay Joshi et al. | 2024 | K05 |

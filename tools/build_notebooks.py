@@ -52,6 +52,103 @@ Every number below is produced by code in this notebook or in `inference_lab` (t
 
 NOTEBOOKS: dict[str, list] = {}
 
+# ---------------------------------------------------------------------------------- 04
+NOTEBOOKS["04_cached_vs_uncached_decoding"] = header(
+    "04 · Cached vs uncached decoding", "lessons K01–K03", "Vaswani et al., 2017; Pope et al., 2022") + [
+    md("""## Objective
+Decode the same prompt with and without a KV cache. Check that the output is identical, count the
+work saved, look at the tensor shapes, time both on this CPU, and compare the memory formula with
+the bytes the tensors really occupy."""),
+    md(r"""## Theory and equations
+For a prompt of $P$ tokens and $N$ new tokens, each layer computes this many key/value rows:
+
+$$\text{no cache: } NP + \tfrac{N(N-1)}{2} \qquad \text{cache: } P + N - 1.$$
+
+The cache costs memory instead: $M_{KV} = 2 \cdot B \cdot S \cdot L \cdot H \cdot D \cdot P_{bytes}$, where $B$ is
+sequences, $S$ cached tokens, $L$ layers, $H$ KV heads, $D$ head size and $P_{bytes}$ bytes per number."""),
+    md("""## Diagram
+```
+no cache   step 1: [p p p p]        step 2: [p p p p a]      step 3: [p p p p a b]   recompute everything
+cache      prefill:[p p p p]        decode: [a]              decode: [b]             compute one, read the rest
+```"""),
+    md("## Implementation"),
+    code("""import statistics, time
+from inference_lab.kvcache import ConcatCache, StaticCache, TinyGPT, generate, rows_with_cache, rows_without_cache
+
+model = TinyGPT(d=256, heads=8, layers=4, max_len=1100)
+prompt = torch.randint(0, 64, (1, 64), generator=torch.Generator().manual_seed(0))
+print(f"{sum(p.numel() for p in model.parameters())/1e6:.1f}M random weights: this tests the mechanism, not text quality")"""),
+    md("## Experiment 1: same tokens, less work (*measured*)"),
+    code("""new = 64
+model.kv_rows = 0; a = generate(model, prompt, new); no_cache = model.kv_rows
+model.kv_rows = 0; b = generate(model, prompt, new, ConcatCache(model.layers)); cached = model.kv_rows
+assert torch.equal(a, b)
+assert (no_cache, cached) == (rows_without_cache(64, new), rows_with_cache(64, new))
+print(f"identical tokens: True | K/V rows per layer: {no_cache:,} without, {cached:,} with ({no_cache/cached:.0f}x fewer)")
+print(f"1,000 + 1,000 tokens: {rows_without_cache(1000, 1000):,} vs {rows_with_cache(1000, 1000):,}")"""),
+    md("## Experiment 2: tensor shapes in prefill and decode (*measured*)"),
+    code("""cache = ConcatCache(model.layers)
+with torch.no_grad():
+    logits = model(prompt, cache)
+    print("prefill   in", tuple(prompt.shape), " cached K, layer 0", tuple(cache.k[0].shape), "= (batch, heads, tokens, head size)")
+    for step in range(1, 4):
+        token = logits[:, -1].argmax(-1, keepdim=True)
+        logits = model(token, cache)
+        print(f"decode {step}  in", tuple(token.shape), "  cached K, layer 0", tuple(cache.k[0].shape))"""),
+    md("""## Experiment 3: wall-clock time (*measured* on this CPU)
+Medians of three runs after a warm-up. Your times will differ; the shape of the curve should not."""),
+    code("""def seconds(new, cached, reps=3):
+    runs = []
+    for _ in range(reps):
+        c = StaticCache(model.layers, 1, model.heads, 64 + new, model.d_h) if cached else None
+        t = time.perf_counter(); generate(model, prompt, new, c); runs.append(time.perf_counter() - t)
+    return statistics.median(runs)
+
+seconds(16, True), seconds(16, False)                       # warm-up
+lengths = [64, 128, 256, 512]
+timing = {n: (seconds(n, False), seconds(n, True)) for n in lengths}
+for n, (slow, fast) in timing.items():
+    print(f"{n:4d} new tokens: {slow:6.2f} s without, {fast:5.2f} s with cache ({slow/fast:.1f}x)")
+fig, ax = plt.subplots()
+ax.plot(lengths, [timing[n][0] for n in lengths], "o-", color=C["waste"], label="no cache")
+ax.plot(lengths, [timing[n][1] for n in lengths], "o-", color=C["compute"], label="KV cache")
+ax.set_xlabel("new tokens (64-token prompt)"); ax.set_ylabel("seconds"); ax.legend(); plt.show()"""),
+    md("## Experiment 4: context length and batch size (*measured* tensor bytes against the formula)"),
+    code("""def tensor_bytes(batch, tokens):
+    c = ConcatCache(model.layers)
+    with torch.no_grad():
+        model(torch.zeros(batch, tokens, dtype=torch.long), c)
+    return sum(t.nbytes for t in c.k + c.v)
+
+def formula(batch, tokens):
+    return 2 * batch * tokens * model.layers * model.heads * model.d_h * 4   # 4 bytes: this model is FP32
+
+for batch, tokens in [(1, 128), (1, 256), (1, 512), (1, 1024), (2, 256), (4, 256), (8, 256)]:
+    got = tensor_bytes(batch, tokens)
+    assert got == formula(batch, tokens)
+    print(f"batch {batch}, {tokens:5d} tokens: {got/2**20:6.1f} MiB")"""),
+    md("## Results: the same formula for real models (*theoretical*)"),
+    code("""from inference_lab import kv_math as K
+for m in (K.LLAMA3_8B, K.LLAMA3_70B):
+    print(m.name, {f"{c//1024}K": f"{K.kv_cache_bytes(m, c)/2**30:g} GiB" for c in (4096, 8192, 32768, 131072)})
+free = 80e9 - 16e9
+for ctx in (8192, 16384):
+    need = K.kv_cache_bytes(K.LLAMA3_8B, ctx)   # Llama 3.1 8B has the same cache shape
+    print(f"80 GB GPU, 16 GB weights, {ctx//1024}K context: {int(free // need)} at most, "
+          f"{K.max_concurrent_tokens(K.LLAMA3_8B, K.H100_SXM) // ctx} with 10% held back")"""),
+    md("""## Interpretation
+The cache changes the amount of work, not the answer. Without it, total work grows with the square
+of the output length; with it, with the length. The price is memory that doubles whenever context
+or batch size doubles.
+
+## Limitations
+A small random model on a CPU. The timings say nothing about GPU speed, and small tensors
+include Python overhead. The figures for real models are calculated and ignore engine buffers.
+
+## Conclusion
+Caching is lossless and always worth it for decoding. The engineering problem is where to put the bytes."""),
+]
+
 # ---------------------------------------------------------------------------------- 05
 NOTEBOOKS["05_kv_cache_memory_calculator"] = header(
     "05 · KV cache memory calculator", "path step 4", "model config.json files; NVIDIA datasheets") + [

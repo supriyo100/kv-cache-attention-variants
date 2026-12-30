@@ -62,3 +62,4 @@ Paper/
 
 # Manim renders (tools/manim/render.py writes to build/; a bare `manim` run writes media/)
 media/
+docs/papers/ssrn-7273098.pdf

@@ -37,6 +37,7 @@ PAPERS: list[tuple[str, str, str, str]] = [
     ("2503.19786", "Gemma", "Architecture", "11"),
     ("2403.19887", "Jamba", "Architecture", "11"),
     # memory management and sharing
+    ("2407.21783", "Llama 3", "Architecture", "P01"),
     ("2309.06180", "PagedAttention", "Memory and sharing", "6, 7, 8, 9, SOTA"),
     ("2405.04437", "vAttention", "Memory and sharing", "7"),
     ("2312.07104", "SGLang", "Memory and sharing", "8, SOTA"),

@@ -183,6 +183,9 @@ nav:
       - "Implementations (S01–S08)": sota/techniques.md
       - "KV cache SOTA map": beyond/sota_map.md
       - "Whole-stack landscape": sota/landscape.md
+  - Publications:
+      - publications/index.md
+      - "01 · KV cache fundamentals": publications/01-kv-cache-fundamentals/index.md
   - Reference:
       - "Look something up":
           - "Glossary": study/kv/glossary.md

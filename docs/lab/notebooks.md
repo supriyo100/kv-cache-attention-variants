@@ -24,6 +24,7 @@ and in the course's tensor conventions, and is covered by the test suite.</p>
 
 | Notebook | What it shows | Step |
 |---|---|---|
+| 04 Cached vs uncached decoding | identical tokens, work counted, tensor shapes, CPU timing, context and batch sweeps | [K02](../study/kv/02-build-a-kv-cache.md) |
 | 05 KV cache memory calculator | KV bytes for real models, concurrency vs context and dtype, variants compared | [4](../path/04-kv-cache.md) |
 | 07 External and internal fragmentation | contiguous vs paged allocation on one trace; internal waste vs block size | [6](../path/06-fragmentation.md) |
 | 08 Paged KV allocator | block tables, address translation, fork, copy-on-write, pool exhaustion | [7](../path/07-paged-kv.md) |
@@ -51,6 +52,7 @@ Each rebuilds the core idea of a technique whose most-starred implementation is 
 
 | Notebook | GitHub | Colab |
 |---|---|---|
+| 04_cached_vs_uncached_decoding | [view](https://github.com/supriyo100/kv-cache-attention-variants/blob/main/notebooks/04_cached_vs_uncached_decoding.ipynb) | [open](https://colab.research.google.com/github/supriyo100/kv-cache-attention-variants/blob/main/notebooks/04_cached_vs_uncached_decoding.ipynb) |
 | 05_kv_cache_memory_calculator | [view](https://github.com/supriyo100/kv-cache-attention-variants/blob/main/notebooks/05_kv_cache_memory_calculator.ipynb) | [open](https://colab.research.google.com/github/supriyo100/kv-cache-attention-variants/blob/main/notebooks/05_kv_cache_memory_calculator.ipynb) |
 | 07_external_internal_fragmentation | [view](https://github.com/supriyo100/kv-cache-attention-variants/blob/main/notebooks/07_external_internal_fragmentation.ipynb) | [open](https://colab.research.google.com/github/supriyo100/kv-cache-attention-variants/blob/main/notebooks/07_external_internal_fragmentation.ipynb) |
 | 08_paged_kv_allocator_simulation | [view](https://github.com/supriyo100/kv-cache-attention-variants/blob/main/notebooks/08_paged_kv_allocator_simulation.ipynb) | [open](https://colab.research.google.com/github/supriyo100/kv-cache-attention-variants/blob/main/notebooks/08_paged_kv_allocator_simulation.ipynb) |
