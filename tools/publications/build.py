@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import p01_kv_cache  # noqa: E402
+import p01_kv_cache
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs" / "publications"
@@ -60,7 +60,7 @@ def build(slug: str) -> None:
         src = Path(tmp) / "guide.html"
         src.write_text(doc.replace("</body>", CHECK + "</body>"), encoding="utf-8")
         dom = browser(f"--user-data-dir={tmp}/a", "--dump-dom", src.as_uri())
-        found = re.search(r'<output id="check">(.*?)</output>', dom, re.S)
+        found = re.search(r'<output id="check">(.*?)</output>', dom, re.DOTALL)
         if not found:
             raise SystemExit("layout check did not run")
         bad = json.loads(html.unescape(found[1]))

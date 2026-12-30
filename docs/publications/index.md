@@ -17,7 +17,7 @@ to calculate its size, and how to tell a capacity problem from a bandwidth probl
 
 | Format | Open it |
 |---|---|
-| PDF guide, 10 pages | [Download the guide](01-kv-cache-fundamentals/guide.pdf) |
+| PDF guide, 12 pages | [Download the guide](01-kv-cache-fundamentals/guide.pdf) |
 | Article | [Read it here](01-kv-cache-fundamentals/index.md) |
 | Notebooks | [04 Cached vs uncached](https://github.com/supriyo100/kv-cache-attention-variants/blob/main/notebooks/04_cached_vs_uncached_decoding.ipynb), [05 Memory calculator](https://github.com/supriyo100/kv-cache-attention-variants/blob/main/notebooks/05_kv_cache_memory_calculator.ipynb), [12 Prefill vs decode](https://github.com/supriyo100/kv-cache-attention-variants/blob/main/notebooks/12_prefill_vs_decode.ipynb) |
 | Interactive | [Calculators and simulators](../lab/tools.md) |

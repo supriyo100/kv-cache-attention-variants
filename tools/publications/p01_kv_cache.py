@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from theme import REPO, SERIES, SITE, C, arrow, box, document, page, svg, text
+
 from inference_lab import kv_math as K
-from theme import C, REPO, SERIES, SITE, arrow, box, document, page, svg, text
 
 GUIDE = "01 KV Cache Fundamentals"
 GIB, CTX = 2**30, 1024
@@ -147,7 +148,47 @@ def budget() -> str:
     return svg(944, 146, "An 80 GB GPU split into 16 GB of weights, 56 GB for the cache and 8 GB held back", *p)
 
 
-DIAGRAMS = {"gpu-memory": gpu_memory, "attention-flow": attention_flow, "causal-mask": causal_mask,
+def generation_loop() -> str:
+    """Tokens go through every layer; each layer keeps its own K and V; the new token goes round again."""
+    p = [box(4, 84, 128, 84, "line", "Tokens", "so far"), arrow(134, 126, 162, 126),
+         box(166, 84, 128, 84, "blue", "Embed", "to vectors"), arrow(296, 126, 324, 126),
+         arrow(452, 126, 480, 126), arrow(608, 126, 636, 126), text(657, 134, "…", 34, "mute", "middle"), arrow(676, 126, 700, 126),
+         arrow(806, 126, 832, 126), box(836, 84, 104, 84, "green", "Next", "token"),
+         f'<path d="M888 82V34H68V80" fill="none" stroke="{C["green"]}" stroke-width="3" marker-end="url(#a-green)"/>',
+         text(478, 24, "add the new token to the text and repeat", 24, "green", "middle", True)]
+    for x, w, name in ((328, 122, "Layer 1"), (484, 122, "Layer 2"), (704, 100, "Layer L")):
+        c = x + w / 2
+        p += [box(x, 84, w, 84, "blue", name, size=24), arrow(c, 170, c, 222, "purple"), box(x, 226, w, 58, "purple", "K, V", size=24)]
+    p += [text(657, 264, "…", 34, "purple", "middle"), text(312, 250, "KV cache:", 24, "purple", "end", True),
+          text(312, 280, "one pair per token, per layer", 22, "purple", "end")]
+    return svg(944, 296, "Tokens are embedded and pass through every layer; each layer stores a key and value per token; the next token is added to the text and the loop repeats", *p)
+
+
+def heads_compared() -> str:
+    p, s = [], 21
+    kinds = [("MHA", "mha", 8, "one K/V each"), ("GQA", "gqa", 2, "groups share"), ("MQA", "mqa", 1, "all share one"), ("MLA", "mla", 0, "one summary")]
+    for i, (name, key, kv, sub) in enumerate(kinds):
+        x, y = 10 + i * 238, 96
+        mid = x + 4 * (s + 3)
+        p += [text(mid, 28, name, 28, "navy", "middle", True), text(mid, 58, sub, 23, "mute", "middle")]
+        for q in range(8):
+            qx = x + q * (s + 3) + s / 2
+            g = q // (8 // kv) if kv else 0
+            kx = x + (g + 0.5) * (8 / (kv or 1)) * (s + 3) - 1.5
+            p += [f'<line x1="{qx:g}" y1="{y + s}" x2="{kx:g}" y2="{y + 66}" stroke="{C["line"]}" stroke-width="2"/>',
+                  f'<rect x="{x + q * (s + 3)}" y="{y}" width="{s}" height="{s}" rx="3" fill="{C["blue"]}"/>']
+        if kv:
+            for g in range(kv):
+                kx = x + (g + 0.5) * (8 / kv) * (s + 3) - 1.5
+                p.append(f'<rect x="{kx - s / 2:g}" y="{y + 66}" width="{s}" height="38" rx="3" fill="{C["purple"]}"/>')
+        else:
+            p.append(f'<rect x="{mid - 44}" y="{y + 66}" width="85" height="24" rx="3" fill="{C["green"]}"/>')
+        p.append(text(mid, 246, f"{K.kv_bytes_per_token_variant(M70, key) / 1024:,.0f} KiB", 28, "green" if key == "mla" else "purple", "middle", True))
+    p.append(text(10, 288, "Per token, for a model with the shape of Llama 3.1 70B, which uses GQA", 23, "mute"))
+    return svg(960, 300, "Eight query heads over eight, two or one key/value heads, or one latent summary: 2,560, 320, 40 and 90 KiB per token on the Llama 3.1 70B shape", *p)
+
+
+DIAGRAMS = {"generation-loop": generation_loop, "heads-compared": heads_compared, "gpu-memory": gpu_memory, "attention-flow": attention_flow, "causal-mask": causal_mask,
             "with-without-cache": with_without, "prefill-decode": lifecycle, "context-growth": growth,
             "capacity-bandwidth": two_limits, "memory-budget": budget}
 
@@ -182,13 +223,13 @@ def cover() -> str:
            f'{"".join(cells)}<line x1="68" y1="238" x2="1012" y2="238" stroke="#ffb35c" stroke-width="3" stroke-dasharray="12 9"/>'
            f'{text(68, 222, "GPU memory limit", 25, "#ffb35c", bold=True)}{text(68, 540, "Cache grows with every token and every request", 24, "#c4d1f2")}</svg>')
     topics = ["Q, K, V and causal attention", "Prefill and decode", "The memory formula, derived", "Why KV heads matter (GQA)",
-              "Capacity and bandwidth limits", "Sizing a real deployment"]
+              "Capacity and bandwidth limits", "Sizing, and where fixes act"]
     return (f'<section class="page cover"><div class="top bleed"></div>{art}'
             f'<div class="series">{SERIES}<span>Understanding, Implementing &amp; Optimizing LLM Systems</span></div><div class="no">01</div>'
             f"<h1>Why LLM Inference Runs Out of GPU Memory: Understanding the KV Cache</h1>"
             f'<div class="subt">From Transformer Attention to Autoregressive Decoding, Memory Growth and GPU Bandwidth</div>'
             f'<div class="topics">{"".join(f"<div>{t}</div>" for t in topics)}</div>'
-            f'<div class="count">9 sections · 8 diagrams · 1 worked deployment problem · 3 notebooks</div>'
+            f'<div class="count">10 sections · 10 diagrams · 1 worked deployment problem · 3 notebooks</div>'
             f'<div class="who"><b>Supriyo Chakraborty</b><a href="https://github.com/supriyo100">github.com/supriyo100</a></div></section>')
 
 
@@ -207,11 +248,20 @@ def pages() -> list[str]:
 <p>Then people send long documents. The first few work. Around the eleventh, the server is full, and the model hasn’t changed.</p>{gpu_memory()}
 <p>What grew is the <b class="p">KV cache</b>: the notes a model keeps on every token of every active request.</p>
 <div class="cols"><div class="card"><h3>Weights</h3>A fixed cost. Loaded once and shared by every request.</div>
-<div class="card purple"><h3>KV cache</h3>A running cost. Grows with each token and is freed when the request ends.</div></div>
-<div class="note"><b>“Does the model fit?” is half the question.</b> The other half is how many users fit beside it, and how much text each one brings.</div>
+<div class="card purple"><h3>KV cache</h3>A running cost. Grows with each token and is normally freed when the request ends.</div></div>
+<div class="note"><b>“Does the model fit?” is half the question.</b> The other half is how many users fit beside it, and how much text each one brings. On this server, four 128K requests already need more memory than the weights.</div>
 <p class="src">Calculated from model shapes and datasheet memory, with 10% held back.</p>"""),
+        ("2 · Attention fundamentals", "One token at a time", f"""
+<p>An LLM doesn’t write a whole answer at once. It predicts one token, adds it to the text, and predicts again. This is <b>autoregressive</b> generation.</p>
+<p>Ask it to “explain how large language models work” and it might produce “Transformers”, then “use”, then “attention”, until it decides to stop.</p>{generation_loop()}
+<p>A <b>token</b> is a word or part of a word. An <b>embedding</b> is the vector that represents it. In each layer, attention collects information from the tokens before it.</p>
+<div class="cols"><div class="card"><h3>What repeats</h3>Every new token needs information about all the earlier ones, in every layer.</div>
+<div class="card purple"><h3>What gets kept</h3>Each layer saves a key and a value for every token. Together, they are the KV cache.</div></div>
+<h2>A real request is mostly prompt</h2>
+<p>A 1,000-token system prompt, a 10,000-token document and a 100-token question make 11,100 tokens. On Llama 3.1 70B that is already <b class="o">{11100 * K.kv_bytes_per_token(M70) / GIB:.1f} GiB</b> of cache, before the first word of the answer.</p>
+<div class="note"><b>Long prompts and long answers both count.</b> The cache holds every token in the conversation so far.</div>"""),
         ("2 · Attention fundamentals", "Three vectors per token", f"""
-<p>Text is split into <b>tokens</b>, and each token becomes a vector called an <b>embedding</b>. In every layer, attention lets a token collect information from the tokens before it. Learned matrices first project its vector three ways:</p>{attention_flow()}
+<p>In every layer, learned matrices project a token’s vector three ways. The <b class="bl">query</b> asks “what am I looking for?”, the <b class="p">key</b> says “what do I contain?”, and the <b class="p">value</b> is what the token passes on.</p>{attention_flow()}
 <div class="formula">Attention(Q, K, V) = softmax(Q Kᵀ ÷ √d) V</div>
 <p>The query is compared with each key. Better matches get larger weights, and the weights mix the values. Dividing by √d, where d is the key length, keeps scores in a range softmax handles well.</p>
 <div style="display:grid;grid-template-columns:400px 1fr;gap:34px;align-items:center">{causal_mask()}<div><h2 style="margin-top:0">Causal attention only looks back</h2>
@@ -239,7 +289,7 @@ for x in X:                       <i># one new token at a time</i>
 <p class="src">Order: batch, heads, tokens, head size.</p>
 <p>The query is used once and dropped, so only K and V are stored. The 32 query heads share 8 key/value heads, which matters in section 5.</p>
 <p><b>Time to First Token (TTFT)</b> is queueing plus prefill, so long prompts raise it. <b>Inter-Token Latency (ITL)</b> is the gap between later tokens, so a large cache raises it.</p>"""),
-        ("5 · Memory mathematics", "Seven numbers give you the size", f"""
+        ("5 · Memory mathematics", "Seven numbers give you the size", """
 <div class="formula">KV bytes = 2 × B × S × L × H × D × P</div>
 <table><tr><th></th><th>Meaning</th><th>Where it comes from</th></tr>
 <tr><td><b class="p">2</b></td><td>One key and one value</td><td>Always 2</td></tr>
@@ -267,6 +317,7 @@ for x in X:                       <i># one new token at a time</i>
 <table><tr><th></th><th>Capacity limit</th><th>Bandwidth limit</th></tr>
 <tr><td><b>Cause</b></td><td>The cache doesn’t fit</td><td>It fits, but reading it is slow</td></tr>
 <tr><td><b>Symptom</b></td><td>Requests wait or get evicted</td><td>ITL rises with context or batch</td></tr>
+<tr><td><b>Measure</b></td><td>Peak KV memory</td><td>ITL as the cache grows</td></tr>
 <tr><td><b>GPU spec</b></td><td>GB of GPU memory</td><td>TB per second</td></tr>
 <tr><td><b>Can help</b></td><td>Paging, offloading</td><td>Smaller batches, fewer KV bytes read</td></tr></table>
 <div class="good"><b>Find out which limit you have before choosing a fix.</b> Paging makes room but reads the same bytes. An 8-bit cache helps both, if quality holds up.</div>
@@ -277,11 +328,25 @@ for x in X:                       <i># one new token at a time</i>
 <p><b class="bl">2. The ceiling.</b> 80 − 16 = 64 GB free. 64 ÷ {F['chat_gb']:.3f} = <b class="o">{F['max_8k']:.0f} requests</b>. The tempting answer, 64, mixes GB with GiB.</p>
 <p><b class="bl">3. The overhead.</b> The engine needs working buffers, and memory is handed out in blocks that aren’t always full. Holding back 10% leaves 56 GB, or <b class="o">{F['safe_8k']:.0f} requests</b>.</p>
 <p><b class="bl">4. Double the context to 16K.</b> Each request needs 2 GiB, so the count halves: <b class="o">{F['max_16k']:.0f}</b> at most, <b class="o">{F['safe_16k']:.0f}</b> with the reserve.</p>
-<h2>5. Measure before production</h2>
-<ul><li>Peak GPU memory at your target number of users</li><li>Prompt and answer lengths from real traffic, not only averages</li>
-<li>TTFT and ITL for the slowest 5% of requests, not the mean</li><li>How often requests queue or get evicted</li></ul>
+<h2>5. Ask these before you deploy</h2>
+<ul><li>How many bytes does one token need? Check for GQA, MQA or MLA.</li><li>How long are real prompts and answers, not only on average?</li>
+<li>How many requests must run at once, and at what cache precision?</li><li>Does the engine support paging and prefix caching?</li>
+<li>Under real load, what are peak memory, TTFT and ITL for the slowest 5%, and how often do requests wait or get evicted?</li></ul>
 <div class="note"><b>The 10% is a planning guess, not a rule.</b> Your engine, version and settings decide the real figure.</div>"""),
-        ("8 and 9 · Practice and takeaways", "Now run it yourself", f"""
+        ("8 · Where optimization acts", "Each fix targets a different part", f"""
+<p>Once you know the formula, the long list of techniques gets easier to sort. Some shrink one of its terms:</p>{heads_compared()}
+<table><tr><th>Reduces</th><th>Technique</th><th>What to know</th></tr>
+<tr><td><b class="bl">H</b> · KV heads</td><td>GQA, MQA</td><td>Built into the model</td></tr>
+<tr><td><b class="bl">H × D</b> · stored size</td><td>MLA</td><td>Built into the model</td></tr>
+<tr><td><b class="bl">L</b> · layers stored</td><td>Cross-layer sharing, YOCO</td><td>Built into the model</td></tr>
+<tr><td><b class="o">S</b> · tokens kept</td><td>Sliding window, eviction</td><td>Dropped tokens are gone</td></tr>
+<tr><td><b class="g">P</b> · bytes</td><td>FP8, INT8, 4-bit</td><td>Lossy, so check quality</td></tr></table>
+<p>Others leave the formula alone and use the memory better. They keep every value exact:</p>
+<table><tr><td><b>PagedAttention</b></td><td>Less reserved but empty space</td></tr>
+<tr><td><b>Prefix caching</b></td><td>One stored copy of a shared prompt</td></tr>
+<tr><td><b>CPU offloading</b></td><td>Moves idle caches off the GPU</td></tr></table>
+<p class="src">MLA uses DeepSeek-V2’s ratios on this shape. The drawing shows 8 query heads; the real model has 64.</p>"""),
+        ("9 and 10 · Practice and takeaways", "Now run it yourself", f"""
 <table><tr><th>Notebook (runs on a CPU)</th><th>What you’ll do</th></tr>
 <tr><td><a href="{REPO}/blob/main/notebooks/04_cached_vs_uncached_decoding.ipynb">04 Cached vs uncached</a></td><td>Build both, time them, vary context and batch</td></tr>
 <tr><td><a href="{REPO}/blob/main/notebooks/05_kv_cache_memory_calculator.ipynb">05 Memory calculator</a></td><td>Size the cache for real models</td></tr>
@@ -292,8 +357,8 @@ for x in X:                       <i># one new token at a time</i>
 <h2>Sources</h2>
 <ul class="src"><li>Vaswani et al., 2017. Attention Is All You Need. arXiv 1706.03762</li>
 <li>Pope et al., 2022. Efficiently Scaling Transformer Inference. 2211.05102</li><li>Ainslie et al., 2023. GQA. 2305.13245</li>
-<li>Kwon et al., 2023. PagedAttention and vLLM. 2309.06180</li><li>Llama Team, 2024. The Llama 3 Herd of Models. 2407.21783</li><li>NVIDIA H100 datasheet</li></ul>
-<div class="card purple"><h3>Next: 02 · Architectural KV Cache Optimization</h3>MHA vs MQA vs GQA vs MLA: can the model store less per token?</div>
+<li>Kwon et al., 2023. PagedAttention and vLLM. 2309.06180</li><li>Llama Team, 2024. The Llama 3 Herd of Models. 2407.21783</li><li>NVIDIA: H100 datasheet; Mastering LLM Techniques: Inference Optimization</li></ul>
+<div class="card purple" style="margin-top:22px"><h3>Next: 02 · Architectural KV Cache Optimization</h3>MHA vs MQA vs GQA vs MLA: can the model store less per token?</div>
 <p style="margin-top:18px"><b>Article, code and calculators:</b><br><a href="{SITE}/publications/">supriyo100.github.io/kv-cache-attention-variants/publications</a></p>"""),
     ]
     total = len(body) + 1

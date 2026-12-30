@@ -4,15 +4,16 @@ Llama 3.1 70B takes 141 GB on a server with 640 GB of GPU memory. Plenty of room
 
 That memory is the KV cache: the notes a model keeps on every token of every active request.
 
-I wrote a 10-page guide to how it works and how to size it:
+I wrote a 12-page guide to how it works and how to size it:
 
 → Why a cache makes generation faster without changing the output
 → The memory formula, worked through for Llama 3.1 70B and 8B
 → The heads mistake that makes your estimate 8× too high
 → How to tell a capacity problem from a bandwidth problem
+→ Which part of the formula each optimization reduces
 → A sizing exercise: how many 8K chats fit on one 80 GB GPU?
 
-Try that last one before you open page 9. The tempting answer is 64, and it's wrong.
+Try that last one before you open page 10. The tempting answer is 64, and it's wrong.
 
 GPU figures are calculated, not benchmarks. The CPU timings come from a notebook you can run yourself.
 
